@@ -1,0 +1,38 @@
+site_id: home
+category_id: null
+parent_id: coolify
+description: ""
+access: public
+expected_state: running
+tags: []
+fields:
+  public_url: https://blog.example.com
+  login_wall: none
+endpoints:
+  - id: ep-demo30
+    kind: local
+    host: null
+    port: 3001
+    url: null
+    probe: true
+  - id: ep-demo31
+    kind: public
+    host: null
+    port: null
+    url: https://blog.example.com
+    probe: true
+source_id: demo-docker
+source_ref: blog
+vmid: null
+confirmed: true
+added_on: 2026-01-01T09:00:00.000Z
+first_seen: 2026-01-01T09:00:00.000Z
+missing_since: null
+locked_fields: []
+id: blog
+name: blog
+type_id: docker
+created_at: 2026-01-01T09:00:00.000Z
+created_by: system:collector:docker
+updated_at: 2026-01-01T09:00:00.000Z
+updated_by: system:collector:docker

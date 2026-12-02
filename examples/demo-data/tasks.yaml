@@ -1,0 +1,104 @@
+- id: task-demo1
+  title: Install Atlas in its own LXC
+  status: done
+  owner: me
+  due: null
+  notes: ""
+  node_ids: []
+  tags: []
+  pos: 10
+  done_at: 2026-01-01T10:00:00.000Z
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: user:demo
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: user:demo
+- id: task-demo2
+  title: Add Proxmox with a read-only token
+  status: done
+  owner: me
+  due: null
+  notes: ""
+  node_ids:
+    - pve
+  tags: []
+  pos: 20
+  done_at: 2026-01-01T10:00:00.000Z
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: user:demo
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: user:demo
+- id: task-demo3
+  title: Confirm the AI guesses (minecraft, Gaming)
+  status: doing
+  owner: me
+  due: null
+  notes: Check the port and the category
+  node_ids:
+    - minecraft
+  tags: []
+  pos: 30
+  done_at: null
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: user:demo
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: user:demo
+- id: task-demo4
+  title: Free space on photos-pool (88% full)
+  status: todo
+  owner: me
+  due: 2026-12-06
+  notes: Move old videos to the media pool
+  node_ids:
+    - photos-pool
+  tags: []
+  pos: 40
+  done_at: null
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: user:demo
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: user:demo
+- id: task-demo5
+  title: Renew the wiki certificate or check auto-renew
+  status: todo
+  owner: ops agent
+  due: 2026-12-09
+  notes: ""
+  node_ids:
+    - wiki
+  tags: []
+  pos: 50
+  done_at: null
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: user:demo
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: user:demo
+- id: task-demo6
+  title: Install the atlas-agent on the Windows VM
+  status: todo
+  owner: ""
+  due: null
+  notes: ""
+  node_ids:
+    - windows-vm
+  tags: []
+  pos: 60
+  done_at: null
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: user:demo
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: user:demo
+- id: task-demo7
+  title: Put Cloudflare Access in front of the blog admin page
+  status: blocked
+  owner: me
+  due: null
+  notes: Waiting for the new domain
+  node_ids:
+    - blog
+  tags: []
+  pos: 70
+  done_at: null
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: user:demo
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: user:demo

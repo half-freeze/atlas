@@ -1,0 +1,30 @@
+site_id: home
+category_id: edge-network
+parent_id: pve
+description: The only container the internet can reach. HTTPS + attack blocking.
+access: public
+expected_state: running
+tags: []
+fields: {}
+endpoints:
+  - id: ep-demo3
+    kind: local
+    host: 192.0.2.21
+    port: 443
+    url: null
+    probe: true
+source_id: demo-proxmox
+source_ref: CT 101
+vmid: CT 101
+confirmed: true
+added_on: 2026-01-01T09:00:00.000Z
+first_seen: 2026-01-01T09:00:00.000Z
+missing_since: null
+locked_fields: []
+id: reverse-proxy
+name: reverse-proxy
+type_id: lxc
+created_at: 2026-01-01T09:00:00.000Z
+created_by: system:collector:proxmox
+updated_at: 2026-01-01T09:00:00.000Z
+updated_by: system:collector:proxmox

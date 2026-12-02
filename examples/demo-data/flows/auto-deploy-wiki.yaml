@@ -1,0 +1,23 @@
+id: auto-deploy-wiki
+name: Deploy wiki
+trigger: when code is pushed
+icon: rocket
+confirmed: false
+steps:
+  - node_id: gitea
+    title: Code is pushed
+    caption: gitea/me/wiki
+  - node_id: coolify
+    title: Coolify builds the new version
+    caption: ""
+  - node_id: wiki
+    title: The new version runs
+    caption: https://wiki.example.com
+created_at: 2026-01-01T09:00:00.000Z
+created_by: system:discovery
+updated_at: 2026-01-01T09:00:00.000Z
+updated_by: system:discovery
+added_on: 2026-01-01T09:00:00.000Z
+discovered: found from a Coolify app
+source_id: discovery
+source_ref: auto-deploy-wiki

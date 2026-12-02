@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homelab-atlas.example/schemas/dashboards.schema.json",
+  "title": "dashboards",
+  "description": "Dashboards and their widgets (data/dashboards.yaml).",
+  "type": "array",
+  "items": {
+    "title": "dashboard",
+    "description": "",
+    "type": "object",
+    "required": [
+      "id",
+      "name",
+      "widgets"
+    ],
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "rotate_seconds": {
+        "type": "number"
+      },
+      "rotate_with": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "night": {
+        "type": "object"
+      },
+      "widgets": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": [
+            "id",
+            "kind"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "size": {
+              "enum": [
+                "s",
+                "m",
+                "l",
+                "xl"
+              ]
+            }
+          }
+        }
+      },
+      "created_at": {
+        "type": "string"
+      },
+      "created_by": {
+        "$ref": "common.schema.json#/$defs/actor"
+      },
+      "updated_at": {
+        "type": "string"
+      },
+      "updated_by": {
+        "$ref": "common.schema.json#/$defs/actor"
+      }
+    },
+    "additionalProperties": true
+  }
+}

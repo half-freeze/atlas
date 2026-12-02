@@ -1,0 +1,10 @@
+- id: phone-ntfy
+  kind: ntfy
+  name: Phone (ntfy)
+  server: https://ntfy.sh
+  topic: demo-topic
+  enabled: true
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: user:demo
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: user:demo

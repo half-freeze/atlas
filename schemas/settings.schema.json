@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homelab-atlas.example/schemas/settings.schema.json",
+  "title": "settings",
+  "description": "Settings (data/settings.yaml).",
+  "type": "object",
+  "required": [],
+  "properties": {
+    "general": {
+      "type": "object"
+    },
+    "health": {
+      "type": "object"
+    },
+    "notifications": {
+      "type": "object"
+    },
+    "ai": {
+      "type": "object"
+    },
+    "guess_policy": {
+      "type": "object"
+    },
+    "data": {
+      "type": "object"
+    },
+    "logs": {
+      "type": "object"
+    },
+    "metrics": {
+      "type": "object"
+    },
+    "created_at": {
+      "type": "string"
+    },
+    "created_by": {
+      "$ref": "common.schema.json#/$defs/actor"
+    },
+    "updated_at": {
+      "type": "string"
+    },
+    "updated_by": {
+      "$ref": "common.schema.json#/$defs/actor"
+    }
+  },
+  "additionalProperties": true
+}

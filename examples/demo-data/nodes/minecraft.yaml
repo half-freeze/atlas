@@ -1,0 +1,32 @@
+site_id: home
+category_id: gaming
+parent_id: pve
+description: "Found by the Proxmox scan. AI guess: a Minecraft game server for friends."
+access: lan
+expected_state: running
+tags: []
+fields:
+  game: Minecraft
+  max_players: 10
+endpoints:
+  - id: ep-demo27
+    kind: local
+    host: 192.0.2.62
+    port: 25565
+    url: null
+    probe: true
+source_id: demo-proxmox
+source_ref: CT 150
+vmid: CT 150
+confirmed: false
+added_on: 2026-01-01T09:00:00.000Z
+first_seen: 2026-01-01T09:00:00.000Z
+missing_since: null
+locked_fields: []
+id: minecraft
+name: minecraft
+type_id: game-server
+created_at: 2026-01-01T09:00:00.000Z
+created_by: system:collector:proxmox
+updated_at: 2026-01-01T09:00:00.000Z
+updated_by: system:collector:proxmox

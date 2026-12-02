@@ -1,0 +1,195 @@
+#!/usr/bin/env bash
+# Homelab Atlas — install or update without Docker, on Debian 12 / Ubuntu 22.04+ (LXC container or VM).
+#
+# Run as root from inside the unzipped / cloned atlas folder:
+#     bash scripts/install.sh
+# Run it again any time to update: your map, keys and users are kept.
+#
+# Optional settings (put them in front of the command, e.g.  ATLAS_PORT=8090 bash scripts/install.sh):
+#     ATLAS_PORT=8080          port to listen on
+#     ATLAS_HOST=0.0.0.0       0.0.0.0 = reachable from your network, 127.0.0.1 = this machine only
+#     ATLAS_DEMO=1             start with the made-up demo homelab (change later in /etc/atlas/atlas.env)
+#
+# What it does:
+#   - installs git, curl and Node.js 22 (from NodeSource) if they are missing or too old
+#   - creates a system user "atlas" (Atlas never runs as root)
+#   - copies the app to /opt/atlas and installs its packages
+#   - keeps your map in /var/lib/atlas/data and keys/users/logs in /var/lib/atlas/config
+#   - writes settings to /etc/atlas/atlas.env (only the first time)
+#   - adds and starts the systemd service "atlas"
+set -euo pipefail
+# A fresh container often has no language pack: use the built-in one to avoid "Setting locale failed" noise.
+export LANG=C.UTF-8 LC_ALL=C.UTF-8
+unset LANGUAGE
+
+APP_DIR=/opt/atlas
+STATE_DIR=/var/lib/atlas
+ENV_DIR=/etc/atlas
+ENV_FILE=$ENV_DIR/atlas.env
+UNIT=/etc/systemd/system/atlas.service
+NODE_MAJOR=22
+NODE_MIN=22.19.0
+
+say()  { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
+ok()   { printf '    \033[32m✓\033[0m %s\n' "$*"; }
+fail() { printf '\n\033[1;31mERROR: %s\033[0m\n' "$*" >&2; exit 1; }
+
+[ "$(id -u)" -eq 0 ] || fail "Run this as root (type: sudo -i, then run it again)."
+command -v apt-get >/dev/null || fail "This script needs Debian or Ubuntu (apt-get was not found)."
+command -v systemctl >/dev/null || fail "This script needs systemd."
+
+SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+[ -f "$SRC_DIR/package.json" ] && grep -q '"homelab-atlas"' "$SRC_DIR/package.json" \
+  || fail "Run this from inside the atlas folder (the one with package.json)."
+VERSION="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$SRC_DIR/package.json" | head -1)"
+
+UPDATING=0
+[ -f "$UNIT" ] && UPDATING=1
+if [ "$UPDATING" = 1 ]; then say "Updating Homelab Atlas to $VERSION"; else say "Installing Homelab Atlas $VERSION"; fi
+
+# ---------- 1. system packages ----------
+say "Checking system packages"
+export DEBIAN_FRONTEND=noninteractive
+need_pkgs=()
+for p in git curl ca-certificates gnupg; do dpkg -s "$p" >/dev/null 2>&1 || need_pkgs+=("$p"); done
+if [ "${#need_pkgs[@]}" -gt 0 ]; then
+  apt-get update -qq
+  apt-get install -y -qq "${need_pkgs[@]}" >/dev/null
+  ok "installed ${need_pkgs[*]}"
+else
+  ok "git, curl and certificates already installed"
+fi
+
+# ---------- 2. Node.js ----------
+version_ge() { [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -1)" = "$2" ]; }
+have_node=""
+command -v node >/dev/null && have_node="$(node -v | tr -d v)"
+if [ -n "$have_node" ] && version_ge "$have_node" "$NODE_MIN"; then
+  ok "Node.js $have_node already installed"
+else
+  say "Installing Node.js $NODE_MAJOR"
+  install -d -m 0755 /etc/apt/keyrings
+  curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key \
+    | gpg --dearmor --yes -o /etc/apt/keyrings/nodesource.gpg
+  echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_$NODE_MAJOR.x nodistro main" \
+    > /etc/apt/sources.list.d/nodesource.list
+  apt-get update -qq
+  apt-get install -y -qq nodejs >/dev/null
+  have_node="$(node -v | tr -d v)"
+  version_ge "$have_node" "$NODE_MIN" || fail "Node.js $have_node is too old; $NODE_MIN or newer is needed."
+  ok "Node.js $have_node"
+fi
+
+# ---------- 3. user and folders ----------
+say "Preparing the atlas user and folders"
+if ! id atlas >/dev/null 2>&1; then
+  useradd --system --home-dir "$STATE_DIR" --shell /usr/sbin/nologin atlas
+  ok "created system user atlas"
+else
+  ok "user atlas already exists"
+fi
+install -d -o atlas -g atlas -m 0750 "$STATE_DIR" "$STATE_DIR/data" "$STATE_DIR/config"
+install -d -m 0755 "$ENV_DIR"
+ok "map: $STATE_DIR/data   keys, users, logs: $STATE_DIR/config"
+
+# ---------- 4. app files ----------
+say "Copying the app to $APP_DIR"
+[ "$UPDATING" = 1 ] && systemctl stop atlas 2>/dev/null || true
+if [ "$SRC_DIR" != "$APP_DIR" ]; then
+  install -d -m 0755 "$APP_DIR"
+  # Replace the code, never touch data: only these app folders/files are copied.
+  rm -rf "$APP_DIR/server" "$APP_DIR/web" "$APP_DIR/examples" "$APP_DIR/scripts" "$APP_DIR/agent"
+  for item in server web examples scripts agent package.json package-lock.json LICENSE README.md CHANGELOG.md .env.example; do
+    [ -e "$SRC_DIR/$item" ] && cp -a "$SRC_DIR/$item" "$APP_DIR/"
+  done
+fi
+cd "$APP_DIR"
+npm ci --omit=dev --no-audit --no-fund --no-update-notifier --loglevel=error
+install -d -o atlas -g atlas "$APP_DIR/.demo"
+chown -R root:root "$APP_DIR" && chown -R atlas:atlas "$APP_DIR/.demo"
+ok "app files and packages ready"
+
+# ---------- 5. settings ----------
+if [ ! -f "$ENV_FILE" ]; then
+  say "Writing settings to $ENV_FILE"
+  cat > "$ENV_FILE" <<EOF
+# Homelab Atlas settings. After a change run:  systemctl restart atlas
+# Everything else is set in the web page (Settings).
+
+# 0.0.0.0 = open from other devices on your network. 127.0.0.1 = only this machine.
+ATLAS_HOST=${ATLAS_HOST:-0.0.0.0}
+ATLAS_PORT=${ATLAS_PORT:-8080}
+
+# 1 = demo mode (made-up homelab, nothing is sent, your real data is not touched)
+ATLAS_DEMO=${ATLAS_DEMO:-0}
+
+ATLAS_DATA_DIR=$STATE_DIR/data
+ATLAS_CONFIG_DIR=$STATE_DIR/config
+ATLAS_DEMO_DIR=$APP_DIR/.demo
+
+# 1 when Atlas is behind a reverse proxy (Caddy, Nginx, Traefik)
+ATLAS_TRUST_PROXY=0
+
+# Link shown under Help → About (your copy of the source code)
+ATLAS_SOURCE_URL=
+EOF
+  chmod 0640 "$ENV_FILE"; chgrp atlas "$ENV_FILE"
+  ok "settings written"
+else
+  ok "keeping your settings in $ENV_FILE"
+fi
+
+# ---------- 6. service ----------
+say "Setting up the atlas service"
+cat > "$UNIT" <<EOF
+[Unit]
+Description=Homelab Atlas
+Documentation=file://$APP_DIR/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=atlas
+Group=atlas
+WorkingDirectory=$APP_DIR
+EnvironmentFile=$ENV_FILE
+Environment=NODE_ENV=production
+ExecStart=$(command -v node) server/index.js
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl daemon-reload
+systemctl enable atlas >/dev/null 2>&1
+systemctl restart atlas
+ok "service enabled (starts by itself after a reboot)"
+
+# ---------- 7. check ----------
+say "Waiting for Atlas to answer"
+# shellcheck disable=SC1090
+PORT="$(. "$ENV_FILE"; echo "${ATLAS_PORT:-8080}")"
+for _ in $(seq 1 30); do
+  if curl -fsS "http://127.0.0.1:$PORT/healthz" >/dev/null 2>&1; then
+    IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
+    printf '\n\033[1;32mHomelab Atlas %s is running.\033[0m\n\n' "$VERSION"
+    printf '  Open:      http://%s:%s\n' "${IP:-<this-machine-ip>}" "$PORT"
+    printf '  Status:    systemctl status atlas\n'
+    printf '  Log:       journalctl -u atlas -n 50     (or Settings → System log in the web page)\n'
+    printf '  Settings:  %s  (then: systemctl restart atlas)\n' "$ENV_FILE"
+    printf '  Update:    run this script again from a newer atlas folder\n\n'
+    # shellcheck disable=SC1090
+    if [ "$(. "$ENV_FILE"; echo "${ATLAS_DEMO:-0}")" = 1 ]; then
+      printf '  Demo mode: made-up homelab, you are logged in automatically.\n'
+      printf '  To use your own: set ATLAS_DEMO=0 in %s, then systemctl restart atlas\n\n' "$ENV_FILE"
+    elif [ "$UPDATING" = 0 ]; then
+      printf '  First visit asks you to create the owner account.\n\n'
+    fi
+    exit 0
+  fi
+  sleep 1
+done
+fail "Atlas did not answer on port $PORT. See why with:  journalctl -u atlas -n 50"

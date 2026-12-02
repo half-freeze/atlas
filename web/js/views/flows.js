@@ -1,0 +1,92 @@
+// Workflows: list, create and edit (including "Pick from map"), and play them on the map.
+import { S, node, can, loadState } from '../state.js';
+import { api } from '../api.js';
+import { icon } from '../icons.js';
+import { esc, modal, toast, showError, confirmBox, ago, actorLabel } from '../ui.js';
+import { startPick } from './map.js';
+
+export function renderFlows(root) {
+  const fs = S.data.flows;
+  root.innerHTML = `<div class="mapbar"><p class="mut" style="margin:0">Workflows show how work moves through your homelab — a movie request, a backup, a deploy. Press play to watch one on the map. Scripts and agents can also report each step live.</p><span class="grow"></span>${can('write') ? `<button class="btn pri" id="fnew">${icon('plus', 15)} New workflow</button>` : ''}</div>
+  ${fs.length ? `<div class="cards">${fs.map(f => {
+    const live = S.flowLive[f.id];
+    const lr = f.last_run;
+    const lrTxt = lr ? `${lr.status === 'ok' ? '✓ worked' : lr.status === 'failed' ? '✗ failed' : lr.status === 'running' ? '… running' : lr.status} · ${ago(lr.ended || lr.started)}` : 'never reported';
+    return `<div class="card"><div class="row">${f.confirmed === false ? '<span class="pill guess">AI GUESS</span>' : ''}<h3 class="grow">${esc(f.name)}</h3>${live ? `<span class="pill pub">LIVE · step ${live.step + 1}</span>` : ''}</div>
+      <div class="mut" style="font-size:12.5px">${icon('clock', 13)} ${esc(f.trigger || 'manual')} · <span class="${lr?.status === 'failed' ? 'bad-txt' : ''}">Last run: ${esc(lrTxt)}</span></div>
+      ${f.discovered ? `<div class="mut" style="font-size:12px">Atlas ${esc(f.discovered)}</div>` : ''}
+      <ol style="margin:10px 0 12px;padding-left:20px;line-height:1.7">${(f.steps || []).map(s => `<li>${esc(s.title || node(s.node_id)?.name || s.node_id)} <span class="mut">· ${esc(node(s.node_id)?.name || 'missing item')}</span></li>`).join('')}</ol>
+      <div class="row"><a class="btn pri sm" href="#/map/topology?play=${esc(f.id)}">${icon('play', 13)} Play on the map</a>${can('write') ? `<button class="btn sm" data-runs="${esc(f.id)}">${icon('history', 13)} Runs</button><button class="btn sm" data-edit="${esc(f.id)}">${icon('edit', 13)} Edit</button><button class="btn sm danger" data-del="${esc(f.id)}">${icon('trash', 13)}</button>` : ''}</div>
+      <div class="mut" style="font-size:11.5px;margin-top:10px">Changed ${ago(f.updated_at)} by ${actorLabel(f.updated_by)}</div></div>`;
+  }).join('')}</div>` : `<div class="empty"><b>No workflows yet</b>Make one with New workflow: pick the boxes on the map in the order the work happens.</div>`}
+  <div class="card" style="margin-top:18px"><h3>Report live steps from a script</h3><p class="mut" style="margin:4px 0 8px">Make an API token with the "read" role in Settings → Users & access, then call this at each step. The workflow lights up live on the map and dashboards.</p>
+  <pre class="mono" style="background:var(--main);padding:10px;border-radius:10px;overflow:auto;margin:0">curl -X POST -H "Authorization: Bearer atl_..." -H "content-type: application/json" \\
+  -d '{"step": 0, "status": "running", "message": "Backup started"}' \\
+  ${esc(location.origin)}/api/flows/&lt;workflow-id&gt;/event</pre>
+  <p class="mut" style="margin:8px 0 0;font-size:13px">Steps count from 0. Send <span class="mono">"status": "done"</span> on the last step to finish the run, or <span class="mono">"failed"</span> on any step to raise an alert. The workflow ID is shown under <b>Runs</b>.</p></div>`;
+  root.querySelector('#fnew')?.addEventListener('click', () => flowForm());
+  root.onclick = async (e) => {
+    const rn = e.target.closest('[data-runs]'); if (rn) return showRuns(S.data.flows.find(f => f.id === rn.dataset.runs));
+    const ed = e.target.closest('[data-edit]'); if (ed) return flowForm(S.data.flows.find(f => f.id === ed.dataset.edit));
+    const del = e.target.closest('[data-del]');
+    if (del && await confirmBox('Remove this workflow?', { ok: 'Remove', danger: true })) { try { await api(`/api/flows/${del.dataset.del}`, { method: 'DELETE' }); toast('Removed'); await loadState(); renderFlows(root); } catch (err) { showError(err); } }
+  };
+}
+
+export function flowForm(f = null, draft = null) {
+  const v = draft || f || { name: '', trigger: '', steps: [] };
+  const list = [...S.data.nodes].sort((a, b) => a.name.localeCompare(b.name));
+  const m = modal(`<h2>${f ? 'Edit workflow' : 'New workflow'}</h2>
+    <form id="ff"><label class="f">Name *<input class="in" name="name" required value="${esc(v.name)}" placeholder="e.g. Nightly backup"></label>
+    <label class="f">When does it run?<input class="in" name="trigger" value="${esc(v.trigger || '')}" placeholder="e.g. every day 02:00, when code is pushed, only when I start it"></label>
+    <div class="sec-h">Steps</div><div id="steps"></div>
+    <div class="row" style="margin-top:8px"><button type="button" class="btn sm" id="sadd">${icon('plus', 14)} Add step</button><button type="button" class="btn sm" id="spick">${icon('map', 14)} Pick from map</button></div>
+    <div class="acts"><button type="button" class="btn" data-close>Cancel</button><button class="btn pri">${icon('save', 15)} Save</button></div></form>`, { wide: true });
+  let steps = (v.steps || []).map(s => ({ ...s }));
+  const render = () => {
+    m.el.querySelector('#steps').innerHTML = steps.map((s, i) => `<div class="row" style="align-items:flex-end;border:1px solid var(--line);border-radius:12px;padding:4px 10px 10px;margin-top:8px" data-i="${i}">
+      <b style="width:20px;margin-bottom:10px">${i + 1}</b>
+      <label class="f grow">Item<select class="in" data-k="node_id">${list.map(n => `<option value="${esc(n.id)}" ${n.id === s.node_id ? 'selected' : ''}>${esc(n.name)}</option>`).join('')}</select></label>
+      <label class="f grow">What happens<input class="in" data-k="title" value="${esc(s.title || '')}" placeholder="e.g. Saved to the NAS"></label>
+      <label class="f grow">More detail (optional)<input class="in" data-k="caption" value="${esc(s.caption || '')}"></label>
+      <button type="button" class="iconbtn" data-up aria-label="Move up">↑</button><button type="button" class="iconbtn" data-down aria-label="Move down">↓</button><button type="button" class="iconbtn" data-rm aria-label="Remove step">${icon('trash', 15)}</button></div>`).join('') || '<div class="mut">No steps yet. Add them one by one, or click Pick from map and click the boxes in order.</div>';
+  };
+  const sync = () => m.el.querySelectorAll('[data-i]').forEach(r => { const s = steps[r.dataset.i]; r.querySelectorAll('[data-k]').forEach(el => { s[el.dataset.k] = el.value; }); });
+  render();
+  m.el.querySelector('#steps').onclick = (e) => {
+    const r = e.target.closest('[data-i]'); if (!r) return; sync(); const i = Number(r.dataset.i);
+    if (e.target.closest('[data-rm]')) steps.splice(i, 1);
+    if (e.target.closest('[data-up]') && i > 0) [steps[i - 1], steps[i]] = [steps[i], steps[i - 1]];
+    if (e.target.closest('[data-down]') && i < steps.length - 1) [steps[i + 1], steps[i]] = [steps[i], steps[i + 1]];
+    render();
+  };
+  m.el.querySelector('#sadd').onclick = () => { sync(); steps.push({ node_id: list[0]?.id, title: '', caption: '' }); render(); };
+  m.el.querySelector('#spick').onclick = () => {
+    sync();
+    const form = m.el.querySelector('#ff');
+    const keep = { name: form.name.value, trigger: form.trigger.value, steps };
+    m.close();
+    startPick((picked) => {
+      location.hash = '#/flows';
+      setTimeout(() => flowForm(f, { ...keep, steps: [...keep.steps, ...picked.map(id => ({ node_id: id, title: node(id)?.name || id, caption: '' }))] }), 200);
+    });
+  };
+  m.el.querySelector('#ff').onsubmit = async (e) => {
+    e.preventDefault(); sync();
+    const body = { name: e.target.name.value.trim(), trigger: e.target.trigger.value.trim() || 'manual', icon: 'flow', steps: steps.filter(s => s.node_id).map(s => ({ node_id: s.node_id, title: s.title || node(s.node_id)?.name || '', caption: s.caption || '' })) };
+    try { f ? await api(`/api/flows/${f.id}`, { method: 'PUT', body }) : await api('/api/flows', { method: 'POST', body }); m.close(); toast('Saved'); await loadState(); if (location.hash.startsWith('#/flows')) renderFlows(document.getElementById('page')); } catch (err) { showError(err); }
+  };
+}
+
+async function showRuns(f) {
+  if (!f) return;
+  let runs = [];
+  try { runs = (await api(`/api/flows/${f.id}/runs`)).runs; } catch (e) { return showError(e); }
+  const title = (i) => f.steps?.[i]?.title || `Step ${i + 1}`;
+  modal(`<h2>${esc(f.name)} — runs</h2>
+    <div class="mut" style="margin-bottom:10px">Workflow ID: <span class="mono">${esc(f.id)}</span></div>
+    ${runs.length ? runs.map(r => `<div class="card" style="padding:10px 12px;margin-bottom:8px"><div class="row"><b class="grow">${r.status === 'ok' ? '✓ Worked' : r.status === 'failed' ? '✗ Failed' : r.status === 'running' ? '… Running' : esc(r.status)}</b><span class="mut">${ago(r.started)}${r.ended ? ` · took ${Math.max(1, Math.round((Date.parse(r.ended) - Date.parse(r.started)) / 1000))} s` : ''}</span></div>
+      <ol style="margin:6px 0 0;padding-left:20px;font-size:13px;line-height:1.6">${r.steps.map(s => `<li value="${s.step + 1}">${esc(title(s.step))} — <b>${esc(s.status)}</b>${s.message ? ` <span class="mut">${esc(s.message)}</span>` : ''} <span class="mut">· ${actorLabel(s.by)}</span></li>`).join('')}</ol></div>`).join('')
+    : '<div class="mut">No runs reported yet. Use the curl example on the Workflows page, the atlas-agent, or an AI agent over MCP.</div>'}
+    <div class="acts"><button class="btn" data-close>Close</button></div>`, { wide: true });
+}

@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homelab-atlas.example/schemas/ai-providers.schema.json",
+  "title": "ai-providers",
+  "description": "AI providers (data/ai-providers.yaml). Keys are NOT here.",
+  "type": "array",
+  "items": {
+    "title": "provider",
+    "description": "",
+    "type": "object",
+    "required": [
+      "id",
+      "kind",
+      "name"
+    ],
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "kind": {
+        "enum": [
+          "ollama",
+          "openai",
+          "anthropic",
+          "gemini"
+        ]
+      },
+      "name": {
+        "type": "string"
+      },
+      "base_url": {
+        "type": "string"
+      },
+      "model": {
+        "type": "string"
+      },
+      "created_at": {
+        "type": "string"
+      },
+      "created_by": {
+        "$ref": "common.schema.json#/$defs/actor"
+      },
+      "updated_at": {
+        "type": "string"
+      },
+      "updated_by": {
+        "$ref": "common.schema.json#/$defs/actor"
+      }
+    },
+    "additionalProperties": true
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homelab-atlas.example/schemas/flow.schema.json",
+  "title": "flow",
+  "description": "A workflow (data/flows/<id>.yaml).",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "steps"
+  ],
+  "properties": {
+    "id": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "name": {
+      "type": "string"
+    },
+    "trigger": {
+      "type": "string"
+    },
+    "icon": {
+      "type": "string"
+    },
+    "confirmed": {
+      "type": "boolean"
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "node_id"
+        ],
+        "properties": {
+          "node_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "caption": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "created_at": {
+      "type": "string"
+    },
+    "created_by": {
+      "$ref": "common.schema.json#/$defs/actor"
+    },
+    "updated_at": {
+      "type": "string"
+    },
+    "updated_by": {
+      "$ref": "common.schema.json#/$defs/actor"
+    }
+  },
+  "additionalProperties": true
+}

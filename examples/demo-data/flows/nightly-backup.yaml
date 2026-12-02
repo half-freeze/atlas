@@ -1,0 +1,22 @@
+id: nightly-backup
+name: Nightly backup
+trigger: every day 02:00
+icon: save
+confirmed: true
+steps:
+  - node_id: nightly-backup
+    title: The backup job starts
+    caption: On the Proxmox host
+  - node_id: immich
+    title: Photos container saved
+    caption: ""
+  - node_id: gitea
+    title: Git server saved
+    caption: ""
+  - node_id: backups-share
+    title: Written to the backups share
+    caption: On the NAS
+created_at: 2026-01-01T09:00:00.000Z
+created_by: user:demo
+updated_at: 2026-01-01T09:00:00.000Z
+updated_by: user:demo

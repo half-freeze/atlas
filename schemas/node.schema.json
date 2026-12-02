@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homelab-atlas.example/schemas/node.schema.json",
+  "title": "node",
+  "description": "One item on the map (data/nodes/<id>.yaml).",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "type_id"
+  ],
+  "properties": {
+    "id": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "type_id": {
+      "type": "string"
+    },
+    "category_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "parent_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "ID of the item it runs inside"
+    },
+    "site_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "vmid": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "description": {
+      "type": "string"
+    },
+    "access": {
+      "$ref": "common.schema.json#/$defs/access"
+    },
+    "expected_state": {
+      "enum": [
+        "running",
+        "stopped",
+        "sometimes"
+      ]
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "fields": {
+      "type": "object"
+    },
+    "endpoints": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/endpoint"
+      }
+    },
+    "source_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "source_ref": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "confirmed": {
+      "type": "boolean",
+      "description": "false = AI guess waiting for a person"
+    },
+    "added_on": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "missing_since": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "locked_fields": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "created_at": {
+      "type": "string"
+    },
+    "created_by": {
+      "$ref": "common.schema.json#/$defs/actor"
+    },
+    "updated_at": {
+      "type": "string"
+    },
+    "updated_by": {
+      "$ref": "common.schema.json#/$defs/actor"
+    }
+  },
+  "additionalProperties": true
+}

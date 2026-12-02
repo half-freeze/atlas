@@ -1,0 +1,31 @@
+id: request-movie
+name: Request a movie
+trigger: when someone asks for a film
+icon: plus
+confirmed: true
+steps:
+  - node_id: cloud-tunnel
+    title: Request comes in through the tunnel
+    caption: No router port needed
+  - node_id: jellyseerr
+    title: Jellyseerr takes the request
+    caption: ""
+  - node_id: radarr
+    title: Radarr picks it up
+    caption: ""
+  - node_id: prowlarr
+    title: Prowlarr searches
+    caption: ""
+  - node_id: qbittorrent
+    title: qBittorrent downloads
+    caption: ""
+  - node_id: media-pool
+    title: Saved to the media pool
+    caption: ""
+  - node_id: jellyfin
+    title: Ready to watch in Jellyfin
+    caption: ""
+created_at: 2026-01-01T09:00:00.000Z
+created_by: user:demo
+updated_at: 2026-01-01T09:00:00.000Z
+updated_by: user:demo

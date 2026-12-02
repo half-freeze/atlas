@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homelab-atlas.example/schemas/types.schema.json",
+  "title": "types",
+  "description": "Kinds of things (data/types.yaml). Add your own \u2014 no code needed.",
+  "type": "array",
+  "items": {
+    "title": "type",
+    "description": "",
+    "type": "object",
+    "required": [
+      "id",
+      "name"
+    ],
+    "properties": {
+      "id": {
+        "$ref": "common.schema.json#/$defs/id"
+      },
+      "name": {
+        "type": "string"
+      },
+      "icon": {
+        "type": "string"
+      },
+      "where": {
+        "enum": [
+          "outside",
+          "network",
+          "host",
+          "guest",
+          "child",
+          "hardware"
+        ]
+      },
+      "fields": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": [
+            "key",
+            "label"
+          ],
+          "properties": {
+            "key": {
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "created_at": {
+        "type": "string"
+      },
+      "created_by": {
+        "$ref": "common.schema.json#/$defs/actor"
+      },
+      "updated_at": {
+        "type": "string"
+      },
+      "updated_by": {
+        "$ref": "common.schema.json#/$defs/actor"
+      }
+    },
+    "additionalProperties": true
+  }
+}

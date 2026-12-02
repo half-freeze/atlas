@@ -1,0 +1,28 @@
+id: deploy-blog
+name: Deploy the blog
+trigger: when code is pushed
+icon: rocket
+confirmed: true
+steps:
+  - node_id: code-server
+    title: Change written in code-server
+    caption: ""
+  - node_id: gitea
+    title: Pushed to Gitea
+    caption: ""
+  - node_id: coolify
+    title: Coolify builds it
+    caption: ""
+  - node_id: blog
+    title: New version of the blog runs
+    caption: ""
+  - node_id: tunnel-agent
+    title: Published through the tunnel
+    caption: ""
+  - node_id: internet
+    title: Live on the internet
+    caption: ""
+created_at: 2026-01-01T09:00:00.000Z
+created_by: user:demo
+updated_at: 2026-01-01T09:00:00.000Z
+updated_by: user:demo

@@ -1,0 +1,30 @@
+site_id: home
+category_id: build-deploy
+parent_id: pve
+description: Git server for code
+access: vpn
+expected_state: running
+tags: []
+fields: {}
+endpoints:
+  - id: ep-demo28
+    kind: local
+    host: 192.0.2.70
+    port: 3000
+    url: null
+    probe: true
+source_id: demo-proxmox
+source_ref: CT 160
+vmid: CT 160
+confirmed: true
+added_on: 2026-01-01T09:00:00.000Z
+first_seen: 2026-01-01T09:00:00.000Z
+missing_since: null
+locked_fields: []
+id: gitea
+name: gitea
+type_id: lxc
+created_at: 2026-01-01T09:00:00.000Z
+created_by: system:collector:proxmox
+updated_at: 2026-01-01T09:00:00.000Z
+updated_by: system:collector:proxmox

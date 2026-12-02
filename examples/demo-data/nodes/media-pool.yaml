@@ -1,0 +1,27 @@
+site_id: home
+category_id: null
+parent_id: nas
+description: ""
+access: lan
+expected_state: running
+tags: []
+fields:
+  size: 8 TB
+  bytes: 8000000000000
+  used_ratio: 0.61
+endpoints: []
+source_id: null
+source_ref: null
+vmid: null
+confirmed: true
+added_on: 2026-01-01T09:00:00.000Z
+first_seen: 2026-01-01T09:00:00.000Z
+missing_since: null
+locked_fields: []
+id: media-pool
+name: media-pool
+type_id: storage
+created_at: 2026-01-01T09:00:00.000Z
+created_by: user:demo
+updated_at: 2026-01-01T09:00:00.000Z
+updated_by: user:demo

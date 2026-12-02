@@ -1,0 +1,22 @@
+id: weekly-updates
+name: Weekly updates
+trigger: Sunday 05:00
+icon: refresh
+confirmed: true
+steps:
+  - node_id: watchtower
+    title: Watchtower checks for new images
+    caption: ""
+  - node_id: media-stack
+    title: Media apps updated and restarted
+    caption: ""
+  - node_id: monitor
+    title: Monitor checks everything is up
+    caption: ""
+  - node_id: notify
+    title: Result sent to the phone
+    caption: ""
+created_at: 2026-01-01T09:00:00.000Z
+created_by: user:demo
+updated_at: 2026-01-01T09:00:00.000Z
+updated_by: user:demo

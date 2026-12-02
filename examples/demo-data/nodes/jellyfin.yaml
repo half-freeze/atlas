@@ -1,0 +1,44 @@
+site_id: home
+category_id: media
+parent_id: pve
+description: Movies and series for the family. Public through reverse-proxy.
+access: public
+expected_state: running
+tags: []
+fields:
+  tailscale_ip: 100.64.0.30
+  login_wall: none
+endpoints:
+  - id: ep-demo8
+    kind: local
+    host: 192.0.2.30
+    port: 8096
+    url: null
+    probe: true
+  - id: ep-demo9
+    kind: public
+    host: null
+    port: null
+    url: https://watch.example.com
+    probe: true
+  - id: ep-demo10
+    kind: vpn
+    host: 100.64.0.30
+    port: null
+    url: null
+    probe: true
+source_id: demo-proxmox
+source_ref: CT 110
+vmid: CT 110
+confirmed: true
+added_on: 2026-01-01T09:00:00.000Z
+first_seen: 2026-01-01T09:00:00.000Z
+missing_since: null
+locked_fields: []
+id: jellyfin
+name: jellyfin
+type_id: lxc
+created_at: 2026-01-01T09:00:00.000Z
+created_by: system:collector:proxmox
+updated_at: 2026-01-01T09:00:00.000Z
+updated_by: system:collector:proxmox

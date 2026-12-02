@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homelab-atlas.example/schemas/categories.schema.json",
+  "title": "categories",
+  "description": "Groups on the map (data/categories.yaml).",
+  "type": "array",
+  "items": {
+    "title": "category",
+    "description": "",
+    "type": "object",
+    "required": [
+      "id",
+      "name"
+    ],
+    "properties": {
+      "id": {
+        "$ref": "common.schema.json#/$defs/id"
+      },
+      "name": {
+        "type": "string"
+      },
+      "icon": {
+        "type": "string"
+      },
+      "colour": {
+        "type": "string"
+      },
+      "sort_order": {
+        "type": "number"
+      },
+      "confirmed": {
+        "type": "boolean"
+      },
+      "created_at": {
+        "type": "string"
+      },
+      "created_by": {
+        "$ref": "common.schema.json#/$defs/actor"
+      },
+      "updated_at": {
+        "type": "string"
+      },
+      "updated_by": {
+        "$ref": "common.schema.json#/$defs/actor"
+      }
+    },
+    "additionalProperties": true
+  }
+}

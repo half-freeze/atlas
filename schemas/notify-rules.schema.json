@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homelab-atlas.example/schemas/notify-rules.schema.json",
+  "title": "notify-rules",
+  "description": "Which alerts go where (data/notify-rules.yaml).",
+  "type": "array",
+  "items": {
+    "title": "rule",
+    "description": "",
+    "type": "object",
+    "required": [
+      "id"
+    ],
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "events": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "min_severity": {
+        "enum": [
+          "info",
+          "warning",
+          "critical"
+        ]
+      },
+      "channel_ids": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "enabled": {
+        "type": "boolean"
+      },
+      "created_at": {
+        "type": "string"
+      },
+      "created_by": {
+        "$ref": "common.schema.json#/$defs/actor"
+      },
+      "updated_at": {
+        "type": "string"
+      },
+      "updated_by": {
+        "$ref": "common.schema.json#/$defs/actor"
+      }
+    },
+    "additionalProperties": true
+  }
+}

@@ -1,0 +1,32 @@
+site_id: home
+category_id: null
+parent_id: null
+description: Proxmox VE host
+access: lan
+expected_state: running
+tags: []
+fields:
+  cpu: 8-core CPU
+  ram: 64 GB
+endpoints:
+  - id: ep-demo2
+    kind: local
+    host: 192.0.2.10
+    port: 8006
+    url: https://192.0.2.10:8006
+    probe: true
+source_id: demo-proxmox
+source_ref: node/pve-demo
+vmid: null
+confirmed: true
+added_on: 2026-01-01T09:00:00.000Z
+first_seen: 2026-01-01T09:00:00.000Z
+missing_since: null
+locked_fields: []
+id: pve
+name: pve-demo
+type_id: host
+created_at: 2026-01-01T09:00:00.000Z
+created_by: system:collector:proxmox
+updated_at: 2026-01-01T09:00:00.000Z
+updated_by: system:collector:proxmox

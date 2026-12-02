@@ -1,0 +1,21 @@
+# Homelab Atlas
+# Start:   docker compose up -d
+# Open:    http://localhost:8080  (first visit asks you to create the owner account)
+# Demo:    set ATLAS_DEMO=1 in .env to try it with a made-up homelab (nothing is saved to ./data)
+
+services:
+  atlas:
+    build: .
+    image: homelab-atlas:latest
+    container_name: atlas
+    restart: unless-stopped
+    ports:
+      # Only this machine can open it. To reach it from your LAN, change to "8080:8080"
+      # (and read "Security" in the README first).
+      - "127.0.0.1:8080:8080"
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - ./data:/data
+      - ./config:/config

@@ -1,0 +1,30 @@
+site_id: home
+category_id: storage-photos
+parent_id: pve
+description: Scanned documents
+access: lan
+expected_state: running
+tags: []
+fields: {}
+endpoints:
+  - id: ep-demo20
+    kind: local
+    host: 192.0.2.42
+    port: 8000
+    url: null
+    probe: true
+source_id: demo-proxmox
+source_ref: CT 121
+vmid: CT 121
+confirmed: true
+added_on: 2026-01-01T09:00:00.000Z
+first_seen: 2026-01-01T09:00:00.000Z
+missing_since: null
+locked_fields: []
+id: paperless
+name: paperless
+type_id: lxc
+created_at: 2026-01-01T09:00:00.000Z
+created_by: system:collector:proxmox
+updated_at: 2026-01-01T09:00:00.000Z
+updated_by: system:collector:proxmox

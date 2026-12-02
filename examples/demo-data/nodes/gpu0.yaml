@@ -1,0 +1,24 @@
+site_id: home
+category_id: null
+parent_id: pve
+description: Used by Jellyfin (transcoding) and Ollama
+access: lan
+expected_state: running
+tags: []
+fields: {}
+endpoints: []
+source_id: null
+source_ref: null
+vmid: null
+confirmed: true
+added_on: 2026-01-01T09:00:00.000Z
+first_seen: 2026-01-01T09:00:00.000Z
+missing_since: null
+locked_fields: []
+id: gpu0
+name: GPU 0
+type_id: hardware
+created_at: 2026-01-01T09:00:00.000Z
+created_by: user:demo
+updated_at: 2026-01-01T09:00:00.000Z
+updated_by: user:demo

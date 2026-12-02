@@ -1,0 +1,75 @@
+- id: demo-proxmox
+  kind: proxmox
+  name: Proxmox (demo)
+  url: https://192.0.2.10:8006
+  token_id: atlas@pve!readonly
+  verify_tls: false
+  every_minutes: 5
+  enabled: true
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: user:demo
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: user:demo
+- id: demo-docker
+  kind: portainer
+  name: Portainer (demo)
+  url: https://192.0.2.31:9443
+  verify_tls: false
+  every_minutes: 5
+  enabled: true
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: user:demo
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: user:demo
+- id: demo-truenas
+  kind: truenas
+  name: TrueNAS (demo)
+  url: https://192.0.2.40
+  verify_tls: false
+  every_minutes: 10
+  enabled: true
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: user:demo
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: user:demo
+- id: demo-coolify
+  kind: coolify
+  name: Coolify (demo)
+  url: http://192.0.2.71:8000
+  verify_tls: true
+  every_minutes: 10
+  enabled: true
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: user:demo
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: user:demo
+- id: demo-tailscale
+  kind: tailscale
+  name: Tailscale (demo)
+  tailnet: "-"
+  key_warn_days: 14
+  every_minutes: 10
+  enabled: true
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: user:demo
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: user:demo
+- id: demo-cloudflare
+  kind: cloudflare
+  name: Cloudflare (demo)
+  every_minutes: 15
+  enabled: true
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: user:demo
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: user:demo
+- id: demo-pihole
+  kind: pihole
+  name: Pi-hole (demo)
+  url: http://192.0.2.22
+  every_minutes: 15
+  enabled: true
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: user:demo
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: user:demo

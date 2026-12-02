@@ -1,0 +1,28 @@
+{
+  "name": "homelab-atlas",
+  "version": "0.7.0",
+  "description": "A live, interactive map and dashboard of your homelab: every machine, app, disk, network path and automation, kept up to date automatically.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "main": "server/index.js",
+  "engines": {
+    "node": ">=22.19"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "demo": "node server/index.js --demo",
+    "test": "node --test test/*.test.js",
+    "check:privacy": "node scripts/check-personal-data.mjs",
+    "validate": "node scripts/validate-data.mjs",
+    "test:e2e": "node test/e2e.mjs"
+  },
+  "dependencies": {
+    "nodemailer": "^10.6.2",
+    "tar": "^8.0.4",
+    "undici": "^8.14.0",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "ajv": "^8.20.0"
+  }
+}

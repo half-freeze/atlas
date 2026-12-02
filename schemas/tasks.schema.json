@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homelab-atlas.example/schemas/tasks.schema.json",
+  "title": "tasks",
+  "description": "The to-do list (data/tasks.yaml). Order is by pos.",
+  "type": "array",
+  "items": {
+    "title": "task",
+    "description": "",
+    "type": "object",
+    "required": [
+      "id",
+      "title",
+      "status"
+    ],
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "title": {
+        "type": "string",
+        "minLength": 1
+      },
+      "status": {
+        "enum": [
+          "todo",
+          "doing",
+          "blocked",
+          "done"
+        ]
+      },
+      "group": { "type": "string", "maxLength": 60, "description": "Optional group the task belongs to, e.g. Proxmox or Media." },
+      "owner": {
+        "type": "string"
+      },
+      "due": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+      },
+      "notes": {
+        "type": "string"
+      },
+      "node_ids": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "pos": {
+        "type": "number"
+      },
+      "done_at": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "created_at": {
+        "type": "string"
+      },
+      "created_by": {
+        "$ref": "common.schema.json#/$defs/actor"
+      },
+      "updated_at": {
+        "type": "string"
+      },
+      "updated_by": {
+        "$ref": "common.schema.json#/$defs/actor"
+      }
+    },
+    "additionalProperties": true
+  }
+}

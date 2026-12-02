@@ -1,0 +1,120 @@
+- id: main
+  name: Main (PC)
+  rotate_seconds: 0
+  widgets:
+    - id: w1
+      kind: status
+      size: m
+    - id: w2
+      kind: workflow
+      size: m
+      flow_id: weekly-updates
+    - id: w3
+      kind: clock
+      size: s
+      weather: true
+    - id: w4
+      kind: minimap
+      size: l
+    - id: w5
+      kind: load
+      size: s
+      node_id: pve
+    - id: w6
+      kind: storage
+      size: s
+    - id: w7
+      kind: attention
+      size: s
+    - id: w8
+      kind: guesses
+      size: s
+    - id: w9
+      kind: changes
+      size: s
+    - id: w10
+      kind: uptime
+      size: m
+    - id: w11
+      kind: jellyfin
+      size: s
+      title: Now playing
+      url: http://192.0.2.30:8096
+    - id: w13
+      kind: arr
+      size: s
+      title: Downloads
+      url: http://192.0.2.32:8989
+    - id: w12
+      kind: prayer
+      size: s
+      city: Demo City
+      country: Demo
+      method: 3
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: user:demo
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: user:demo
+- id: kitchen
+  name: Kitchen tablet
+  rotate_seconds: 20
+  rotate_with:
+    - main
+  night:
+    enabled: true
+    from: 22:00
+    to: 06:30
+  widgets:
+    - id: k1
+      kind: clock
+      size: m
+      weather: true
+    - id: k2
+      kind: mealie
+      size: m
+      title: Today's meals
+      url: http://192.0.2.61:9000
+    - id: k3
+      kind: note
+      size: s
+      text: |-
+        Bins out on Tuesday night.
+        Wi-Fi for guests: see the fridge.
+    - id: k4
+      kind: status
+      size: s
+    - id: k9
+      kind: grocy
+      size: s
+      title: Shopping list
+      url: http://192.0.2.62:9283
+    - id: k10
+      kind: homeassistant
+      size: s
+      title: Home
+      url: http://192.0.2.60:8123
+      entities: |-
+        sensor.living
+        sensor.outside
+        lock.front
+        sensor.solar
+    - id: k5
+      kind: services
+      size: m
+      category_id: media
+    - id: k6
+      kind: prayer
+      size: s
+      city: Demo City
+      country: Demo
+      method: 3
+    - id: k7
+      kind: attention
+      size: s
+    - id: k8
+      kind: uptime
+      size: m
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: user:demo
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: user:demo

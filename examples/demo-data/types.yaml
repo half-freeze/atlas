@@ -1,0 +1,150 @@
+- id: internet
+  name: Internet
+  icon: globe
+  where: outside
+  fields: []
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: system:setup
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: system:setup
+- id: cloud
+  name: Cloud service
+  icon: cloud
+  where: outside
+  fields: []
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: system:setup
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: system:setup
+- id: vpn
+  name: VPN network
+  icon: shield
+  where: outside
+  fields: []
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: system:setup
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: system:setup
+- id: device
+  name: Device
+  icon: phone
+  where: outside
+  fields:
+    - key: owner
+      label: Owner
+      data_type: text
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: system:setup
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: system:setup
+- id: router
+  name: Router / switch
+  icon: router
+  where: network
+  fields: []
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: system:setup
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: system:setup
+- id: host
+  name: Host (server)
+  icon: server
+  where: host
+  fields:
+    - key: cpu
+      label: CPU
+      data_type: text
+    - key: ram
+      label: RAM
+      data_type: text
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: system:setup
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: system:setup
+- id: vm
+  name: VM
+  icon: box
+  where: guest
+  fields: []
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: system:setup
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: system:setup
+- id: lxc
+  name: LXC container
+  icon: box
+  where: guest
+  fields: []
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: system:setup
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: system:setup
+- id: docker
+  name: Docker container
+  icon: container
+  where: child
+  fields:
+    - key: image
+      label: Image
+      data_type: text
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: system:setup
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: system:setup
+- id: app
+  name: App / service
+  icon: app
+  where: guest
+  fields: []
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: system:setup
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: system:setup
+- id: storage
+  name: Storage
+  icon: disk
+  where: child
+  fields:
+    - key: size
+      label: Size
+      data_type: text
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: system:setup
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: system:setup
+- id: hardware
+  name: Hardware part
+  icon: chip
+  where: hardware
+  fields: []
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: system:setup
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: system:setup
+- id: job
+  name: Scheduled job
+  icon: clock
+  where: hardware
+  fields:
+    - key: schedule
+      label: Schedule
+      data_type: text
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: system:setup
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: system:setup
+- id: game-server
+  name: Game server
+  icon: game
+  where: guest
+  fields:
+    - key: game
+      label: Game
+      data_type: text
+    - key: max_players
+      label: Max players
+      data_type: number
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: system:setup
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: system:setup

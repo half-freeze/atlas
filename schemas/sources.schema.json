@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homelab-atlas.example/schemas/sources.schema.json",
+  "title": "sources",
+  "description": "Systems Atlas reads (data/sources.yaml). Keys are NOT here \u2014 they are encrypted in config/secrets.enc.",
+  "type": "array",
+  "items": {
+    "title": "source",
+    "description": "",
+    "type": "object",
+    "required": [
+      "id",
+      "kind",
+      "name"
+    ],
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "kind": {
+        "enum": [
+          "proxmox",
+          "truenas",
+          "docker",
+          "portainer",
+          "coolify",
+          "pihole",
+          "tailscale",
+          "cloudflare"
+        ]
+      },
+      "name": {
+        "type": "string"
+      },
+      "url": {
+        "type": "string"
+      },
+      "every_minutes": {
+        "type": "number",
+        "minimum": 1
+      },
+      "enabled": {
+        "type": "boolean"
+      },
+      "created_at": {
+        "type": "string"
+      },
+      "created_by": {
+        "$ref": "common.schema.json#/$defs/actor"
+      },
+      "updated_at": {
+        "type": "string"
+      },
+      "updated_by": {
+        "$ref": "common.schema.json#/$defs/actor"
+      }
+    },
+    "additionalProperties": true,
+    "not": {
+      "anyOf": [
+        {
+          "required": [
+            "token_secret"
+          ]
+        },
+        {
+          "required": [
+            "api_key"
+          ]
+        },
+        {
+          "required": [
+            "api_token"
+          ]
+        },
+        {
+          "required": [
+            "password"
+          ]
+        },
+        {
+          "required": [
+            "client_secret"
+          ]
+        }
+      ]
+    }
+  }
+}

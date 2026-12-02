@@ -1,0 +1,30 @@
+site_id: home
+category_id: edge-network
+parent_id: pve
+description: "Pi-hole: home DNS and ad blocking"
+access: lan
+expected_state: running
+tags: []
+fields: {}
+endpoints:
+  - id: ep-demo5
+    kind: local
+    host: 192.0.2.22
+    port: 80
+    url: null
+    probe: true
+source_id: demo-proxmox
+source_ref: CT 102
+vmid: CT 102
+confirmed: true
+added_on: 2026-01-01T09:00:00.000Z
+first_seen: 2026-01-01T09:00:00.000Z
+missing_since: null
+locked_fields: []
+id: dns
+name: dns
+type_id: lxc
+created_at: 2026-01-01T09:00:00.000Z
+created_by: system:collector:proxmox
+updated_at: 2026-01-01T09:00:00.000Z
+updated_by: system:collector:proxmox

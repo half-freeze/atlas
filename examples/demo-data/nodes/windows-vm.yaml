@@ -1,0 +1,24 @@
+site_id: home
+category_id: home
+parent_id: pve
+description: Used now and then
+access: off
+expected_state: stopped
+tags: []
+fields: {}
+endpoints: []
+source_id: demo-proxmox
+source_ref: VM 142
+vmid: VM 142
+confirmed: true
+added_on: 2026-01-01T09:00:00.000Z
+first_seen: 2026-01-01T09:00:00.000Z
+missing_since: null
+locked_fields: []
+id: windows-vm
+name: windows-vm
+type_id: vm
+created_at: 2026-01-01T09:00:00.000Z
+created_by: system:collector:proxmox
+updated_at: 2026-01-01T09:00:00.000Z
+updated_by: system:collector:proxmox

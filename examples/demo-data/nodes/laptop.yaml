@@ -1,0 +1,25 @@
+site_id: home
+category_id: null
+parent_id: null
+description: ""
+access: vpn
+expected_state: running
+tags: []
+fields:
+  owner: Me
+endpoints: []
+source_id: null
+source_ref: null
+vmid: null
+confirmed: true
+added_on: 2026-01-01T09:00:00.000Z
+first_seen: 2026-01-01T09:00:00.000Z
+missing_since: null
+locked_fields: []
+id: laptop
+name: Laptop
+type_id: device
+created_at: 2026-01-01T09:00:00.000Z
+created_by: user:demo
+updated_at: 2026-01-01T09:00:00.000Z
+updated_by: user:demo

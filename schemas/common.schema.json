@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homelab-atlas.example/schemas/common.schema.json",
+  "title": "common",
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+      "maxLength": 120
+    },
+    "actor": {
+      "type": "string",
+      "pattern": "^(user|system|ai|agent|token):.+",
+      "description": "Who made the change: user:<name>, system:collector:<kind>, ai:<provider>:<model>, agent:<name>, token:<name>"
+    },
+    "access": {
+      "enum": [
+        "public",
+        "vpn",
+        "lan",
+        "off"
+      ]
+    },
+    "endpoint": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "local",
+            "vpn",
+            "public"
+          ]
+        },
+        "host": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "port": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "probe": {
+          "type": "boolean"
+        },
+        "manual": {
+          "type": "boolean"
+        },
+        "is_primary": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": true
+    }
+  }
+}

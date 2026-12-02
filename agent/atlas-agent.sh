@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+# atlas-agent for Linux — reports this machine's health to Homelab Atlas. It ONLY reports:
+# it accepts no commands and changes nothing on this machine.
+#
+# Every minute it sends: host name, OS, uptime, CPU, memory, disks, failed services,
+# Docker containers, pending updates, who is logged in, and which ports are listening.
+#
+#   atlas-agent once      send one report now and print it (good for testing)
+#   atlas-agent print     print the report without sending it
+#   atlas-agent loop      keep sending (this is what the service runs)
+#
+# Settings come from /etc/atlas-agent.env (or the environment):
+#   ATLAS_URL=http://192.0.2.20:8080   ATLAS_TOKEN=atl_...   ATLAS_INTERVAL=60   ATLAS_INSECURE=0
+set -u
+AGENT_VERSION=1.2.0
+[ -r /etc/atlas-agent.env ] && . /etc/atlas-agent.env
+ATLAS_URL="${ATLAS_URL:-}"; ATLAS_TOKEN="${ATLAS_TOKEN:-}"; ATLAS_INTERVAL="${ATLAS_INTERVAL:-60}"
+STATE_DIR="${ATLAS_STATE_DIR:-/var/lib/atlas-agent}"
+
+# JSON string escape (one line)
+js() { printf '%s' "$1" | tr -d '\000-\010\013\014\016-\037' | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/\t/\\t/g' | tr '\n\r' '  '; }
+num() { case "$1" in ''|*[!0-9.]*) printf '0' ;; *) printf '%s' "$1" ;; esac; }
+
+cpu_percent() {
+  read -r _ a b c d e f g _ < /proc/stat; t1=$((a+b+c+d+e+f+g)); i1=$((d+e)); sleep 1
+  read -r _ a b c d e f g _ < /proc/stat; t2=$((a+b+c+d+e+f+g)); i2=$((d+e))
+  dt=$((t2-t1)); [ "$dt" -gt 0 ] && echo $(( (100*(dt-(i2-i1)))/dt )) || echo 0
+}
+
+disks_json() {
+  df -P -B1 -x tmpfs -x devtmpfs -x squashfs -x overlay -x efivarfs -x fuse.lxcfs 2>/dev/null | awk 'NR>1 && $2>0 {print $6"\t"$2"\t"$3}' | sort -u -k1,1 | head -20 |
+  while IFS=$'\t' read -r mount total used; do printf '{"mount":"%s","total":%s,"used":%s},' "$(js "$mount")" "$(num "$total")" "$(num "$used")"; done | sed 's/,$//'
+}
+
+services_json() {
+  command -v systemctl >/dev/null 2>&1 || return 0
+  systemctl --failed --no-legend --plain 2>/dev/null | awk '{print $1}' | head -30 | while read -r u; do printf '"%s",' "$(js "$u")"; done | sed 's/,$//'
+}
+
+containers_json() {
+  command -v docker >/dev/null 2>&1 || return 0
+  docker ps -a --format '{{.Names}}\t{{.Image}}\t{{.State}}\t{{.Status}}\t{{.Ports}}' 2>/dev/null | head -100 |
+  while IFS=$'\t' read -r n i s st p; do printf '{"name":"%s","image":"%s","state":"%s","status":"%s","ports":"%s"},' "$(js "$n")" "$(js "$i")" "$(js "$s")" "$(js "$st")" "$(js "$p")"; done | sed 's/,$//'
+}
+
+users_json() {
+  who 2>/dev/null | head -30 | while read -r name tty d1 d2 rest; do
+    from=$(printf '%s' "$rest" | sed -n 's/.*(\(.*\)).*/\1/p')
+    printf '{"name":"%s","tty":"%s","since":"%s %s","from":"%s"},' "$(js "$name")" "$(js "$tty")" "$(js "$d1")" "$(js "$d2")" "$(js "$from")"
+  done | sed 's/,$//'
+}
+
+ports_json() {
+  if command -v ss >/dev/null 2>&1; then
+    ss -H -tlnp 2>/dev/null | awk '{addr=$4; proc=$6; sub(/.*users:\(\("/,"",proc); sub(/".*/,"",proc); n=split(addr,p,":"); port=p[n]; host=substr(addr,1,length(addr)-length(port)-1); gsub(/[\[\]]/,"",host); print "tcp\t"host"\t"port"\t"proc}' | sort -u | head -80
+  else
+    # no "ss": read the kernel tables (no process names)
+    for f in /proc/net/tcp /proc/net/tcp6; do
+      [ -r "$f" ] && awk 'NR>1 && $4=="0A" {split($2,a,":"); print a[1]"\t"a[2]}' "$f"
+    done | while IFS=$'\t' read -r hexip hexport; do
+      port=$((16#$hexport))
+      case "$hexip" in 00000000|00000000000000000000000000000000) host="0.0.0.0" ;; 0100007F|00000000000000000000000001000000) host="127.0.0.1" ;; *) host="other" ;; esac
+      printf 'tcp\t%s\t%s\t\n' "$host" "$port"
+    done | sort -u | head -80
+  fi | while IFS=$'\t' read -r proto host port proc; do
+    printf '{"proto":"%s","address":"%s","port":%s,"process":"%s"},' "$proto" "$(js "$host")" "$(num "$port")" "$(js "$proc")"
+  done | sed 's/,$//'
+}
+
+updates_json() {
+  # Checking updates is slow, so do it at most once an hour.
+  mkdir -p "$STATE_DIR" 2>/dev/null
+  local cache="$STATE_DIR/updates"
+  if [ ! -f "$cache" ] || [ $(( $(date +%s) - $(stat -c %Y "$cache" 2>/dev/null || echo 0) )) -gt 3600 ]; then
+    local total=0 sec=0
+    if command -v apt-get >/dev/null 2>&1; then
+      local list; list=$(apt-get -s -o Debug::NoLocking=1 upgrade 2>/dev/null | grep '^Inst ')
+      total=$(printf '%s\n' "$list" | grep -c '^Inst' || true); sec=$(printf '%s\n' "$list" | grep -ci 'security' || true)
+    elif command -v dnf >/dev/null 2>&1; then
+      total=$(dnf -q check-update 2>/dev/null | grep -cE '^[a-zA-Z0-9]' || true); sec=$(dnf -q updateinfo list --security 2>/dev/null | wc -l || true)
+    elif command -v apk >/dev/null 2>&1; then
+      total=$(apk -u list 2>/dev/null | wc -l || true)
+    fi
+    printf '%s %s\n' "$(num "$total")" "$(num "$sec")" > "$cache" 2>/dev/null
+  fi
+  read -r t s < "$cache" 2>/dev/null || { t=0; s=0; }
+  local reboot=false; [ -f /var/run/reboot-required ] && reboot=true
+  printf '{"count":%s,"security":%s,"reboot_required":%s}' "$(num "${t:-0}")" "$(num "${s:-0}")" "$reboot"
+}
+
+ips_json() {
+  { hostname -I 2>/dev/null || ip -4 -o addr show 2>/dev/null | awk '{print $4}' | cut -d/ -f1; } | tr ' ' '\n' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' | grep -v '^127\.' | head -8 | while read -r ip; do printf '"%s",' "$ip"; done | sed 's/,$//'
+}
+
+kind() {
+  if [ -f /run/systemd/container ] || grep -qa 'container=lxc' /proc/1/environ 2>/dev/null; then echo lxc
+  elif command -v systemd-detect-virt >/dev/null 2>&1 && [ "$(systemd-detect-virt 2>/dev/null)" != "none" ]; then echo vm
+  else echo host; fi
+}
+
+report() {
+  local os="Linux"; [ -r /etc/os-release ] && os=$(. /etc/os-release; printf '%s' "${PRETTY_NAME:-Linux}")
+  local mt ma; mt=$(awk '/^MemTotal:/ {print $2*1024}' /proc/meminfo); ma=$(awk '/^MemAvailable:/ {print $2*1024}' /proc/meminfo)
+  local load cores; load=$(cut -d' ' -f1 /proc/loadavg); cores=$(nproc 2>/dev/null || echo 1)
+  printf '{"agent_version":"%s","platform":"linux","kind":"%s","hostname":"%s","os":"%s","kernel":"%s","uptime":%s,"interval":%s,' \
+    "$AGENT_VERSION" "$(kind)" "$(js "$(hostname)")" "$(js "$os")" "$(js "$(uname -r)")" "$(num "$(cut -d. -f1 /proc/uptime)")" "$(num "$ATLAS_INTERVAL")"
+  printf '"cpu":{"percent":%s,"load1":%s,"cores":%s},"memory":{"total":%s,"used":%s},' "$(cpu_percent)" "$(num "$load")" "$(num "$cores")" "$(num "$mt")" "$(( $(num "$mt") - $(num "$ma") ))"
+  printf '"ips":[%s],"disks":[%s],"failed_services":[%s],"containers":[%s],"users":[%s],"ports":[%s],"updates":%s}' \
+    "$(ips_json)" "$(disks_json)" "$(services_json)" "$(containers_json)" "$(users_json)" "$(ports_json)" "$(updates_json)"
+}
+
+send() {
+  [ -n "$ATLAS_URL" ] && [ -n "$ATLAS_TOKEN" ] || { echo "Set ATLAS_URL and ATLAS_TOKEN in /etc/atlas-agent.env" >&2; return 2; }
+  local k=""; [ "${ATLAS_INSECURE:-0}" = 1 ] && k="-k"
+  local out code
+  out=$(mktemp)
+  code=$(report | curl -sS $k -m 20 -o "$out" -w '%{http_code}' -H "Authorization: Bearer $ATLAS_TOKEN" -H 'content-type: application/json' --data-binary @- "${ATLAS_URL%/}/api/agent/report") || code=000
+  if [ "$code" = 200 ]; then cat "$out"; rm -f "$out"; return 0; fi
+  rm -f "$out"
+  # 401/403: Atlas does not know this key any more (Atlas was reinstalled, or the key was revoked).
+  if [ "$code" = 401 ] || [ "$code" = 403 ]; then return 3; fi
+  echo "atlas-agent: Atlas answered HTTP $code" >&2
+  return 1
+}
+
+STATE_DIR=/var/lib/atlas-agent
+note() { mkdir -p "$STATE_DIR" 2>/dev/null && printf '%s %s\n' "$(date -Is)" "$1" > "$STATE_DIR/status" 2>/dev/null || true; }
+
+case "${1:-once}" in
+  print) report; echo ;;
+  once) rc=0; send || rc=$?; if [ "$rc" = 3 ]; then echo "Atlas refused this machine's key. Run the setup command from Atlas (Settings -> Agents -> One Linux machine) on this machine." >&2; fi; [ "$rc" = 0 ] && echo; exit "$rc" ;;
+  loop)
+    while true; do
+      rc=0; send >/dev/null || rc=$?
+      if [ "$rc" = 0 ]; then note ok; sleep "$ATLAS_INTERVAL"
+      elif [ "$rc" = 3 ]; then
+        echo "atlas-agent: Atlas refused this machine's key (Atlas was reinstalled or the key was revoked). In Atlas: Settings -> Agents -> One Linux machine, and run it here; it replaces this agent. Trying again in 10 minutes." >&2
+        note key-refused; sleep 600
+      else echo "atlas-agent: report failed (will retry)" >&2; note failed; sleep "$ATLAS_INTERVAL"; fi
+    done ;;
+  version) echo "$AGENT_VERSION" ;;
+  *) echo "Usage: atlas-agent once|print|loop|version" >&2; exit 2 ;;
+esac

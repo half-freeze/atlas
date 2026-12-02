@@ -1,0 +1,24 @@
+site_id: home
+category_id: null
+parent_id: null
+description: "Tunnel service: publishes some apps without opening router ports"
+access: public
+expected_state: running
+tags: []
+fields: {}
+endpoints: []
+source_id: null
+source_ref: null
+vmid: null
+confirmed: true
+added_on: 2026-01-01T09:00:00.000Z
+first_seen: 2026-01-01T09:00:00.000Z
+missing_since: null
+locked_fields: []
+id: cloud-tunnel
+name: Cloud tunnel
+type_id: cloud
+created_at: 2026-01-01T09:00:00.000Z
+created_by: user:demo
+updated_at: 2026-01-01T09:00:00.000Z
+updated_by: user:demo

@@ -1,0 +1,25 @@
+id: family-streams
+name: Family streams a movie
+trigger: when someone presses play
+icon: film
+confirmed: true
+steps:
+  - node_id: internet
+    title: A family member opens the Jellyfin address
+    caption: From outside the home
+  - node_id: router
+    title: The router forwards port 443
+    caption: The only open door
+  - node_id: caddy
+    title: Caddy checks HTTPS and blocks attackers
+    caption: ""
+  - node_id: jellyfin
+    title: Jellyfin starts the stream
+    caption: Transcodes on GPU 0 if needed
+  - node_id: media-pool
+    title: The file is read from the media pool
+    caption: ""
+created_at: 2026-01-01T09:00:00.000Z
+created_by: user:demo
+updated_at: 2026-01-01T09:00:00.000Z
+updated_by: user:demo

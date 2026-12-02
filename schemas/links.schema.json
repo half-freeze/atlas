@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homelab-atlas.example/schemas/links.schema.json",
+  "title": "links",
+  "description": "Lines between items (data/links.yaml).",
+  "type": "array",
+  "items": {
+    "title": "link",
+    "description": "",
+    "type": "object",
+    "required": [
+      "id",
+      "from_id",
+      "to_id",
+      "kind"
+    ],
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "from_id": {
+        "type": "string"
+      },
+      "to_id": {
+        "type": "string"
+      },
+      "kind": {
+        "enum": [
+          "public",
+          "local",
+          "storage",
+          "vpn",
+          "gpu"
+        ]
+      },
+      "label": {
+        "type": "string"
+      },
+      "created_at": {
+        "type": "string"
+      },
+      "created_by": {
+        "$ref": "common.schema.json#/$defs/actor"
+      },
+      "updated_at": {
+        "type": "string"
+      },
+      "updated_by": {
+        "$ref": "common.schema.json#/$defs/actor"
+      }
+    },
+    "additionalProperties": true
+  }
+}

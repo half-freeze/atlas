@@ -1,0 +1,74 @@
+- id: edge-network
+  name: Edge & network
+  icon: router
+  colour: "#0F5560"
+  sort_order: 10
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: system:setup
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: system:setup
+- id: media
+  name: Media
+  icon: film
+  colour: "#0F5560"
+  sort_order: 20
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: system:setup
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: system:setup
+- id: storage-photos
+  name: Storage & photos
+  icon: disk
+  colour: "#0F5560"
+  sort_order: 30
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: system:setup
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: system:setup
+- id: ai-agents
+  name: AI & agents
+  icon: spark
+  colour: "#0F5560"
+  sort_order: 40
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: system:setup
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: system:setup
+- id: home
+  name: Home & other
+  icon: home
+  colour: "#0F5560"
+  sort_order: 50
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: system:setup
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: system:setup
+- id: build-deploy
+  name: Build & deploy
+  icon: rocket
+  colour: "#0F5560"
+  sort_order: 60
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: system:setup
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: system:setup
+- id: gaming
+  name: Gaming
+  icon: game
+  colour: "#0F5560"
+  sort_order: 55
+  confirmed: false
+  added_on: 2026-01-01T09:00:00.000Z
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: ai:ollama:demo-model
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: ai:ollama:demo-model
+- id: unsorted
+  name: New / unsorted
+  icon: inbox
+  colour: "#0F5560"
+  sort_order: 99
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: system:setup
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: system:setup

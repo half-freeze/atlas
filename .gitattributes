@@ -1,0 +1,5 @@
+# Keep Linux line endings, so the install scripts work even if the repo passes through Windows.
+* text=auto eol=lf
+*.sh text eol=lf
+*.png binary
+*.woff2 binary

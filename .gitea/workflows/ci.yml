@@ -1,0 +1,17 @@
+# Gitea Actions (needs a runner: Site Administration → Actions → Runners).
+name: CI
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+      - name: Privacy check (files and whole git history)
+        run: node scripts/check-personal-data.mjs --history

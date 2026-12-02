@@ -1,0 +1,30 @@
+site_id: home
+category_id: null
+parent_id: null
+description: Only port 443 is forwarded (to reverse-proxy)
+access: lan
+expected_state: running
+tags: []
+fields: {}
+endpoints:
+  - id: ep-demo1
+    kind: local
+    host: 192.0.2.1
+    port: 80
+    url: null
+    probe: true
+source_id: null
+source_ref: null
+vmid: null
+confirmed: true
+added_on: 2026-01-01T09:00:00.000Z
+first_seen: 2026-01-01T09:00:00.000Z
+missing_since: null
+locked_fields: []
+id: router
+name: Home router
+type_id: router
+created_at: 2026-01-01T09:00:00.000Z
+created_by: user:demo
+updated_at: 2026-01-01T09:00:00.000Z
+updated_by: user:demo

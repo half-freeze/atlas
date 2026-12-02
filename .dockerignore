@@ -1,0 +1,10 @@
+node_modules
+.demo
+data
+config
+.git
+.env
+.personal-denylist
+docs
+test
+*.log
