@@ -21,8 +21,10 @@ import { exportMarkdown, exportCsv, makeBackup, restoreBackup } from '../backup.
 import { listDevices, updateDevice, removeDevice, unknownCount } from '../devices.js';
 import { runCertChecks } from '../checks.js';
 import { recordFlowEvent, flowRuns, discoverFlows } from '../flows.js';
+import { recordActivity, activityJobs, forgetJob } from '../activity.js';
+import { securityView, forgetSecurity } from '../security.js';
 import { handleMcp } from '../mcp.js';
-import { ingestReport, agentMachines, rejectedAgents, forgetRejected, AGENT_LATEST } from '../agent.js';
+import { ingestReport, agentMachines, rejectedAgents, forgetRejected, AGENT_LATEST, ownSchedules } from '../agent.js';
 import { listTasks, createTask, updateTask, removeTask, renameTaskField } from '../tasks.js';
 import { importTasks, importItems } from '../importer.js';
 import { checkForUpdate, updateInfo } from '../updates.js';
@@ -54,7 +56,7 @@ function checkRequired(fields, rec, prefix) {
 // ---------- state ----------
 function nodeView(n) {
   const l = getLive(n.id) || {};
-  return { ...n, live: { status: l.status || 'unknown', reason: l.reason || '', since: l.since, probe_ms: l.probe_ms ?? null, checked_at: l.checked_at, metrics: l.metrics || null, last_seen: l.last_seen || null, checks: l.checks || [], last_backup: l.last_backup || null, agent: l.agent ? { os: l.agent.os, platform: l.agent.platform, version: l.agent.agent_version, received: l.agent.received, users: l.agent.users, ports: l.agent.ports, containers: l.agent.containers, failed_services: l.agent.failed_services, updates: l.agent.updates, disks: l.agent.disks } : null } };
+  return { ...n, live: { status: l.status || 'unknown', reason: l.reason || '', since: l.since, probe_ms: l.probe_ms ?? null, checked_at: l.checked_at, metrics: l.metrics || null, last_seen: l.last_seen || null, checks: l.checks || [], last_backup: l.last_backup || null, agent: l.agent ? { os: l.agent.os, platform: l.agent.platform, version: l.agent.agent_version, received: l.agent.received, users: l.agent.users, ports: l.agent.ports, containers: l.agent.containers, schedules: ownSchedules(l.agent.schedules), failed_services: l.agent.failed_services, updates: l.agent.updates, disks: l.agent.disks } : null } };
 }
 
 function statePayload(user) {
@@ -64,7 +66,7 @@ function statePayload(user) {
     version: config.version, update_available: updateInfo().available ? updateInfo().latest : null, source_url: config.sourceUrl, demo: config.demo, user: { name: user.name, role: user.role, perms: user.perms, dashboard_id: user.dashboard_id || null },
     settings: kiosk ? { general: s.general } : s,
     categories: store.all('categories'), types: store.all('types'), sites: store.all('sites'),
-    nodes: store.all('nodes').map(nodeView), links: store.all('links'), flows: store.all('flows').map(f => ({ ...f, last_run: flowRuns(f.id, 1)[0] || null })), tasks: kiosk ? [] : listTasks(),
+    nodes: store.all('nodes').map(nodeView), links: store.all('links'), flows: store.all('flows').map(f => ({ ...f, last_run: flowRuns(f.id, 1)[0] || null, ...jobTimes(f) })), tasks: kiosk ? [] : listTasks(),
     dashboards: kiosk && user.dashboard_id ? store.all('dashboards').filter(d => d.id === user.dashboard_id || (store.get('dashboards', user.dashboard_id)?.rotate_with || []).includes(d.id)) : store.all('dashboards'),
     alerts: activeAlerts(),
     lookups: { access: ACCESS_LEVELS, link_kinds: LINK_KINDS, endpoint_kinds: ENDPOINT_KINDS },
@@ -131,6 +133,13 @@ route('GET', '/api/events', 'read', (req, res) => {
   bus.on('client', fn);
   req.on('close', () => bus.off('client', fn));
 });
+
+/** A workflow found from a scheduled job shows the job's next and last run, and its result. */
+function jobTimes(f) {
+  if (!f.job?.node_id) return {};
+  const j = (getLive(f.job.node_id)?.agent?.schedules || []).find(x => String(x.name).replace(/\.timer$/, '') === f.job.name);
+  return j ? { job_next: j.next && j.next !== 'n/a' ? j.next : null, job_last: j.last && j.last !== 'n/a' ? j.last : null, job_result: j.result || null } : {};
+}
 
 // ---------- nodes ----------
 function nodeFromBody(b, existing = {}) {
@@ -231,6 +240,9 @@ route('POST', '/api/flows/:id/event', 'read', (req) => {
   const f = store.get('flows', req.params.id); need(f, 'Not found', 404);
   return recordFlowEvent(f, req.body || {}, req.user.actor);
 });
+route('POST', '/api/activity', 'activity', (req) => recordActivity(req.body || {}, req.user));
+route('GET', '/api/activity', 'read', () => ({ jobs: activityJobs() }));
+route('DELETE', '/api/activity/:key', 'write', (req) => { forgetJob(req.params.key); return { ok: true }; });
 route('GET', '/api/flows/:id/runs', 'read', (req) => ({ runs: flowRuns(req.params.id, 20) }));
 route('POST', '/api/flows/:id/confirm', 'write', (req) => {
   const f = store.get('flows', req.params.id); need(f, 'Not found', 404);
@@ -310,7 +322,7 @@ route('GET', '/api/network', 'read', () => {
     }
   }
   const ports = [...seenPort.values()].sort((a, b) => a.machine.localeCompare(b.machine) || a.port - b.port);
-  const SEC = ['login_failed', 'new_login', 'new_device', 'new_port', 'cert_expiring', 'source_error'];
+  const SEC = ['login_failed', 'new_login', 'new_device', 'new_port', 'cert_expiring', 'source_error', 'attack_blocked'];
   return {
     public: pub,
     ports,
@@ -318,6 +330,7 @@ route('GET', '/api/network', 'read', () => {
     devices: (() => { const d = listDevices(); return { total: d.length, unknown: d.filter(x => !x.known && !x.node_id).length, on_map: d.filter(x => x.node_id).length }; })(),
     vpn: nodes.filter(n => n.fields?.tailscale_ip).map(n => ({ id: n.id, name: n.name, ip: n.fields.tailscale_ip, os: n.fields.tailscale_os || '' })),
     events: alertHistory(400).filter(a => SEC.includes(a.event)).slice(0, 40),
+    blocking: securityView(),
   };
 });
 
@@ -371,6 +384,7 @@ route('DELETE', '/api/sources/:id', 'settings', (req) => {
   if (req.query.remove_items === '1') for (const n of store.filter('nodes', n => n.source_id === s.id)) store.remove('nodes', n.id, req.user.actor, 'source removed');
   else for (const n of store.filter('nodes', n => n.source_id === s.id)) store.update('nodes', n.id, { source_id: null, source_ref: null }, req.user.actor, 'source removed; kept as manual item');
   store.remove('sources', s.id, req.user.actor);
+  forgetSecurity(s.id);
   deleteSecretsWithPrefix(`source:${s.id}:`);
   scheduleSources();
   return { ok: true };

@@ -34,6 +34,7 @@ export const EVENTS = [
   { id: 'workflow_failed', label: 'A workflow failed', severity: 'critical' },
   { id: 'new_port', label: 'New open port on a machine (agent)', severity: 'warning' },
   { id: 'new_login', label: 'Atlas login from a new address', severity: 'info' },
+  { id: 'attack_blocked', label: 'CrowdSec blocked new addresses (one summary a day)', severity: 'info' },
   { id: 'test', label: 'Test message', severity: 'info' },
 ];
 const SEV = { info: 1, warning: 2, critical: 3 };

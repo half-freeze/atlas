@@ -12,6 +12,8 @@ import tailscale from './tailscale.js';
 import coolify from './coolify.js';
 import cloudflare from './cloudflare.js';
 import pihole from './pihole.js';
+import crowdsec from './crowdsec.js';
+import { updateSecurity } from '../security.js';
 import { updateDevices } from '../devices.js';
 import { discoverFlows } from '../flows.js';
 import * as store from '../store.js';
@@ -24,7 +26,7 @@ import { enqueueDescribe } from '../ai/index.js';
 import { knownCategory } from '../known-apps.js';
 import { recompute } from '../health.js';
 
-export const COLLECTORS = { proxmox, truenas, docker, portainer, coolify, pihole, tailscale, cloudflare };
+export const COLLECTORS = { proxmox, truenas, docker, portainer, coolify, pihole, crowdsec, tailscale, cloudflare };
 const timers = new Map();
 const running = new Map(); // source id -> the scan in progress
 
@@ -73,6 +75,7 @@ async function scan(c, source, manual) {
   try {
     const res = await c.collect(ctx);
     const merged = mergeResult(source, res.items || []);
+    if (res.security) updateSecurity(source, res.security);
     if (res.devices) { const d = updateDevices(source, res.devices); if (d.new) res.summary += `, ${d.new} new device(s)`; }
     try { discoverFlows(); } catch (e) { ctx.log.warn(`Workflow discovery failed: ${e.message}`); }
     const state = setSourceState(source.id, { status: 'ok', last_run: now(), duration_ms: Date.now() - started, summary: res.summary, error: null, hint: null, ...merged });

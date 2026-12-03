@@ -3,7 +3,7 @@
 A **source** is a system Atlas reads to fill the map by itself. Every source uses a
 **read-only** key: Atlas can look, never change.
 
-Add one: **Settings → Sources → Add source by hand** (or **Connect Proxmox with one command** for Proxmox) → paste the address → **Detect** → follow
+Add one: **Settings → Sources → Add source by hand** (or **Connect Proxmox / TrueNAS with one command**) → paste the address → **Detect** → follow
 **How to make a read-only key** → paste the key → **Test connection** → **Save**.
 
 | Source | Finds | Key |
@@ -11,11 +11,12 @@ Add one: **Settings → Sources → Add source by hand** (or **Connect Proxmox w
 | Proxmox VE | hosts, VMs, LXC containers, storage, backup jobs, tags, notes, IPs | API token with the PVEAuditor role |
 | Docker | containers, images, published ports, compose project | none — through a read-only socket proxy |
 | Portainer | containers on every environment Portainer manages | access token of a read-only user |
-| TrueNAS | pools (space, health), SMB/NFS shares, apps, sync / replication / snapshot job results | API key of a Read-Only Administrator |
+| TrueNAS | pools (space, health), SMB/NFS shares, apps, sync / replication / snapshot job results | API key of a Read-Only Administrator (one command on SCALE 24.10+) |
 | Coolify | servers, applications, services, databases, web addresses, health | API token with only "read" |
 | Tailscale | devices, 100.x addresses, connected or not, key expiry | OAuth client with only Devices: Core — Read |
-| Cloudflare Tunnel | tunnels and their health, public hostnames → which app, Cloudflare Access login | API token with Read permissions |
+| Cloudflare | tunnels and their health, public hostnames → which app, DNS names pointing at your home, Cloudflare Access login | API token with Read permissions |
 | Pi-hole 6 | devices on your network (IP, name, maker, last seen) → Devices page | app password |
+| CrowdSec | addresses blocked right now and why → Network & security | bouncer key (read-only) |
 
 Sources that describe something already on the map **add details to it** instead of making a copy:
 a Tailscale device with the same name or IP as a Proxmox guest, a Cloudflare hostname pointing at
@@ -121,6 +122,13 @@ Atlas reads every environment Portainer manages.
 
 ## TrueNAS (API key)
 
+**One command (SCALE 24.10 or newer):** Settings → Sources → **Connect TrueNAS with one command** →
+copy → TrueNAS **System → Shell** → paste → Enter → type your admin password once (sudo). It makes a
+user `atlas` that cannot log in, gives its group the built-in **READONLY_ADMIN** role (privilege
+*Atlas read-only*), makes its API key and sends it to Atlas with the one-time code.
+
+**By hand:**
+
 1. TrueNAS → **Credentials** → **Users** → **Add**: user `atlas`, a password, Shell `nologin` →
    **Save**. Give it the **Read-Only Administrator** privilege (Credentials → Groups → Privileges,
    or the user's Roles box — the place depends on your TrueNAS version).
@@ -151,19 +159,24 @@ If the Coolify server is already on the map (found by Proxmox), its apps are pla
 Devices already on the map get their **100.x address** added; phones and laptops are added as new
 items. Atlas warns before a device's **Tailscale key expires**.
 
-## Cloudflare Tunnel (API token)
+## Cloudflare (API token)
 
 1. dash.cloudflare.com → person icon (top-right) → **My Profile** → **API Tokens** →
    **Create Token** → **Create Custom Token**.
 2. Add these permissions, all **Read**: Account → *Cloudflare Tunnel*; Account →
    *Access: Apps and Policies*; Zone → *Zone*; Zone → *DNS*. Pick your account and zones →
    **Create Token**. Copy it.
-3. In Atlas: choose **Cloudflare Tunnel** in *…or choose the kind yourself*, paste the token.
+3. In Atlas: choose **Cloudflare** in *…or choose the kind yourself*, paste the token. Optional:
+   **Your home's public IP**, so only DNS names pointing at home are listed.
 
 Every **public hostname** of a tunnel is matched to the app it points at, which is then marked
 **public** (orange) on the map, with a note whether **Cloudflare Access** puts a login page in
 front of it. Tunnel health (healthy / degraded / down) becomes a check. Only tunnels managed from
 the Cloudflare dashboard show their hostnames.
+
+DNS names (A / AAAA records) that point at an address instead of a tunnel are listed as public
+items too — usually a port forward on your router. Private addresses are skipped. A name that is
+not proxied (grey cloud) shows *Home address hidden: no*.
 
 ## Pi-hole 6 (app password)
 
@@ -175,6 +188,18 @@ Pi-hole has no read-only password, so Atlas keeps it encrypted, only reads the d
 logs out after each scan. Devices go to the **Devices** page (left menu), not straight onto the
 map. The first scan only learns what is there; after that you get a message for every **new
 device**.
+
+## CrowdSec (bouncer key)
+
+1. On the CrowdSec machine: `cscli bouncers add atlas` (Docker: `docker exec crowdsec cscli bouncers add atlas`).
+   Copy the key.
+2. If Atlas runs elsewhere, let the local API listen on the network: `listen_uri: 0.0.0.0:8080`
+   under `api: server:` in `/etc/crowdsec/config.yaml`, then `systemctl restart crowdsec`. Keep the
+   port closed to the internet.
+3. In Atlas: address `http://<crowdsec-ip>:8080`, paste the key.
+
+Atlas reads only the decisions made on your machines (the community blocklist is counted, not
+listed), shows them on **Network & security**, and sends one summary a day of new blocks.
 
 ---
 

@@ -65,7 +65,7 @@ test('setup code: wrong, expired and bad input are refused; too many wrong codes
   await assert.rejects(setup.registerWithCode(pveBody(c.code), '198.51.100.8'), /expired/);
   for (let i = 0; i < 10; i++) await assert.rejects(setup.registerWithCode({ code: `x${i}` }, '198.51.100.9'));
   await assert.rejects(setup.registerWithCode({ code: 'x' }, '198.51.100.9'), /Too many/);
-  assert.throws(() => setup.createSetupCode({ kind: 'truenas' }, A, 'http://x'), /Setup works for/);
+  assert.throws(() => setup.createSetupCode({ kind: 'portainer' }, A, 'http://x'), /Setup works for/);
 });
 
 test('agent setup code gives an agent token', async () => {

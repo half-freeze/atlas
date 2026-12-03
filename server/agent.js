@@ -8,12 +8,16 @@ import { recompute } from './health.js';
 import { logger } from './log.js';
 import { now, newId, slug } from './util.js';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { bus } from './events.js';
 import { config } from './config.js';
 
 /** The agent version this Atlas hands out (read from the script it serves). */
-export const AGENT_LATEST = (() => { try { return fs.readFileSync(path.join(config.root, 'agent', 'atlas-agent.sh'), 'utf8').match(/^AGENT_VERSION=([\d.]+)/m)?.[1] || ''; } catch { return ''; } })();
+const AGENT_SCRIPT = (() => { try { return fs.readFileSync(path.join(config.root, 'agent', 'atlas-agent.sh')); } catch { return null; } })();
+export const AGENT_LATEST = AGENT_SCRIPT ? (String(AGENT_SCRIPT).match(/^AGENT_VERSION=([\d.]+)/m)?.[1] || '') : '';
+/** SHA-256 of the Linux agent Atlas serves: an agent that updates itself checks its download against it. */
+export const AGENT_SHA256 = AGENT_SCRIPT ? crypto.createHash('sha256').update(AGENT_SCRIPT).digest('hex') : '';
 const newer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
 
 // Machines that still report with a key Atlas does not know (Atlas reinstalled, or the key revoked).
@@ -48,6 +52,7 @@ function cleanReport(b) {
     containers: arr(b.containers).map(c => ({ name: String(c.name || '').slice(0, 100), image: String(c.image || '').slice(0, 200), state: String(c.state || ''), status: String(c.status || '').slice(0, 100), ports: String(c.ports || '').slice(0, 500) })).filter(c => c.name),
     users: arr(b.users, 30).map(u => ({ name: String(u.name || ''), tty: String(u.tty || ''), since: String(u.since || ''), from: String(u.from || '') })),
     ports: arr(b.ports).map(p => ({ proto: String(p.proto || 'tcp'), address: String(p.address || ''), port: Number(p.port) || 0, process: String(p.process || '') })).filter(p => p.port),
+    schedules: arr(b.schedules, 60).map(x => ({ kind: x.kind === 'timer' ? 'timer' : x.kind === 'task' ? 'task' : 'cron', name: String(x.name || '').slice(0, 120), schedule: String(x.schedule || '').slice(0, 120), user: String(x.user || '').slice(0, 60), command: String(x.command || '').slice(0, 300), next: String(x.next || '').slice(0, 60), last: String(x.last || '').slice(0, 60), result: String(x.result || '').slice(0, 40) })).filter(x => x.name || x.command),
     updates: { count: Number(b.updates?.count) || 0, security: Number(b.updates?.security) || 0, reboot_required: !!b.updates?.reboot_required },
   };
 }
@@ -103,6 +108,11 @@ export function ingestReport(user, body, ip) {
     : { id: 'services', label: 'Services', ok: true, detail: 'all running' });
   if (r.updates.security) checks.push({ id: 'updates', label: 'Updates', ok: false, severity: 'warning', detail: `${r.updates.security} security update(s) waiting (${r.updates.count} in total)` });
   else checks.push({ id: 'updates', label: 'Updates', ok: true, detail: r.updates.count ? `${r.updates.count} waiting` : 'up to date' });
+  const jobs = ownSchedules(r.schedules);
+  const failedJobs = jobs.filter(j => j.result && !/^(success|0|)$/i.test(j.result));
+  if (jobs.length) checks.push(failedJobs.length
+    ? { id: 'schedules', label: 'Scheduled jobs', ok: false, severity: 'warning', detail: `${failedJobs.map(j => j.name).slice(0, 3).join(', ')} failed the last time`, help: 'See why with: systemctl status <name> or journalctl -u <name> -n 50 (Windows: Task Scheduler → History).' }
+    : { id: 'schedules', label: 'Scheduled jobs', ok: true, detail: `${jobs.length} job(s)` });
   if (r.updates.reboot_required) checks.push({ id: 'reboot', label: 'Restart needed', ok: false, severity: 'warning', detail: 'after updates' });
   const badContainers = r.containers.filter(c => /unhealthy/i.test(c.status) || /restarting/i.test(c.state));
   if (badContainers.length) checks.push({ id: 'containers', label: 'Containers', ok: false, severity: 'warning', detail: `${badContainers.map(c => c.name).slice(0, 4).join(', ')} unhealthy or restarting` });
@@ -119,7 +129,26 @@ export function ingestReport(user, body, ip) {
   let containers = null;
   try { containers = syncContainers(node, r, sourceId); } catch (e) { log.warn(`Could not put the containers of ${node.name} on the map: ${e.message}`); }
   recompute(node.id);
-  return { ok: true, item: node.id, name: node.name, new_ports: newPorts.length, ...(containers ? { containers } : {}) };
+  const out = { ok: true, item: node.id, name: node.name, new_ports: newPorts.length, ...(containers ? { containers } : {}) };
+  // Let the agent update itself when the owner allowed it (Settings → Agents) and it is older.
+  if ((store.settings().agents || {}).auto_update && r.platform === 'linux' && AGENT_LATEST && AGENT_SHA256 && newer(AGENT_LATEST, r.agent_version)) {
+    out.agent_update = { version: AGENT_LATEST, sha256: AGENT_SHA256, url: '/agent/atlas-agent.sh' };
+  }
+  return out;
+}
+
+// Timers and cron jobs every Linux system has. They are not "your" jobs, so they are not shown
+// as workflows or checked (a failed apt-daily is the system's business, not a homelab job).
+const SYSTEM_JOBS = /^(apt-daily|apt-daily-upgrade|dpkg-db-backup|e2scrub|fstrim|logrotate|man-db|motd-news|systemd-tmpfiles|phpsessionclean|sysstat|plocate|mlocate|updatedb|ua-timer|update-notifier|snapd|fwupd|anacron|certbot-renew-dummy|exim4|unattended-upgrades|pveupdate|pve-daily-update|pve-manager|zfs-scrub|zfs-trim|lvm2|mdcheck|mdmonitor|btrfs|systemd-|xfs_scrub|dnf-makecache|raid-check|cron-daily|popularity-contest|google-|cloud-init|ntpsec|chrony|atop|sa-update|spamassassin|clamav|apache2|nginx|sssd|polkit)/i;
+const SYSTEM_TASK_PATH = /^\\(Microsoft|Mozilla|GoogleSystem|Apple|Adobe|NVIDIA|Intel|OneDrive)/i;
+export function ownSchedules(list) {
+  return (list || []).filter(j => {
+    const base = String(j.name || '').replace(/\.timer$/, '').replace(/^crontab of /, '');
+    if (j.kind === 'task') return !SYSTEM_TASK_PATH.test(j.name) && !/^(OneDrive|MicrosoftEdge|GoogleUpdate|Adobe|CCleaner|npcap|User_Feed)/i.test(j.name.split('\\').pop());
+    if (SYSTEM_JOBS.test(base)) return false;
+    if (/^(e2scrub|zfsutils-linux|php|sysstat|mdadm|certbot|ntp|popularity-contest|raid-check|0hourly)$/i.test(base)) return false;
+    return true;
+  }).map(j => ({ ...j, name: String(j.name).replace(/\.timer$/, '') }));
 }
 
 /** "0.0.0.0:8096->8096/tcp, :::8096->8096/tcp, 53/udp" → [{ ip, host_port, container_port, proto }] (published ports only). */
@@ -188,6 +217,6 @@ function syncContainers(node, r, sourceId) {
 export function agentMachines() {
   return store.all('nodes').filter(n => n.agent_source).map(n => {
     const l = getLive(n.id) || {};
-    return { id: n.id, name: n.name, source: n.agent_source, outdated: !!(AGENT_LATEST && l.agent?.agent_version && newer(AGENT_LATEST, l.agent.agent_version)), latest: AGENT_LATEST, last: l.agent_last || null, interval: l.agent_interval || 60, os: l.agent?.os || n.fields?.os || '', platform: l.agent?.platform || '', version: l.agent?.agent_version || '', users: l.agent?.users || [], ports: l.agent?.ports || [], containers: l.agent?.containers || [], failed_services: l.agent?.failed_services || [], updates: l.agent?.updates || null };
+    return { id: n.id, name: n.name, source: n.agent_source, auto_update: !!(store.settings().agents || {}).auto_update, outdated: !!(AGENT_LATEST && l.agent?.agent_version && newer(AGENT_LATEST, l.agent.agent_version)), latest: AGENT_LATEST, last: l.agent_last || null, interval: l.agent_interval || 60, os: l.agent?.os || n.fields?.os || '', platform: l.agent?.platform || '', version: l.agent?.agent_version || '', users: l.agent?.users || [], ports: l.agent?.ports || [], containers: l.agent?.containers || [], schedules: ownSchedules(l.agent?.schedules), failed_services: l.agent?.failed_services || [], updates: l.agent?.updates || null };
   });
 }

@@ -26,7 +26,8 @@
           "coolify",
           "pihole",
           "tailscale",
-          "cloudflare"
+          "cloudflare",
+          "crowdsec"
         ]
       },
       "name": {

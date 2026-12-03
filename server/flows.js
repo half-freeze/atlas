@@ -8,6 +8,7 @@ import { emitEvent, resolveAlert } from './alerts.js';
 import { ensureDir, now, newId, slug } from './util.js';
 import { logger } from './log.js';
 import { getLive } from './state.js';
+import { ownSchedules } from './agent.js';
 
 const log = logger('flows');
 const file = () => path.join(config.configDir, 'flow-runs.jsonl');
@@ -78,22 +79,85 @@ export function recordFlowEvent(flow, body, actor, opts = {}) {
 
 // ---------- workflows Atlas finds by itself ----------
 
+/** "homelab-update" → "Homelab update"; a cron line → its script name. */
+function prettyJob(j) {
+  let base = j.name;
+  if (j.kind === 'cron') {
+    const cmd = String(j.command || '').replace(/^(cd \S+ (&&|;) *)+/, '').replace(/^(sudo|nice|ionice|flock \S+|timeout \S+)\s+/g, '');
+    const words = cmd.split(/\s+/).filter(Boolean);
+    const prog = (words[0] || '').split('/').pop();
+    base = /^(bash|sh|python3?|node|php|perl)$/.test(prog) && words[1] ? words[1].split('/').pop() : prog;
+  }
+  base = String(base || 'job').replace(/^\\+/, '').split('\\').pop().replace(/\.(sh|py|js|timer|service|ps1)$/, '').replace(/[-_]+/g, ' ').trim();
+  const ACR = new Set(['db', 'dns', 'nas', 'ssl', 'ssh', 'api', 's3', 'vm', 'lxc', 'zfs', 'nfs', 'smb', 'ip', 'pg']);
+  base = base.split(' ').map(w => (ACR.has(w.toLowerCase()) ? w.toUpperCase() : w)).join(' ');
+  return base ? base[0].toUpperCase() + base.slice(1) : 'Scheduled job';
+}
+
+/** "0 6 * * 1" → "every Monday at 06:00"; anything unusual is left as it is. */
+export function cronText(expr) {
+  const e = String(expr || '').trim();
+  const at = { '@daily': 'every day at 00:00', '@midnight': 'every day at 00:00', '@hourly': 'every hour', '@weekly': 'every Sunday at 00:00', '@monthly': 'on the 1st of every month', '@yearly': 'once a year', '@annually': 'once a year', '@reboot': 'when the machine starts' }[e];
+  if (at) return at;
+  const f = e.split(/\s+/);
+  if (f.length !== 5) return e;
+  const [mi, h, dom, mon, dow] = f;
+  const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  const num = (x) => /^\d+$/.test(x);
+  if (mon !== '*') return e;
+  if (num(mi) && h === '*' && dom === '*' && dow === '*') return `every hour at :${mi.padStart(2, '0')}`;
+  const step = h.match(/^\*\/(\d+)$/);
+  if (num(mi) && step && dom === '*' && dow === '*') return `every ${step[1]} hours at :${mi.padStart(2, '0')}`;
+  if (!num(mi) || !/^\d+(,\d+)*$/.test(h)) return e;
+  const time = h.split(',').map(x => `${x.padStart(2, '0')}:${mi.padStart(2, '0')}`).join(' and ');
+  if (dom === '*' && dow === '*') return `every day at ${time}`;
+  if (dom === '*' && /^[0-7](,[0-7])*$/.test(dow)) return `every ${dow.split(',').map(d => DAYS[Number(d)]).join(', ')} at ${time}`;
+  if (dom === '*' && dow === '1-5') return `on weekdays at ${time}`;
+  if (num(dom) && dow === '*') return `on day ${dom} of every month at ${time}`;
+  return e;
+}
+
+/** Other items a command mentions: by address, host name or a distinctive item name. */
+function targetsOf(command, self, nodes) {
+  const cmd = ` ${String(command || '').toLowerCase()} `;
+  if (!cmd.trim()) return [];
+  const out = [];
+  for (const n of nodes) {
+    if (n.id === self.id || n.parent_id === self.id || ['job', 'storage'].includes(n.type_id) && !n.endpoints?.length) continue;
+    const hosts = (n.endpoints || []).flatMap(e => [e.host, e.url && (() => { try { return new URL(e.url).hostname; } catch { return null; } })()]).filter(Boolean).map(h => String(h).toLowerCase());
+    const byHost = hosts.some(h => new RegExp(`[^a-z0-9.-]${h.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z0-9-]|\\.[a-z0-9])`).test(cmd));
+    const nm = slug(n.name);
+    const byName = nm.length >= 5 && new RegExp(`[^a-z0-9]${nm.replace(/-/g, '[-_ ]?')}[^a-z0-9]`).test(cmd);
+    if (byHost || byName) out.push(n);
+    if (out.length >= 4) break;
+  }
+  return out;
+}
+
 const nm = (id) => store.get('nodes', id)?.name || id;
 
-function suggest(id, name, trigger, icon, steps, why) {
+function suggest(id, name, trigger, icon, steps, why, extra = {}) {
   if (store.find('ignored', i => i.source_id === 'discovery' && i.source_ref === id)) return null;
   const good = steps.filter(s => s.node_id && store.get('nodes', s.node_id));
   const old = store.get('flows', id);
   if (old) {
     // A guess nobody has kept yet follows what the source says now (new name, guests added or removed).
-    if (!old.confirmed && old.source_id === 'discovery' && good.length >= 2 && (old.name !== name || JSON.stringify(old.steps.map(x => x.node_id)) !== JSON.stringify(good.map(x => x.node_id)))) {
+    if (!old.confirmed && old.source_id === 'discovery' && good.length >= (extra.min_steps || 2) && (old.name !== name || JSON.stringify(old.steps.map(x => x.node_id)) !== JSON.stringify(good.map(x => x.node_id)))) {
       store.update('flows', id, { name, trigger, steps: good }, 'system:discovery', 'updated from the source', { silent: true });
     }
     return null;
   }
-  if (good.length < 2) return null;
+  if (good.length < (extra.min_steps || 2)) return null;
+  const { min_steps: _m, ...more } = extra;
   const t = now();
-  return store.create('flows', { id, name, trigger, icon, steps: good, confirmed: false, added_on: t, discovered: why, source_id: 'discovery', source_ref: id }, 'system:discovery', why);
+  return store.create('flows', { id, name, trigger, icon, steps: good, confirmed: false, added_on: t, discovered: why, source_id: 'discovery', source_ref: id, ...more }, 'system:discovery', why);
+}
+
+/** A workflow learned from repeated runs (see activity.js). */
+export function suggestLearned(id, name, steps, why, extra) {
+  const f = suggest(id, name, 'learned from your scripts', 'spark', steps, why, extra);
+  if (f) emitEvent('new_item', { title: `Workflow learned: ${name}`, message: `${why}. Check it on the AI guesses page.`, severity: 'info' });
+  return f;
 }
 
 /** Look at what the sources found and suggest workflows (shown as AI guesses). */
@@ -175,6 +239,21 @@ export function discoverFlows() {
       { node_id: chat.id, title: 'The answer shows in the chat', caption: '' },
     ], 'found from well-known apps');
     if (f) made.push(f);
+  }
+  // 5. Scheduled jobs the atlas-agent sees (systemd timers, cron, Windows Task Scheduler):
+  //    the machine runs it on a schedule → the other items its command talks to.
+  for (const n of nodes.filter(x => x.agent_source)) {
+    for (const j of ownSchedules(getLive(n.id)?.agent?.schedules)) {
+      const targets = targetsOf(j.command, n, nodes);
+      const what = j.kind === 'timer' ? 'timer' : j.kind === 'task' ? 'scheduled task' : 'cron job';
+      const name = prettyJob(j);
+      const when = j.kind === 'cron' && cronText(j.schedule) !== j.schedule ? `${cronText(j.schedule)} (${j.schedule})` : (j.schedule || 'on a schedule');
+      const f = suggest(`auto-job-${slug(n.id)}-${slug(j.name + (j.kind === 'cron' ? `-${j.command}` : '')).slice(0, 60)}`, name, `${what} · ${when}`, 'clock', [
+        { node_id: n.id, title: `${n.name} runs ${j.kind === 'cron' ? `"${j.command.split(' ')[0].split('/').pop()}"` : `"${j.name}"`}`, caption: j.command.slice(0, 120) },
+        ...targets.map(t => ({ node_id: t.id, title: `It reaches ${t.name}`, caption: '' })),
+      ], `found from a ${what} on ${n.name}`, { min_steps: 1, job: { node_id: n.id, kind: j.kind, name: j.name } });
+      if (f) made.push(f);
+    }
   }
   if (made.length) {
     emitEvent('new_item', { title: `${made.length} workflow${made.length > 1 ? 's' : ''} found`, message: `${made.map(f => f.name).join(', ')}. Check them on the AI guesses page.`, severity: 'info' });

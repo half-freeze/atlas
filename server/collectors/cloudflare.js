@@ -1,9 +1,12 @@
 // Cloudflare collector (read-only): Cloudflare Tunnels, their health, and every public hostname
 // they publish — matched to the app on your map it points at, which is then marked "public".
-// Also notes whether Cloudflare Access puts a login page in front of each hostname.
+// Also notes whether Cloudflare Access puts a login page in front of each hostname, and reads DNS
+// records that point straight at your home (a port forward on the router instead of a tunnel).
 import { getJson } from '../http-client.js';
 
 const API = 'https://api.cloudflare.com/client/v4';
+// Records pointing at a private address only work inside your network; they are not public doors.
+const PRIVATE = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|fd|fe80|::1$)/i;
 
 function parseService(svc) {
   try {
@@ -23,13 +26,15 @@ function accessFor(hostname, apps) {
 
 export default {
   kind: 'cloudflare',
-  name: 'Cloudflare Tunnel',
-  description: 'Tunnels and their health, every public hostname and the app it reaches, and which ones have a Cloudflare Access login.',
+  name: 'Cloudflare',
+  description: 'Tunnels and their health, every public hostname and the app it reaches, DNS names that point at your home, and which ones have a Cloudflare Access login.',
   defaultPort: 0,
   noUrl: true,
   fields: [
     { key: 'api_token', label: 'API token', type: 'secret', required: true },
     { key: 'account_id', label: 'Account ID (optional)', type: 'text', help: 'Leave empty to use every account the token can read.' },
+    { key: 'dns', label: 'Also read DNS records (names pointing at your home without a tunnel)', type: 'bool', default: true },
+    { key: 'home_ip', label: 'Your home\'s public IP (optional)', type: 'text', placeholder: '203.0.113.7', help: 'Only DNS names pointing at this address are shown as doors into your homelab. Leave empty to show every A/AAAA record (reject the ones that are not yours).' },
     { key: 'every_minutes', label: 'Scan every (minutes)', type: 'number', default: 15 },
   ],
   howto: [
@@ -88,6 +93,33 @@ export default {
         }
       }
     }
-    return { items, summary: `${tunnelsN} tunnel(s), ${hostsN} public hostname(s)` };
+    // DNS records: a name that points straight at an address (A / AAAA) is a door into wherever that
+    // address is — usually your router's port forward. Tunnel names (CNAME to cfargotunnel.com) are above.
+    let dnsN = 0;
+    if (ctx.source.dns !== false) {
+      const tunnelHosts = new Set(items.filter(i => i.ref.startsWith('host/')).map(i => i.name.toLowerCase()));
+      const home = String(ctx.source.home_ip || '').trim();
+      const zones = await tryApi('/zones?per_page=50') || [];
+      const allApps = home || zones.length ? await Promise.all((accounts || []).map(a => tryApi(`/accounts/${a.id}/access/apps`))).then(x => x.flat().filter(Boolean)) : [];
+      for (const z of zones) {
+        const recs = await tryApi(`/zones/${z.id}/dns_records?per_page=500`) || [];
+        for (const r of recs) {
+          if (!['A', 'AAAA'].includes(r.type) || !r.name || tunnelHosts.has(String(r.name).toLowerCase())) continue;
+          if (home ? r.content !== home : PRIVATE.test(r.content)) continue;
+          dnsN++;
+          const app = accessFor(r.name, allApps);
+          const url = `https://${r.name}`;
+          items.push({
+            ref: `dns/${r.name}`, type: 'app', name: r.name, access: 'public', status: 'running',
+            description: `Public name in Cloudflare DNS → ${r.content}${r.proxied ? ' (through Cloudflare\'s proxy)' : ''}. If it points at your home, the router forwards it to the app.`,
+            endpoints: [{ kind: 'public', url }],
+            fields: { public_url: url, dns_target: r.content, proxied: r.proxied ? 'yes' : 'no', zone: z.name, login_wall: app ? `Cloudflare Access (${app.name || 'app'})` : 'none' },
+            checks: r.proxied ? [{ id: 'dns-proxy', label: 'Home address hidden', ok: true, detail: 'proxied by Cloudflare' }]
+              : [{ id: 'dns-proxy', label: 'Home address hidden', ok: false, severity: home ? 'warning' : 'info', detail: `no — anyone can look up ${r.content}`, help: 'In Cloudflare → DNS, click the record and turn on "Proxy status" (orange cloud), unless the app needs a direct connection (games, VPN).' }],
+          });
+        }
+      }
+    }
+    return { items, summary: `${tunnelsN} tunnel(s), ${hostsN} public hostname(s)${ctx.source.dns !== false ? `, ${dnsN} DNS name(s) pointing at ${ctx.source.home_ip ? 'your home' : 'an address'}` : ''}` };
   },
 };

@@ -33,8 +33,8 @@ before(async () => {
 });
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
-test('agent tokens can only report', () => {
-  assert.deepEqual(auth.ROLES.agent, ['agent']);
+test('agent tokens can only report (health and job steps)', () => {
+  assert.deepEqual(auth.ROLES.agent, ['agent', 'activity']); // report health + job steps, nothing else
   const t = auth.createToken({ name: 'pc', role: 'agent' });
   assert.match(t.token, /^atl_/);
 });

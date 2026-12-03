@@ -3,16 +3,20 @@
 # it accepts no commands and changes nothing on this machine.
 #
 # Every minute it sends: host name, OS, uptime, CPU, memory, disks, failed services,
-# Docker containers, pending updates, who is logged in, and which ports are listening.
+# Docker containers, pending updates, who is logged in, which ports are listening, and the
+# scheduled jobs on this machine (systemd timers and cron).
 #
 #   atlas-agent once      send one report now and print it (good for testing)
 #   atlas-agent print     print the report without sending it
 #   atlas-agent loop      keep sending (this is what the service runs)
+#   atlas-agent event "Nightly sync" "Copying photos" [running|done|failed] [item]
+#                         tell Atlas a step of a job happened (Atlas learns workflows from these)
 #
 # Settings come from /etc/atlas-agent.env (or the environment):
 #   ATLAS_URL=http://192.0.2.20:8080   ATLAS_TOKEN=atl_...   ATLAS_INTERVAL=60   ATLAS_INSECURE=0
+#   ATLAS_AUTO_UPDATE=0   never update this agent by itself, even when Atlas allows it
 set -u
-AGENT_VERSION=1.2.0
+AGENT_VERSION=1.3.0
 [ -r /etc/atlas-agent.env ] && . /etc/atlas-agent.env
 ATLAS_URL="${ATLAS_URL:-}"; ATLAS_TOKEN="${ATLAS_TOKEN:-}"; ATLAS_INTERVAL="${ATLAS_INTERVAL:-60}"
 STATE_DIR="${ATLAS_STATE_DIR:-/var/lib/atlas-agent}"
@@ -92,6 +96,45 @@ ips_json() {
   { hostname -I 2>/dev/null || ip -4 -o addr show 2>/dev/null | awk '{print $4}' | cut -d/ -f1; } | tr ' ' '\n' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' | grep -v '^127\.' | head -8 | while read -r ip; do printf '"%s",' "$ip"; done | sed 's/,$//'
 }
 
+# Scheduled jobs: systemd timers and cron lines. Fields are split by \037 (empty fields stay).
+schedules_json() {
+  local US=$'\037'
+  {
+    if command -v systemctl >/dev/null 2>&1; then
+      systemctl list-timers --all --no-legend --plain 2>/dev/null | awk '{for(i=1;i<=NF;i++) if ($i ~ /\.timer$/) {print $i; break}}' | sort -u | head -40 |
+      while read -r t; do
+        local svc cal cmd next last result
+        svc=$(systemctl show "$t" -p Unit --value 2>/dev/null)
+        cal=$(systemctl show "$t" -p TimersCalendar --value 2>/dev/null | sed -n 's/.*OnCalendar=\([^;]*\) ;.*/\1/p' | head -1 | sed 's/ *$//')
+        [ -z "$cal" ] && cal=$(systemctl show "$t" -p TimersMonotonic --value 2>/dev/null | sed -n 's/^{ \([A-Za-z]*\)=\([^ ;]*\).*/\1 \2/p' | head -1)
+        next=$(systemctl show "$t" -p NextElapseUSecRealtime --value 2>/dev/null)
+        last=$(systemctl show "$t" -p LastTriggerUSec --value 2>/dev/null)
+        cmd=$(systemctl show "$svc" -p ExecStart --value 2>/dev/null | sed -n 's/.*argv\[\]=\([^;]*\) ;.*/\1/p' | head -1 | sed 's/ *$//')
+        result=$(systemctl show "$svc" -p Result --value 2>/dev/null)
+        printf 'timer%s%s%s%s%sroot%s%s%s%s%s%s%s%s\n' "$US" "$t" "$US" "$cal" "$US" "$US" "$cmd" "$US" "$next" "$US" "$last" "$US" "$result"
+      done
+    fi
+    for f in /etc/crontab /etc/cron.d/*; do
+      [ -f "$f" ] && [ -r "$f" ] || continue
+      awk -v n="$(basename "$f")" -v OFS="$US" '/^[[:space:]]*(#|$)/ {next} /^[A-Za-z_][A-Za-z0-9_]*=/ {next}
+        { if ($1 ~ /^@/) { s=$1; u=$2; k=3 } else { s=$1" "$2" "$3" "$4" "$5; u=$6; k=7 }
+          c=""; for (i=k;i<=NF;i++) c=c (i>k?" ":"") $i
+          if (c ~ /run-parts|anacron|e2scrub|sessionclean|debian-sa1|popularity-contest/) next
+          print "cron", n, s, u, c, "", "", "" }' "$f"
+    done
+    for f in /var/spool/cron/crontabs/* /var/spool/cron/*; do
+      [ -f "$f" ] && [ -r "$f" ] || continue
+      awk -v u="$(basename "$f")" -v OFS="$US" '/^[[:space:]]*(#|$)/ {next} /^[A-Za-z_][A-Za-z0-9_]*=/ {next}
+        { if ($1 ~ /^@/) { s=$1; k=2 } else { s=$1" "$2" "$3" "$4" "$5; k=6 }
+          c=""; for (i=k;i<=NF;i++) c=c (i>k?" ":"") $i
+          print "cron", "crontab of " u, s, u, c, "", "", "" }' "$f"
+    done
+  } 2>/dev/null | head -60 | while IFS="$US" read -r k n s u c nx l r; do
+    printf '{"kind":"%s","name":"%s","schedule":"%s","user":"%s","command":"%s","next":"%s","last":"%s","result":"%s"},' \
+      "$(js "$k")" "$(js "$n")" "$(js "$s")" "$(js "$u")" "$(js "${c:0:300}")" "$(js "$nx")" "$(js "$l")" "$(js "$r")"
+  done | sed 's/,$//'
+}
+
 kind() {
   if [ -f /run/systemd/container ] || grep -qa 'container=lxc' /proc/1/environ 2>/dev/null; then echo lxc
   elif command -v systemd-detect-virt >/dev/null 2>&1 && [ "$(systemd-detect-virt 2>/dev/null)" != "none" ]; then echo vm
@@ -105,8 +148,8 @@ report() {
   printf '{"agent_version":"%s","platform":"linux","kind":"%s","hostname":"%s","os":"%s","kernel":"%s","uptime":%s,"interval":%s,' \
     "$AGENT_VERSION" "$(kind)" "$(js "$(hostname)")" "$(js "$os")" "$(js "$(uname -r)")" "$(num "$(cut -d. -f1 /proc/uptime)")" "$(num "$ATLAS_INTERVAL")"
   printf '"cpu":{"percent":%s,"load1":%s,"cores":%s},"memory":{"total":%s,"used":%s},' "$(cpu_percent)" "$(num "$load")" "$(num "$cores")" "$(num "$mt")" "$(( $(num "$mt") - $(num "$ma") ))"
-  printf '"ips":[%s],"disks":[%s],"failed_services":[%s],"containers":[%s],"users":[%s],"ports":[%s],"updates":%s}' \
-    "$(ips_json)" "$(disks_json)" "$(services_json)" "$(containers_json)" "$(users_json)" "$(ports_json)" "$(updates_json)"
+  printf '"ips":[%s],"disks":[%s],"failed_services":[%s],"containers":[%s],"users":[%s],"ports":[%s],"schedules":[%s],"updates":%s}' \
+    "$(ips_json)" "$(disks_json)" "$(services_json)" "$(containers_json)" "$(users_json)" "$(ports_json)" "$(schedules_json)" "$(updates_json)"
 }
 
 send() {
@@ -123,7 +166,41 @@ send() {
   return 1
 }
 
-STATE_DIR=/var/lib/atlas-agent
+STATE_DIR="${ATLAS_STATE_DIR:-/var/lib/atlas-agent}"
+
+# Atlas can allow agents to update themselves (Settings -> Agents). Its answer then names the new
+# version and the SHA-256 of the script; the download must match it exactly or nothing changes.
+# ATLAS_AUTO_UPDATE=0 in /etc/atlas-agent.env turns this off on this machine whatever Atlas says.
+self_update() {
+  [ "${ATLAS_AUTO_UPDATE:-1}" = 0 ] && return 1
+  local answer="$1" want sum self new k=""
+  want=$(printf '%s' "$answer" | sed -n 's/.*"agent_update":{[^}]*"version":"\([0-9.]*\)".*/\1/p')
+  sum=$(printf '%s' "$answer" | sed -n 's/.*"agent_update":{[^}]*"sha256":"\([0-9a-f]\{64\}\)".*/\1/p')
+  [ -n "$want" ] && [ -n "$sum" ] && [ "$want" != "$AGENT_VERSION" ] || return 1
+  command -v sha256sum >/dev/null 2>&1 || return 1
+  self=$(readlink -f "$0" 2>/dev/null || echo "$0"); [ -w "$self" ] || return 1
+  [ "${ATLAS_INSECURE:-0}" = 1 ] && k="-k"
+  new="$self.new"
+  curl -fsS $k -m 60 "${ATLAS_URL%/}/agent/atlas-agent.sh" -o "$new" 2>/dev/null || { rm -f "$new"; return 1; }
+  if [ "$(sha256sum "$new" | cut -d' ' -f1)" != "$sum" ] || ! bash -n "$new" 2>/dev/null; then
+    echo "atlas-agent: the downloaded update did not match what Atlas announced; keeping $AGENT_VERSION" >&2; rm -f "$new"; return 1
+  fi
+  chmod 0755 "$new" && mv -f "$new" "$self" || { rm -f "$new"; return 1; }
+  echo "atlas-agent: updated $AGENT_VERSION -> $want" >&2
+  return 0
+}
+
+# A script tells Atlas a step of a job happened. Atlas groups the steps by job name into runs,
+# and suggests a workflow once the same steps repeat.
+event() {
+  [ -n "$ATLAS_URL" ] && [ -n "$ATLAS_TOKEN" ] || { echo "Set ATLAS_URL and ATLAS_TOKEN in /etc/atlas-agent.env" >&2; return 2; }
+  local job="${1:-}" msg="${2:-}" st="${3:-running}" item="${4:-}" k=""
+  [ -n "$job" ] || { echo 'Usage: atlas-agent event "Job name" "What happened" [running|done|failed] [item]' >&2; return 2; }
+  [ "${ATLAS_INSECURE:-0}" = 1 ] && k="-k"
+  printf '{"job":"%s","message":"%s","status":"%s","item":"%s","hostname":"%s"}' "$(js "$job")" "$(js "$msg")" "$(js "$st")" "$(js "$item")" "$(js "$(hostname)")" |
+    curl -fsS $k -m 15 -H "Authorization: Bearer $ATLAS_TOKEN" -H 'content-type: application/json' --data-binary @- "${ATLAS_URL%/}/api/activity" >/dev/null
+}
+
 note() { mkdir -p "$STATE_DIR" 2>/dev/null && printf '%s %s\n' "$(date -Is)" "$1" > "$STATE_DIR/status" 2>/dev/null || true; }
 
 case "${1:-once}" in
@@ -131,13 +208,17 @@ case "${1:-once}" in
   once) rc=0; send || rc=$?; if [ "$rc" = 3 ]; then echo "Atlas refused this machine's key. Run the setup command from Atlas (Settings -> Agents -> One Linux machine) on this machine." >&2; fi; [ "$rc" = 0 ] && echo; exit "$rc" ;;
   loop)
     while true; do
-      rc=0; send >/dev/null || rc=$?
-      if [ "$rc" = 0 ]; then note ok; sleep "$ATLAS_INTERVAL"
+      rc=0; answer=$(send) || rc=$?
+      if [ "$rc" = 0 ]; then
+        note ok
+        case "$answer" in *'"agent_update":{'*) if self_update "$answer"; then note updated; exec "$(readlink -f "$0" 2>/dev/null || echo "$0")" loop; fi ;; esac
+        sleep "$ATLAS_INTERVAL"
       elif [ "$rc" = 3 ]; then
         echo "atlas-agent: Atlas refused this machine's key (Atlas was reinstalled or the key was revoked). In Atlas: Settings -> Agents -> One Linux machine, and run it here; it replaces this agent. Trying again in 10 minutes." >&2
         note key-refused; sleep 600
       else echo "atlas-agent: report failed (will retry)" >&2; note failed; sleep "$ATLAS_INTERVAL"; fi
     done ;;
+  event) shift; event "$@"; exit $? ;;
   version) echo "$AGENT_VERSION" ;;
-  *) echo "Usage: atlas-agent once|print|loop|version" >&2; exit 2 ;;
+  *) echo "Usage: atlas-agent once|print|loop|event|version" >&2; exit 2 ;;
 esac

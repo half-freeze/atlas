@@ -6,7 +6,8 @@
 // Safety:
 // - codes are random, stored only as a hash, valid for 60 minutes and used once
 // - a wrong code is counted per IP address; 10 wrong codes in 10 minutes blocks that address
-// - the script only ever makes a READ-ONLY user (Proxmox role PVEAuditor) or an agent token,
+// - the script only ever makes a READ-ONLY user (Proxmox role PVEAuditor, TrueNAS role
+//   READONLY_ADMIN) or an agent token,
 //   and Atlas still never sends commands back to the machine
 import crypto from 'node:crypto';
 import path from 'node:path';
@@ -20,7 +21,7 @@ import { logger } from './log.js';
 import { readJson, writeJson, now, newId, slug } from './util.js';
 
 const log = logger('setup');
-const KINDS = ['proxmox', 'agent'];
+const KINDS = ['proxmox', 'truenas', 'agent'];
 const TTL_MIN = 60;
 const file = () => path.join(config.configDir, 'setup-codes.json');
 const hash = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
@@ -47,12 +48,13 @@ export function createSetupCode({ kind, agent = false, name = '', bulk = false }
   if (!/^https?:\/\/[^\s/]+$/.test(base)) throw Object.assign(new Error('The Atlas address must look like http://192.0.2.20:8080'), { status: 400 });
   if (/:8006$/.test(base)) throw Object.assign(new Error('That is the Proxmox address (port 8006). Put the address of Atlas here, e.g. http://192.0.2.20:8080'), { status: 400 });
   load();
-  const raw = `${kind === 'proxmox' ? 'pve' : 'agt'}_${crypto.randomBytes(18).toString('base64url')}`;
-  const c = { id: newId('sc-'), kind, agent: kind === 'agent' ? true : !!agent, name: String(name || '').slice(0, 60), max_uses: kind === 'agent' && bulk ? 60 : 1, uses: 0, machines: [], hash: hash(raw), created_at: now(), created_by: actor, expires: new Date(Date.now() + TTL_MIN * 60000).toISOString(), used_at: null, used_from: null, result: null };
+  const raw = `${{ proxmox: 'pve', truenas: 'tns' }[kind] || 'agt'}_${crypto.randomBytes(18).toString('base64url')}`;
+  const c = { id: newId('sc-'), kind, agent: kind === 'agent' ? true : kind === 'proxmox' && !!agent, name: String(name || '').slice(0, 60), max_uses: kind === 'agent' && bulk ? 60 : 1, uses: 0, machines: [], hash: hash(raw), created_at: now(), created_by: actor, expires: new Date(Date.now() + TTL_MIN * 60000).toISOString(), used_at: null, used_from: null, result: null };
   codes.push(c); save();
   log.info(`Setup code made for ${kind}${c.agent && kind === 'proxmox' ? ' (+ agent)' : ''}, valid ${TTL_MIN} minutes`);
-  const script = kind === 'proxmox' ? 'proxmox.sh' : bulk ? 'lxcs.sh' : 'agent.sh';
-  const command = `curl -fsSL ${base}/setup/${script} | bash -s -- ${base} ${raw}`;
+  const script = kind === 'proxmox' ? 'proxmox.sh' : kind === 'truenas' ? 'truenas.sh' : bulk ? 'lxcs.sh' : 'agent.sh';
+  // The TrueNAS Shell logs you in as an admin user, not root, so its command uses sudo.
+  const command = `curl -fsSL ${base}/setup/${script} | ${kind === 'truenas' ? 'sudo ' : ''}bash -s -- ${base} ${raw}`;
   return { ...publicCode(c), code: raw, command, valid_minutes: TTL_MIN };
 }
 
@@ -103,6 +105,26 @@ export async function registerWithCode(body, ip) {
     out.source = { id: s.id, name: s.name };
     c.result = { source_id: s.id, name: s.name };
     emitEvent('new_item', { title: `Proxmox connected: ${s.name}`, message: 'Added with the one-command setup. Atlas is reading it now.', severity: 'info' });
+  }
+
+  if (c.kind === 'truenas') {
+    const url = String(body.url || '').trim().replace(/\/$/, '');
+    const key = String(body.api_key || '').trim();
+    if (!/^https?:\/\/[^\s/]+(:\d+)?$/.test(url)) throw bad('The script did not send a usable address (like https://IP).');
+    if (!/^[\w-]{1,10}-[\w]{20,}$/.test(key)) throw bad('The script did not send a usable API key.');
+    let s = store.find('sources', x => x.kind === 'truenas' && String(x.url).replace(/\/$/, '') === url);
+    if (s) s = store.update('sources', s.id, { enabled: true }, 'setup:truenas', 'new key from the setup command');
+    else {
+      const name = c.name || (hostname ? `TrueNAS ${hostname}` : 'TrueNAS');
+      const id = store.get('sources', slug(name)) ? `${slug(name)}-${newId('').slice(0, 4)}` : slug(name);
+      s = store.create('sources', { id, kind: 'truenas', name, enabled: true, url, verify_tls: false, every_minutes: 10 }, 'setup:truenas', `added by the one-command setup${body.version ? ` (${String(body.version).slice(0, 40)})` : ''}`);
+    }
+    setSecret(`source:${s.id}:api_key`, key);
+    scheduleSources();
+    runSource(s, { manual: true });
+    out.source = { id: s.id, name: s.name };
+    c.result = { source_id: s.id, name: s.name };
+    emitEvent('new_item', { title: `TrueNAS connected: ${s.name}`, message: 'Added with the one-command setup. Atlas is reading it now.', severity: 'info' });
   }
 
   if (c.agent) {

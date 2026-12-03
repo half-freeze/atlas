@@ -8,7 +8,9 @@ import { emitEvent } from './alerts.js';
 import { now } from './util.js';
 import { nodeChecks, worstCheck, evaluate } from './checks.js';
 import { listDevices, resetDevices } from './devices.js';
-import { recordFlowEvent, flowRuns } from './flows.js';
+import { recordFlowEvent, flowRuns, discoverFlows } from './flows.js';
+import { updateSecurity } from './security.js';
+import { recordActivity, activityJobs } from './activity.js';
 
 // Made-up results for the extra checks, so every kind shows up once in the demo.
 const H = 3600000;
@@ -37,13 +39,18 @@ function demoExtras(n) {
   const ag = DEMO_AGENTS[n.id];
   if (ag) {
     x.agent = { ...ag, received: now() }; x.agent_last = now(); x.agent_interval = 60;
-    x.checks_src = [...(x.checks_src || []), { id: 'services', label: 'Services', ok: true, detail: 'all running' }, { id: 'updates', label: 'Updates', ok: true, detail: ag.updates.count ? `${ag.updates.count} waiting` : 'up to date' }];
+    x.checks_src = [...(x.checks_src || []), { id: 'services', label: 'Services', ok: true, detail: 'all running' }, { id: 'updates', label: 'Updates', ok: true, detail: ag.updates.count ? `${ag.updates.count} waiting` : 'up to date' }, ...(ag.schedules ? [{ id: 'schedules', label: 'Scheduled jobs', ok: true, detail: '2 job(s)' }] : [])];
   }
   return x;
 }
 
 const DEMO_AGENTS = {
-  coolify: { platform: 'linux', agent_version: '1.1.0', os: 'Ubuntu 24.04 LTS', disks: [{ mount: '/', total: 107e9, used: 41e9 }], failed_services: [], updates: { count: 4, security: 0, reboot_required: false },
+  coolify: { platform: 'linux', agent_version: '1.3.0', os: 'Ubuntu 24.04 LTS',
+    schedules: [
+      { kind: 'timer', name: 'db-dump.timer', schedule: '*-*-* 01:30:00', user: 'root', command: '/usr/local/bin/db-dump.sh --to 192.0.2.40:/mnt/backups', next: 'tonight 01:30', last: 'last night 01:30', result: 'success' },
+      { kind: 'cron', name: 'crontab of root', schedule: '0 6 * * 1', user: 'root', command: '/opt/scripts/cert-report.sh', result: '' },
+      { kind: 'timer', name: 'logrotate.timer', schedule: 'daily', user: 'root', command: '/usr/sbin/logrotate /etc/logrotate.conf', result: 'success' },
+    ], disks: [{ mount: '/', total: 107e9, used: 41e9 }], failed_services: [], updates: { count: 4, security: 0, reboot_required: false },
     users: [{ name: 'root', tty: 'pts/0', since: 'today 09:12', from: '192.0.2.5' }],
     ports: [{ proto: 'tcp', address: '0.0.0.0', port: 22, process: 'sshd' }, { proto: 'tcp', address: '0.0.0.0', port: 80, process: 'traefik' }, { proto: 'tcp', address: '0.0.0.0', port: 443, process: 'traefik' }, { proto: 'tcp', address: '0.0.0.0', port: 8000, process: 'coolify' }, { proto: 'tcp', address: '127.0.0.1', port: 5432, process: 'postgres' }],
     containers: [{ name: 'coolify', image: 'coollabsio/coolify', state: 'running', status: 'Up 3 days' }, { name: 'blog', image: 'blog:latest', state: 'running', status: 'Up 2 days' }, { name: 'wiki', image: 'wiki:latest', state: 'running', status: 'Up 2 days' }] },
@@ -154,8 +161,23 @@ export function startDemo() {
     }
   }
   tick(true);
+  // Workflows from the scheduled jobs the demo agent reports (and nothing else new).
+  for (const f of discoverFlows().filter(x => !x.job)) store.remove('flows', f.id, 'system:demo', 'demo');
+  // CrowdSec in the demo: a few blocked addresses (made-up, documentation ranges).
+  updateSecurity({ id: 'demo-crowdsec', name: 'CrowdSec (demo)' }, { community: 15230, blocked: [
+    { id: 1, ip: '198.51.100.23', scope: 'Ip', type: 'ban', reason: 'ssh-bf', until: new Date(Date.now() + 3.5 * H).toISOString() },
+    { id: 2, ip: '198.51.100.87', scope: 'Ip', type: 'ban', reason: 'http-probing', until: new Date(Date.now() + 2.1 * H).toISOString() },
+    { id: 3, ip: '203.0.113.140', scope: 'Ip', type: 'ban', reason: 'http-crawl-non_statics', until: new Date(Date.now() + 1.2 * H).toISOString() },
+    { id: 4, ip: '203.0.113.0/24', scope: 'Range', type: 'ban', reason: 'manual', until: new Date(Date.now() + 70 * H).toISOString() },
+  ] });
+  // A script that reports its steps: two of the three matching runs Atlas needs to suggest it.
+  if (!activityJobs().length) for (let i = 0; i < 2; i++) {
+    recordActivity({ job: 'Photo copy to NAS', message: 'Copying new photos', item: 'immich' }, { actor: 'token:photo-script' });
+    recordActivity({ job: 'Photo copy to NAS', message: 'Saved on the photos pool', item: 'photos-pool', status: 'done' }, { actor: 'token:photo-script' });
+  }
   for (const n of store.all('nodes')) evaluate(n); // the example warnings also show on the Alerts page
   emitEvent('new_port', { key: 'demo:port', title: 'New open port on code-server: 5000', message: 'python3 now listens on 0.0.0.0:5000. If you did not expect this, check what started it.', severity: 'warning', node_id: 'code-server' });
+  emitEvent('attack_blocked', { key: 'demo:crowdsec', title: 'CrowdSec (demo): 37 new address(es) blocked yesterday', message: 'Most for: ssh-bf (21), http-probing (12), http-crawl-non_statics (4). Nothing to do — CrowdSec blocked them.', severity: 'info' });
   emitEvent('new_login', { title: 'demo logged in to Atlas from a new address', message: '192.0.2.5. If this was not you, change your password in Settings → Users & access.', severity: 'info' });
   for (const s of store.all('sources')) setSourceState(s.id, { status: 'ok', last_run: now(), duration_ms: 640, summary: DEMO_SUMMARY[s.kind] || '12 containers', error: null });
   emitEvent('item_missing', { key: 'demo:attention', title: 'dns is slow', message: 'Answers take about 800 ms — usually under 100 ms.', severity: 'warning', node_id: 'dns' });

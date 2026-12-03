@@ -25,7 +25,7 @@ server/
   store.js          YAML collections: create / update / remove, audit, git commit, live events
   state.js          live status and uptime history (kept in memory, saved to config/metrics.json)
   collectors/       proxmox.js, truenas.js, docker.js (Docker + Portainer), coolify.js, tailscale.js,
-                    cloudflare.js, pihole.js, index.js (scheduling, merging, enriching, links)
+                    cloudflare.js (tunnels + DNS), pihole.js, crowdsec.js, index.js (scheduling, merging, enriching, links)
   health.js         HTTP/TCP probes, status rules, parent → child "unreachable"
   checks.js         disk / certificate / backup checks + checks reported by collectors → alerts
   devices.js        devices seen on the network (Pi-hole), new-device alerts
@@ -49,11 +49,14 @@ agent/              atlas-agent.sh + install.sh (Linux), atlas-agent.ps1 + insta
   widgets.js        weather, prayer times, custom API tile (server-side, so keys stay private)
   backup.js         backup / restore, Markdown and CSV export
   demo.js           moving numbers for demo mode
-  agent.js          atlas-agent reports → machines, checks, Docker containers as items, old-key detection
-  setup.js          one-command setup codes (Proxmox, one machine, all containers on a host)
+  agent.js          atlas-agent reports → machines, checks, Docker containers and scheduled jobs, old-key
+                    detection, self-update offer (version + SHA-256 of the served script)
+  activity.js       job steps from scripts (POST /api/activity) → runs → workflows learned from 3 matching runs
+  security.js       what CrowdSec blocks (in memory) + one daily summary event
+  setup.js          one-command setup codes (Proxmox, TrueNAS, one machine, all containers on a host)
   tasks.js          numbered task list with groups; importer.js reads CSV for items and tasks
   checks.js         disk, certificate, backup and agent-heartbeat checks
-  flows.js          workflow runs and workflows found automatically (backup jobs, app chains)
+  flows.js          workflow runs and workflows found automatically (backup jobs, timers/cron, app chains)
   known-apps.js     well-known self-hosted apps → default category
   mcp.js            MCP endpoint for AI agents
   updates.js        "is there a newer Atlas?" (GitHub / Gitea releases)
@@ -63,10 +66,10 @@ web/
   css/app.css       themes (fog, cream, lavender, dark) and components
   js/app.js         login/setup, frame, hash router, live updates
   js/views/         map, dashboard (+ kiosk), flows, pages, settings, ask, items, tasks, help
-agent/              atlas-agent (bash + PowerShell), install scripts, setup-proxmox / setup-agent / setup-lxcs
+agent/              atlas-agent (bash + PowerShell), install scripts, setup-proxmox / setup-truenas / setup-agent / setup-lxcs
 examples/demo-data/ the made-up "Demo Lab" (made by scripts/make-demo-data.mjs)
 test/               node:test suite with fake Proxmox, Portainer, TrueNAS, Tailscale, Cloudflare, Coolify,
-                    Pi-hole and app servers; e2e.mjs drives a real Atlas over HTTP (npm run test:e2e)
+                    Pi-hole, CrowdSec and app servers; e2e.mjs drives a real Atlas over HTTP (npm run test:e2e)
 ```
 
 ## Data model

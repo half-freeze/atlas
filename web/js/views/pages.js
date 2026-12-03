@@ -139,6 +139,7 @@ export async function renderDevices(root, params = {}) {
 }
 
 // ---------- Network & security ----------
+const leftTxt = (t) => { const ms = Date.parse(t) - Date.now(); if (!(ms > 0)) return 'ending'; const h = ms / 3600000; return h < 1 ? `${Math.max(1, Math.round(ms / 60000))} min more` : h < 48 ? `${Math.round(h)} h more` : `${Math.round(h / 24)} days more`; };
 export async function renderNetwork(root) {
   const r = await api('/api/network');
   const icoStatus = (s) => statusDot(s);
@@ -163,7 +164,7 @@ export async function renderNetwork(root) {
       <td>${p.cert ? (p.cert.error ? '<span class="mut">could not read</span>' : `<span class="${p.cert.days <= 14 ? 'bad-txt' : ''}">${p.cert.days} days left</span>`) : '<span class="mut">—</span>'}</td><td>${esc(p.via.join(', ') || '—')}</td></tr>`).join('')}
   </tbody></table></div>
   <p class="mut" style="font-size:12.5px">"None" means anyone on the internet reaches the app's own login (or no login at all). Apps with their own good login (Jellyfin, Immich) are usually fine; admin pages should have a login page in front (e.g. Cloudflare Access) or be VPN-only.</p>`
-  : '<div class="card mut">Nothing is marked public. Items get here when you set "Who can reach it" to Public, tag them "public" in Proxmox, or a Cloudflare Tunnel publishes them.</div>'}
+  : '<div class="card mut">Nothing is marked public. Items get here when you set "Who can reach it" to Public, tag them "public" in Proxmox, or Cloudflare publishes them (a tunnel hostname, or a DNS name pointing at your home).</div>'}
 
   <div class="section-h"><h2>${icon('plug', 18)} Open ports on your machines</h2></div>
   ${r.ports.length ? `<div class="card" style="padding:0;overflow:auto"><table class="tbl"><thead><tr><th>Machine</th><th>Port</th><th>Program</th><th>Listens on</th><th>Seen by</th></tr></thead><tbody>
@@ -178,8 +179,14 @@ export async function renderNetwork(root) {
     ${!r.logins.atlas.length && !r.logins.machines.length ? '<tr><td class="mut" colspan="4">Nobody.</td></tr>' : ''}
   </tbody></table></div>
 
+  <div class="section-h"><h2>${icon('shield', 18)} Blocked by CrowdSec</h2></div>
+  ${(r.blocking?.sources || []).length ? `<p class="mut" style="margin:-4px 0 8px;font-size:12.5px">Addresses CrowdSec blocks right now because of what they did to your machines${r.blocking.sources.some(s => s.community) ? ` (plus ${r.blocking.sources.reduce((a, s) => a + s.community, 0)} from the community blocklist, not listed)` : ''}. Atlas only reads this — unblock with <span class="mono">cscli decisions delete --ip &lt;address&gt;</span>.</p>
+    ${r.blocking.total ? `<div class="card" style="padding:0;overflow:auto"><table class="tbl"><thead><tr><th>Address</th><th>Why</th><th>Blocked for</th><th>From</th></tr></thead><tbody>${r.blocking.blocked.map(b => `<tr><td class="mono" style="font-size:12.5px">${esc(b.ip)}${b.scope && !/^ip$/i.test(b.scope) ? ` <span class="mut">(${esc(b.scope)})</span>` : ''}</td><td>${esc(b.reason)}${b.type && b.type !== 'ban' ? ` <span class="mut">· ${esc(b.type)}</span>` : ''}</td><td class="mut" style="font-size:12.5px">${b.until ? esc(leftTxt(b.until)) : esc(b.duration || '—')}</td><td class="mut" style="font-size:12.5px">${esc(b.source)}</td></tr>`).join('')}</tbody></table></div>${r.blocking.total > r.blocking.blocked.length ? `<p class="mut" style="font-size:12.5px">Showing ${r.blocking.blocked.length} of ${r.blocking.total}.</p>` : ''}`
+    : '<div class="card mut">CrowdSec blocks nothing right now.</div>'}`
+  : `<div class="card mut">Add CrowdSec in <a href="#/settings/sources">Settings → Sources</a> to see which attackers it blocks (read-only).</div>`}
+
   <div class="section-h"><h2>${icon('shield', 18)} Security events</h2></div>
   ${r.events.length ? `<div class="card" style="padding:0"><table class="tbl"><tbody>${r.events.map(e => `<tr><td style="width:24px">${statusDot(SEVDOT[e.severity])}</td><td><b>${esc(e.title)}</b>${e.message ? `<div class="mut" style="font-size:12.5px">${esc(e.message.split('\n')[0])}</div>` : ''}</td><td class="mut" style="white-space:nowrap">${ago(e.since)}</td></tr>`).join('')}</tbody></table></div>`
-  : '<div class="card mut">No failed logins, new devices, new open ports or expiring certificates.</div>'}`;
+  : '<div class="card mut">No failed logins, new devices, new open ports, blocked attacks or expiring certificates.</div>'}`;
   root.onclick = (e) => { const go = e.target.closest('[data-go]'); if (go) openItem(go.dataset.go); };
 }

@@ -56,6 +56,29 @@
     },
     "updated_by": {
       "$ref": "common.schema.json#/$defs/actor"
+    },
+    "job": {
+      "description": "Set when Atlas found this workflow from a scheduled job (timer, cron, Windows task) on a machine with the agent.",
+      "type": "object",
+      "properties": {
+        "node_id": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "timer",
+            "cron",
+            "task"
+          ]
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "job_key": {
+      "description": "Steps reported with POST /api/activity for this job name (slug) are recorded as runs of this workflow.",
+      "type": "string"
     }
   },
   "additionalProperties": true

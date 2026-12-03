@@ -60,7 +60,7 @@ export function createServer({ identify }) {
       res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-cache' });
       return res.end(fs.readFileSync(path.join(config.root, url.pathname)));
     }
-    const setup = url.pathname.match(/^\/setup\/(proxmox|agent|lxcs)\.sh$/);
+    const setup = url.pathname.match(/^\/setup\/(proxmox|truenas|agent|lxcs)\.sh$/);
     if (setup) {
       // One-command setup scripts. No secrets inside: the setup code is passed on the command line.
       res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-cache' });

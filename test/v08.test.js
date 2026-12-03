@@ -1,0 +1,204 @@
+// Tests for v0.8: scheduled jobs from the agent (checks + workflows), workflows learned from repeated
+// runs, agent self-update offer, TrueNAS one-command setup, CrowdSec, Cloudflare DNS names. Run: npm test
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { startMoreMocks } from './mock-more.js';
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-v08-'));
+process.env.ATLAS_DATA_DIR = path.join(tmp, 'data');
+process.env.ATLAS_CONFIG_DIR = path.join(tmp, 'config');
+process.env.ATLAS_LOG_STDOUT = '0';
+
+let more, store, setup, agent, auth, secrets, state, flows, activity, collectors, alerts, security;
+const A = 'user:test';
+const live = (id) => state.getLive(id) || {};
+const check = (id, cid) => (live(id).checks_src || []).find(c => c.id === cid) || (live(id).checks || []).find(c => c.id === cid);
+
+before(async () => {
+  more = await startMoreMocks();
+  secrets = await import('../server/secrets.js'); secrets.initSecrets();
+  store = await import('../server/store.js'); store.loadStore();
+  auth = await import('../server/auth.js'); auth.initAuth();
+  alerts = await import('../server/alerts.js'); alerts.initAlerts();
+  setup = await import('../server/setup.js');
+  agent = await import('../server/agent.js');
+  state = await import('../server/state.js');
+  flows = await import('../server/flows.js');
+  activity = await import('../server/activity.js');
+  collectors = await import('../server/collectors/index.js');
+  security = await import('../server/security.js');
+});
+after(() => { more.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
+
+const machine = (name, ip, extra = {}) => {
+  const tok = auth.createToken({ name, role: 'agent' });
+  const user = { id: tok.id, name: tok.name, role: 'agent', actor: `token:${name}` };
+  const base = { hostname: name, platform: 'linux', kind: 'lxc', ips: [ip], os: 'Debian 12', agent_version: '1.3.0', ...extra };
+  return { user, base, send: (more = {}) => agent.ingestReport(user, { ...base, ...more }, ip) };
+};
+
+test('scheduled jobs: system timers are left out, a failed job is a warning, the report keeps them', () => {
+  const m = machine('backup-box', '192.0.2.61');
+  const r = m.send({ schedules: [
+    { kind: 'timer', name: 'apt-daily.timer', schedule: 'OnBootUSec 5min', result: 'success' },
+    { kind: 'timer', name: 'photo-sync.timer', schedule: '*-*-* 02:00:00', command: '/usr/local/bin/photo-sync.sh', next: 'Fri 2026-12-04 02:00:00 UTC', result: 'exit-code' },
+    { kind: 'cron', name: 'atlas-jobs', schedule: '30 7 * * 0', user: 'root', command: 'rsync -a /srv/photos 192.0.2.30:/mnt/tank/photos' },
+    { kind: 'cron', name: 'e2scrub_all', schedule: '10 3 * * 0', command: 'e2scrub_all' },
+  ] });
+  assert.equal(r.ok, true);
+  const mine = agent.ownSchedules(live(r.item).agent.schedules);
+  assert.deepEqual(mine.map(j => j.name), ['photo-sync', 'atlas-jobs']);
+  const c = check(r.item, 'schedules');
+  assert.equal(c.ok, false);
+  assert.match(c.detail, /photo-sync failed/);
+});
+
+test('scheduled jobs become workflows; a command that names another item adds it as a step', () => {
+  const nas = store.create('nodes', { id: 'nas', name: 'nas', type_id: 'hardware', endpoints: [{ id: 'e1', kind: 'local', host: '192.0.2.30', port: 443 }], fields: {}, tags: [] }, A);
+  flows.discoverFlows();
+  const host = store.find('nodes', n => n.name === 'backup-box');
+  const sync = store.all('flows').find(f => f.job?.node_id === host.id && f.job.kind === 'cron');
+  assert.ok(sync, 'cron job became a workflow');
+  assert.equal(sync.confirmed, false);
+  assert.equal(sync.name, 'Rsync');
+  assert.deepEqual(sync.steps.map(s => s.node_id), [host.id, nas.id]);
+  assert.equal(sync.trigger, 'cron job · every Sunday at 07:30 (30 7 * * 0)');
+  const timer = store.all('flows').find(f => f.job?.name === 'photo-sync');
+  assert.ok(timer, 'a one-step timer workflow is kept too');
+  assert.equal(timer.name, 'Photo sync');
+  assert.equal(timer.steps.length, 1);
+  assert.ok(!store.all('flows').some(f => /apt|e2scrub/i.test(f.name)), 'no system jobs');
+});
+
+test('self-update: offered only when allowed, only to older Linux agents, with the script checksum', () => {
+  const m = machine('old-agent', '192.0.2.62', { agent_version: '1.2.0' });
+  assert.equal(m.send().agent_update, undefined, 'off by default');
+  store.saveSettings({ agents: { auto_update: true } }, A);
+  const r = m.send();
+  assert.equal(r.agent_update.version, agent.AGENT_LATEST);
+  assert.equal(r.agent_update.sha256, crypto.createHash('sha256').update(fs.readFileSync(path.join(process.cwd(), 'agent', 'atlas-agent.sh'))).digest('hex'));
+  assert.equal(machine('new-agent', '192.0.2.63').send().agent_update, undefined, 'already newest');
+  assert.equal(machine('win', '192.0.2.64', { platform: 'windows', agent_version: '1.0.0' }).send().agent_update, undefined, 'Windows updates by hand');
+  store.saveSettings({ agents: { auto_update: false } }, A);
+});
+
+test('learned workflow: three runs with the same steps become a suggestion; later runs light it up', () => {
+  const a = machine('runner', '192.0.2.65');
+  a.send();
+  const nas = store.get('nodes', 'nas');
+  const run = () => {
+    activity.recordActivity({ job: 'Nightly photo copy', message: 'Copying photos' }, a.user);
+    activity.recordActivity({ job: 'Nightly photo copy', message: 'Saved on the NAS', item: '192.0.2.30' }, a.user);
+    return activity.recordActivity({ job: 'Nightly photo copy', message: 'Finished', status: 'done' }, a.user);
+  };
+  run(); run();
+  assert.equal(store.get('flows', 'learned-nightly-photo-copy'), undefined, 'not after two runs');
+  const third = run();
+  assert.equal(third.run_status, 'ok');
+  const f = store.get('flows', 'learned-nightly-photo-copy');
+  assert.ok(f, 'suggested after three matching runs');
+  assert.equal(f.confirmed, false);
+  assert.equal(f.job_key, 'nightly-photo-copy');
+  const runner = store.find('nodes', n => n.name === 'runner');
+  assert.deepEqual(f.steps.map(s => s.node_id), [runner.id, nas.id, runner.id], 'the machine that sent a step is its item unless the step names one');
+  assert.equal(f.steps[1].title, 'Saved on the NAS');
+  assert.equal(f.steps[2].title, 'Finished');
+  const job = activity.activityJobs().find(j => j.key === 'nightly-photo-copy');
+  assert.equal(job.flow_id, f.id);
+  // A fourth run reports into the workflow's own history.
+  const r = run();
+  assert.equal(r.workflow, f.id);
+  assert.equal(flows.flowRuns(f.id, 1)[0].status, 'ok');
+  // Failed runs never teach anything and raise the workflow alert.
+  activity.recordActivity({ job: 'Nightly photo copy', message: 'Disk full', status: 'failed' }, a.user);
+  assert.equal(flows.flowRuns(f.id, 1)[0].status, 'failed');
+  assert.throws(() => activity.recordActivity({ message: 'no job' }, a.user), /which job/);
+});
+
+test('cron lines in plain words', () => {
+  assert.equal(flows.cronText('0 3 * * *'), 'every day at 03:00');
+  assert.equal(flows.cronText('17 * * * *'), 'every hour at :17');
+  assert.equal(flows.cronText('0 */6 * * *'), 'every 6 hours at :00');
+  assert.equal(flows.cronText('30 7 * * 1,4'), 'every Monday, Thursday at 07:30');
+  assert.equal(flows.cronText('0 2 1 * *'), 'on day 1 of every month at 02:00');
+  assert.equal(flows.cronText('@reboot'), 'when the machine starts');
+  assert.equal(flows.cronText('*/5 1-3 * * *'), '*/5 1-3 * * *', 'unusual lines stay as they are');
+});
+
+test('roles: agent and write tokens may report job steps; read and kiosk tokens may not', () => {
+  assert.ok(auth.ROLES.agent.includes('activity'));
+  assert.ok(auth.ROLES.write.includes('activity'));
+  assert.ok(!auth.ROLES.read.includes('activity'));
+  assert.ok(!auth.ROLES.kiosk.includes('activity'));
+});
+
+test('TrueNAS setup code: sudo command, makes the source with the key kept as a secret', async () => {
+  const c = setup.createSetupCode({ kind: 'truenas' }, A, 'http://192.0.2.20:8080');
+  assert.match(c.code, /^tns_/);
+  assert.equal(c.command, `curl -fsSL http://192.0.2.20:8080/setup/truenas.sh | sudo bash -s -- http://192.0.2.20:8080 ${c.code}`);
+  assert.equal(c.agent, false);
+  const key = '3-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789';
+  await assert.rejects(setup.registerWithCode({ code: c.code, url: 'nope', api_key: key }, '192.0.2.30'), /address/);
+  const c2 = setup.createSetupCode({ kind: 'truenas' }, A, 'http://192.0.2.20:8080');
+  const r = await setup.registerWithCode({ code: c2.code, url: 'https://127.0.0.1:9', api_key: key, hostname: 'nas', version: 'TrueNAS-SCALE-25.04' }, '192.0.2.30');
+  assert.equal(r.ok, true);
+  assert.equal(r.agent_token, undefined);
+  const s = store.get('sources', r.source.id);
+  assert.equal(s.kind, 'truenas');
+  assert.equal(s.url, 'https://127.0.0.1:9');
+  assert.equal(s.api_key, undefined, 'the key is not in the data');
+  assert.equal(secrets.getSecret(`source:${s.id}:api_key`), key);
+  // Same TrueNAS again: only the key changes.
+  const c3 = setup.createSetupCode({ kind: 'truenas' }, A, 'http://x');
+  await setup.registerWithCode({ code: c3.code, url: 'https://127.0.0.1:9/', api_key: `${key}X`, hostname: 'nas' }, '192.0.2.30');
+  assert.equal(store.filter('sources', x => x.kind === 'truenas').length, 1);
+  assert.equal(secrets.getSecret(`source:${s.id}:api_key`), `${key}X`);
+  store.update('sources', s.id, { enabled: false }, A);
+});
+
+test('CrowdSec: detected, reads only local decisions, shows them on the Network page, one summary a day', async () => {
+  const det = await collectors.detect(more.crowdsec.url);
+  assert.equal(det.kind, 'crowdsec');
+  const src = store.create('sources', { id: 'cs', kind: 'crowdsec', name: 'CrowdSec', url: more.crowdsec.url }, A);
+  secrets.setSecret('source:cs:api_key', 'WRONG');
+  let st = await collectors.runSource(src, { manual: true });
+  assert.equal(st.status, 'error');
+  assert.match(st.error, /refused the key/);
+  secrets.setSecret('source:cs:api_key', 'CSKEY');
+  st = await collectors.runSource(src, { manual: true });
+  assert.equal(st.status, 'ok', st.error);
+  let v = security.securityView();
+  assert.equal(v.total, 2, 'community list not listed');
+  assert.deepEqual(v.blocked.map(b => b.reason).sort(), ['http-probing', 'ssh-bf']);
+  const item = store.find('nodes', n => n.source_id === 'cs' && n.source_ref === 'lapi');
+  assert.match(check(item.id, 'crowdsec').detail, /2 address/);
+  // A new block later the same day is counted, and reported once the day is over.
+  more.state.decisions.push({ id: 14, origin: 'crowdsec', scenario: 'crowdsecurity/ssh-bf', scope: 'Ip', type: 'ban', value: '198.51.100.70', duration: '4h' });
+  await collectors.runSource(src, { manual: true });
+  v = security.securityView();
+  assert.equal(v.total, 3);
+  assert.equal(v.sources[0].today, 1);
+  assert.ok(alerts.EVENTS.some(e => e.id === 'attack_blocked'));
+});
+
+test('Cloudflare DNS: names pointing at an address become public doors; tunnel, private and other records are not', async () => {
+  const src = store.create('sources', { id: 'cf', kind: 'cloudflare', name: 'CF', api_base: more.cloudflare.url }, A);
+  secrets.setSecret('source:cf:api_token', 'CFTOKEN');
+  let st = await collectors.runSource(src, { manual: true });
+  assert.equal(st.status, 'ok', st.error);
+  const dns = () => store.filter('nodes', n => n.source_id === 'cf' && String(n.source_ref).startsWith('dns/') && !n.missing_since).map(n => n.name).sort();
+  assert.deepEqual(dns(), ['games.example.com', 'photos.example.com', 'shop.example.com']);
+  const games = store.find('nodes', n => n.source_ref === 'dns/games.example.com');
+  assert.equal(games.access, 'public');
+  assert.equal(games.fields.proxied, 'no');
+  assert.equal(check(games.id, 'dns-proxy').ok, false);
+  // With the home IP set, only names pointing at home stay.
+  store.update('sources', 'cf', { home_ip: '203.0.113.7' }, A);
+  st = await collectors.runSource(store.get('sources', 'cf'), { manual: true });
+  assert.deepEqual(dns(), ['games.example.com', 'photos.example.com']);
+  assert.match(st.summary, /2 DNS name\(s\) pointing at your home/);
+});

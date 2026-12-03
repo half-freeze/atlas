@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.8.0 — learns by itself
+
+- **TrueNAS with one command** (SCALE 24.10+): Settings → Sources → *Connect TrueNAS with one
+  command*. Paste it in System → Shell; it makes a user `atlas` that cannot log in, gives it the
+  built-in READONLY_ADMIN role, makes its API key and sends it back with a one-time code.
+- **Scheduled jobs** (atlas-agent 1.3.0): systemd timers and cron jobs on Linux, Task Scheduler on
+  Windows. The ones every system brings (apt-daily, logrotate…) are left out. A job whose last run
+  failed is a warning on the machine, and every job is suggested as a **workflow** — with the items
+  its command talks to (by address or name), its next run and its last result.
+- **Workflows learned from your scripts:** `atlas-agent event "Job" "What happened" [done|failed] [item]`
+  or `POST /api/activity`. Steps are grouped into runs; after 3 runs with the same steps the
+  workflow is suggested, already filled in. Workflows → *Learning from your scripts* shows progress.
+  Agent and write tokens may report steps (new permission `activity`).
+- **Agents update themselves** (opt-in, Settings → Agents): Atlas announces the version and SHA-256
+  of the script it serves; the agent downloads it, checks the checksum and that it is valid bash,
+  replaces itself and restarts. `ATLAS_AUTO_UPDATE=0` on a machine keeps it as it is.
+- **CrowdSec source** (bouncer key, read-only): addresses blocked right now and why, on Network &
+  security; the community blocklist is only counted; one summary message a day.
+- **Cloudflare DNS:** A / AAAA records pointing at your home (no tunnel) become public items, with a
+  check when the record is not proxied. Optional *home public IP* to list only those. The source
+  is now called *Cloudflare*.
+- Agent: `ATLAS_STATE_DIR` is honoured everywhere (the status file ignored it).
+
 ## 0.7.0 — agents grown up
 
 - **Topology lines from Proxmox:** each VM/LXC is joined to the storage its disks and mount points

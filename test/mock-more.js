@@ -45,6 +45,15 @@ export async function startMoreMocks() {
     if (p === '/accounts') return json(res, 200, { result: [{ id: 'acc1', name: 'Home' }] });
     if (p === '/accounts/acc1/cfd_tunnel') return json(res, 200, { result: [{ id: 't1', name: 'home-tunnel', status: 'degraded', connections: [{}] }] });
     if (p === '/accounts/acc1/access/apps') return json(res, 200, { result: [{ name: 'Wiki login', domain: 'wiki.example.com' }] });
+    if (p === '/zones') return json(res, 200, { result: [{ id: 'z1', name: 'example.com' }] });
+    if (p === '/zones/z1/dns_records') return json(res, 200, { result: [
+      { type: 'CNAME', name: 'web.example.com', content: 't1.cfargotunnel.com', proxied: true },
+      { type: 'A', name: 'games.example.com', content: '203.0.113.7', proxied: false },
+      { type: 'A', name: 'photos.example.com', content: '203.0.113.7', proxied: true },
+      { type: 'A', name: 'shop.example.com', content: '198.51.100.20', proxied: true },
+      { type: 'A', name: 'nas.example.com', content: '100.64.0.30', proxied: false },
+      { type: 'MX', name: 'example.com', content: 'mail.example.net' },
+    ] });
     if (p === '/accounts/acc1/cfd_tunnel/t1/configurations') return json(res, 200, { result: { config: { ingress: [
       { hostname: 'web.example.com', service: 'http://192.0.2.101:80' },
       { hostname: 'wiki.example.com', service: 'http://192.0.2.77:3000' },
@@ -78,5 +87,20 @@ export async function startMoreMocks() {
     return json(res, 404, {});
   });
 
-  return { state, truenas, tailscale, cloudflare, coolify, pihole, close: () => [truenas, tailscale, cloudflare, coolify, pihole].forEach(m => m.server.close()) };
+  state.decisions = [
+    { id: 11, origin: 'crowdsec', scenario: 'crowdsecurity/ssh-bf', scope: 'Ip', type: 'ban', value: '198.51.100.66', duration: '3h50m', until: days(0.16) },
+    { id: 12, origin: 'crowdsec', scenario: 'crowdsecurity/http-probing', scope: 'Ip', type: 'ban', value: '198.51.100.67', duration: '2h', until: days(0.08) },
+    { id: 13, origin: 'CAPI', scenario: 'crowdsecurity/http-bad-user-agent', scope: 'Ip', type: 'ban', value: '198.51.100.99', duration: '100h' },
+  ];
+  const crowdsec = await listen((req, res) => {
+    const u = new URL(req.url, 'http://x');
+    if (u.pathname === '/health') return json(res, 200, { status: 'up' });
+    if (u.pathname !== '/v1/decisions') return json(res, 404, { message: 'not found' });
+    if (req.headers['x-api-key'] !== 'CSKEY') return json(res, 403, { message: 'access forbidden' });
+    const origins = (u.searchParams.get('origins') || '').split(',').filter(Boolean);
+    const list = state.decisions.filter(d => !origins.length || origins.includes(d.origin));
+    return json(res, 200, list.length ? list : null);
+  });
+
+  return { state, truenas, tailscale, cloudflare, coolify, pihole, crowdsec, close: () => [truenas, tailscale, cloudflare, coolify, pihole, crowdsec].forEach(m => m.server.close()) };
 }

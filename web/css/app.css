@@ -430,3 +430,8 @@ input[type=file].in::file-selector-button:hover { border-color: var(--sec); }
 .tbl.tasks .tdue { white-space: nowrap; }
 .tbl.tasks .twho { min-width: 90px; }
 .tbl.tasks .ttl { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* scheduled jobs on an item (from the agent) */
+.sched { padding: 5px 0; border-top: 1px solid var(--line); }
+.sched:first-child { border-top: 0; padding-top: 0; }
+.err-t { color: var(--bad, #c0392b); font-weight: 600; }

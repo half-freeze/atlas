@@ -55,14 +55,16 @@ function general(v) {
 // ---------- one-command setup (Pulse-style) ----------
 const isLoopback = (u) => /^https?:\/\/(localhost|127\.|\[::1\])/i.test(u);
 export function setupDialog(kind, { onDone, bulk = false } = {}) {
-  const pve = kind === 'proxmox';
-  const m = modal(`<h2>${pve ? 'Connect Proxmox with one command' : bulk ? 'Put the agent in all containers at once' : 'Set up a Linux machine with one command'}</h2>
-    <p class="mut" style="margin-top:0">${pve
+  const pve = kind === 'proxmox', tns = kind === 'truenas';
+  const m = modal(`<h2>${pve ? 'Connect Proxmox with one command' : tns ? 'Connect TrueNAS with one command' : bulk ? 'Put the agent in all containers at once' : 'Set up a Linux machine with one command'}</h2>
+    <p class="mut" style="margin-top:0">${tns
+      ? 'For <b>TrueNAS SCALE 24.10 or newer</b>. Atlas makes a one-time command. You paste it once in the TrueNAS <b>Shell</b>. It makes a user <b>atlas</b> that cannot log in, gives it the built-in <b>read-only</b> role (READONLY_ADMIN), makes its API key and sends it back here. TrueNAS CORE or older SCALE: use <b>Add source by hand</b>.'
+      : pve
       ? 'Atlas makes a one-time command. You paste it once in the Proxmox host <b>Shell</b>. It makes a <b>read-only</b> user and key there by itself (role PVEAuditor) and sends them back here. No copying token IDs or secrets.'
       : bulk ? 'One command in the <b>Proxmox host Shell</b> installs the atlas-agent in <b>every running container (LXC)</b> on that host. Each then reports its open ports, disks, logins and Docker containers. Containers without systemd/curl are skipped and listed. VMs are not touched — use the single-machine command in a VM\'s console. An agent that is already there is replaced cleanly.'
       : 'For a Docker host, VM, LXC, Raspberry Pi or VPS running Linux. The command installs the atlas-agent (an old one already there is removed first). Its Docker containers then show on the map under that machine, with their ports. The agent only reports: Atlas never sends it commands.'}</p>
     <form id="sf1">
-      <label class="f">Atlas address that ${pve ? 'Proxmox' : 'the machine'} can open<input class="in mono" name="base" required autocomplete="off" value="${esc(location.origin)}"></label>
+      <label class="f">Atlas address that ${pve ? 'Proxmox' : tns ? 'TrueNAS' : 'the machine'} can open<input class="in mono" name="base" required autocomplete="off" value="${esc(location.origin)}"></label>
       <div id="lbwarn"></div>
       ${pve ? '<label class="f row" style="gap:8px;align-items:center"><input type="checkbox" name="agent"> Also install the atlas-agent on the Proxmox host (disks, failed services, updates, open ports, logins)</label>' : ''}
       <div class="acts"><button type="button" class="btn" data-close>Cancel</button><button class="btn pri">Make the command</button></div>
@@ -83,7 +85,9 @@ export function setupDialog(kind, { onDone, bulk = false } = {}) {
     try {
       const r = await api('/api/setup/codes', { method: 'POST', body: { kind, bulk, agent: pve ? f.agent.checked : true, base_url: f.base.value.trim().replace(/\/$/, '') } });
       f.remove();
- const where = pve || bulk
+      const where = tns
+        ? 'In the TrueNAS web page, click <b>System</b> in the left menu → <b>Shell</b> → click inside the black window → paste (<b>Ctrl+Shift+V</b>) → press <b>Enter</b>. It asks for your TrueNAS admin password once (that is <b>sudo</b>).'
+        : pve || bulk
         ? 'In the Proxmox web page, click your <b>node name</b> in the left tree (under Datacenter) → click <b>&gt;_ Shell</b> at the top right → click inside the black window → paste (<b>Ctrl+Shift+V</b>) → press <b>Enter</b>.'
         : 'Open a terminal on that machine as root (Proxmox guest: click it → <b>Console</b>; over SSH: run <span class="mono">sudo -i</span> first) → paste → press <b>Enter</b>.';
       m.el.querySelector('#sres').innerHTML = `<div class="hint">${icon('key')}<div>This command works ${bulk ? 'for one run on one Proxmox host' : '<b>once</b>'} and only for the next <b>${r.valid_minutes} minutes</b>. It is shown only now.</div></div>
@@ -98,7 +102,7 @@ export function setupDialog(kind, { onDone, bulk = false } = {}) {
           if (st.status === 'working') { box.innerHTML = `${icon('refresh')}<div>Working… ${esc(String(st.uses || 0))} machine(s) set up so far${(st.machines || []).length ? `: ${esc(st.machines.join(', '))}` : ''}</div>`; return; }
           if (st.status === 'done') {
             clearInterval(timer);
-            box.innerHTML = `${icon('check')}<div><b>${bulk ? `Agent set up in ${esc(String((st.machines || []).length))} container(s)` : `Connected${st.result?.name ? `: ${esc(st.result.name)}` : ''}`}.</b> ${pve ? 'Atlas is reading Proxmox now; new items show as AI guesses.' : bulk ? `${esc((st.machines || []).join(', '))}${(st.result?.skipped || []).length ? `<br>Skipped: ${esc(st.result.skipped.join('; '))}` : ''}` : 'The machine shows on the map within a minute.'}</div>`;
+            box.innerHTML = `${icon('check')}<div><b>${bulk ? `Agent set up in ${esc(String((st.machines || []).length))} container(s)` : `Connected${st.result?.name ? `: ${esc(st.result.name)}` : ''}`}.</b> ${pve || tns ? `Atlas is reading ${pve ? 'Proxmox' : 'TrueNAS'} now; new items show as AI guesses.` : bulk ? `${esc((st.machines || []).join(', '))}${(st.result?.skipped || []).length ? `<br>Skipped: ${esc(st.result.skipped.join('; '))}` : ''}` : 'The machine shows on the map within a minute.'}</div>`;
             await loadState(); onDone?.();
           } else if (st.status === 'expired') {
             clearInterval(timer);
@@ -117,11 +121,13 @@ async function agents(v) {
   const origin = location.origin;
   v.innerHTML = `${title('Agents', 'A small script for machines that have no API — a VM, an LXC, a Windows PC, a Raspberry Pi, a VPS. Every minute it reports CPU, memory, disks, failed services, containers, updates, who is logged in and which ports are open. It only reports: Atlas can never send it commands.')}
     <div class="row" style="margin-bottom:8px;gap:8px"><button class="btn pri" id="aone">${icon('plus', 15)} One Linux machine</button><button class="btn pri" id="abulk">${icon('plus', 15)} All containers on a Proxmox host</button><button class="btn" id="aadd">${icon('key', 15)} By hand (Windows too)</button></div>
-    <label class="tog" style="margin:4px 0 14px;font-size:13px"><input type="checkbox" id="acont" ${(S.data.settings?.agents || {}).containers === false ? '' : 'checked'}> Show each Docker container the agent sees as its own item on the map</label>
+    <label class="tog" style="margin:4px 0 6px;font-size:13px"><input type="checkbox" id="acont" ${(S.data.settings?.agents || {}).containers === false ? '' : 'checked'}> Show each Docker container the agent sees as its own item on the map</label>
+    <label class="tog" style="margin:0;font-size:13px"><input type="checkbox" id="aauto" ${(S.data.settings?.agents || {}).auto_update ? 'checked' : ''}> Let Linux agents update themselves when a newer one comes with Atlas</label>
+    <p class="mut" style="margin:2px 0 14px 30px;font-size:12.5px">Agent 1.3.0 or newer. Each download is checked against Atlas's checksum, and the machine keeps its key. To keep one machine as it is, put <span class="mono">ATLAS_AUTO_UPDATE=0</span> in its <span class="mono">/etc/atlas-agent.env</span>.</p>
     ${(r.rejected || []).length ? `<div class="hint err" style="margin-bottom:14px">${icon('warn')}<div><b>${r.rejected.length} machine(s) still report with a key Atlas does not know</b> — Atlas was reinstalled, or the key was revoked:
       <ul style="margin:6px 0">${r.rejected.map(x => `<li><b>${esc(x.name || x.ip)}</b> <span class="mono">${esc(x.ip)}</span> · ${x.count} time(s), last ${ago(x.last)} <button class="btn sm" data-rforget="${esc(x.ip)}">Hide</button></li>`).join('')}</ul>
       Fix: click <b>One Linux machine</b> (or <b>All containers</b>) and run the command on it. It removes the old agent and puts in a new one with a new key.</div></div>` : ''}
-    ${r.machines.some(m => m.outdated) ? `<div class="hint" style="margin-bottom:14px">${icon('refresh')}<div><b>A newer agent (${esc(r.latest)}) is available</b> for ${r.machines.filter(m => m.outdated).map(m => esc(m.name)).join(', ')}. On each machine, as root (it keeps its key):
+    ${r.machines.some(m => m.outdated) ? `<div class="hint" style="margin-bottom:14px">${icon('refresh')}<div><b>A newer agent (${esc(r.latest)}) is available</b> for ${r.machines.filter(m => m.outdated).map(m => esc(m.name)).join(', ')}.${(S.data.settings?.agents || {}).auto_update ? ' Agents 1.3.0 and newer update themselves (you allowed it above). Older ones need this once' : ' Tick <b>Let Linux agents update themselves</b> above, or run this once'} on each machine, as root (it keeps its key):
       <div class="kv" style="margin-top:6px"><div class="kvc wide"><div class="v row" style="gap:6px"><span class="mono" style="font-size:12px;word-break:break-all">curl -fsSL ${esc(origin)}/agent/install.sh | bash -s update</span>${copyBtn(`curl -fsSL ${origin}/agent/install.sh | bash -s update`)}</div></div></div>
       <span class="mut" style="font-size:12.5px">From the Proxmox host Shell for a container: <span class="mono">pct exec 104 -- bash -c "curl -fsSL ${esc(origin)}/agent/install.sh | bash -s update"</span> (use its number).</span></div></div>` : ''}
     ${r.machines.length ? `<div class="cards">${r.machines.map(m => { const age = m.last ? (Date.now() - Date.parse(m.last)) / 1000 : Infinity; const late = age > Math.max(180, 3 * m.interval);
@@ -139,6 +145,7 @@ async function agents(v) {
   };
   v.querySelector('#aone').onclick = () => setupDialog('agent', { onDone: () => agents(v) });
   v.querySelector('#abulk').onclick = () => setupDialog('agent', { bulk: true, onDone: () => agents(v) });
+  v.querySelector('#aauto').onchange = async (e) => { try { await api('/api/settings', { method: 'PUT', body: { agents: { auto_update: e.target.checked } } }); await loadState(); toast(e.target.checked ? 'Agents update themselves (within a minute of their next report)' : 'Agents stay as they are'); } catch (err) { showError(err); } };
   v.querySelector('#acont').onchange = async (e) => { try { await api('/api/settings', { method: 'PUT', body: { agents: { containers: e.target.checked } } }); await loadState(); toast(e.target.checked ? 'Containers will show as items' : 'Containers stay inside the machine'); } catch (err) { showError(err); } };
   v.querySelector('#aadd').onclick = () => {
     const m = modal(`<h2>Add a machine</h2><form id="af"><label class="f">Machine name (just for you)<input class="in" name="name" required placeholder="e.g. coolify-vm, gaming-pc"></label>
@@ -168,7 +175,7 @@ async function agents(v) {
 function sources(v) {
   const list = S.data.sources || [];
   v.innerHTML = `${title('Sources', 'Systems Atlas reads to fill the map by itself. Every key is read-only: Atlas can look, never change.')}
-    <div class="row" style="margin-bottom:14px;flex-wrap:wrap;gap:8px"><button class="btn pri" id="spve">${icon('plus', 15)} Connect Proxmox with one command</button><button class="btn" id="sadd">${icon('plus', 15)} Add source by hand</button></div>
+    <div class="row" style="margin-bottom:14px;flex-wrap:wrap;gap:8px"><button class="btn pri" id="spve">${icon('plus', 15)} Connect Proxmox with one command</button><button class="btn pri" id="stns">${icon('plus', 15)} Connect TrueNAS with one command</button><button class="btn" id="sadd">${icon('plus', 15)} Add source by hand</button></div>
     ${list.length ? `<div class="cards">${list.map(s => { const st = s.state || {}; return `<div class="card"><div class="row"><h3 class="grow">${esc(s.name)}</h3>${s.enabled === false ? '<span class="pill">OFF</span>' : st.status === 'ok' ? ok() : st.status === 'error' ? bad() : '<span class="mut">Not run yet</span>'}<button class="iconbtn danger-i" style="width:30px;height:30px;margin-left:4px" data-del="${esc(s.id)}" aria-label="Remove source" title="Remove source">${icon('trash', 14)}</button></div>
       <div class="mut mono" style="font-size:12px">${esc(s.kind)}${s.url ? ` · ${esc(s.url)}` : ''}</div>
       <div class="mut" style="font-size:12.5px;margin-top:6px">${st.last_run ? `Last scan ${ago(st.last_run)} (${st.duration_ms} ms)${st.summary ? ` · ${esc(st.summary)}` : ''}` : ''}</div>
@@ -177,6 +184,7 @@ function sources(v) {
     : `<div class="empty"><b>No sources yet</b>Add Proxmox first: Atlas then finds every VM and container by itself.</div>`}`;
   v.querySelector('#sadd').onclick = () => sourceWizard();
   v.querySelector('#spve').onclick = () => setupDialog('proxmox', { onDone: () => sources(v) });
+  v.querySelector('#stns').onclick = () => setupDialog('truenas', { onDone: () => sources(v) });
   v.onclick = async (e) => {
     const r = e.target.closest('[data-run]'), ed = e.target.closest('[data-edit]'), del = e.target.closest('[data-del]');
     try {

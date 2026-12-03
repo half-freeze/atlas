@@ -14,14 +14,14 @@ let tokens = [];
 const fails = new Map(); // ip -> [timestamps]
 
 export const ROLES = {
-  owner: ['read', 'propose', 'write', 'settings'],
-  editor: ['read', 'propose', 'write'],
+  owner: ['read', 'propose', 'write', 'settings', 'activity'],
+  editor: ['read', 'propose', 'write', 'activity'],
   viewer: ['read'],
   read: ['read'],
   propose: ['read', 'propose'],
-  write: ['read', 'propose', 'write'],
+  write: ['read', 'propose', 'write', 'activity'],
   kiosk: ['read', 'kiosk'],
-  agent: ['agent'],
+  agent: ['agent', 'activity'],
 };
 
 export function initAuth() {

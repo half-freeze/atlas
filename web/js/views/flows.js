@@ -14,16 +14,28 @@ export function renderFlows(root) {
     const lrTxt = lr ? `${lr.status === 'ok' ? '✓ worked' : lr.status === 'failed' ? '✗ failed' : lr.status === 'running' ? '… running' : lr.status} · ${ago(lr.ended || lr.started)}` : 'never reported';
     return `<div class="card"><div class="row">${f.confirmed === false ? '<span class="pill guess">AI GUESS</span>' : ''}<h3 class="grow">${esc(f.name)}</h3>${live ? `<span class="pill pub">LIVE · step ${live.step + 1}</span>` : ''}</div>
       <div class="mut" style="font-size:12.5px">${icon('clock', 13)} ${esc(f.trigger || 'manual')} · <span class="${lr?.status === 'failed' ? 'bad-txt' : ''}">Last run: ${esc(lrTxt)}</span></div>
+      ${f.job ? `<div class="mut" style="font-size:12px">${f.job_next ? `Next run ${esc(f.job_next)}` : ''}${f.job_last ? `${f.job_next ? ' · ' : ''}ran ${esc(f.job_last)}` : ''}${f.job_result && !/^(success|0)$/i.test(f.job_result) ? ` · <span class="bad-txt">last run failed (${esc(f.job_result)})</span>` : ''}</div>` : ''}
       ${f.discovered ? `<div class="mut" style="font-size:12px">Atlas ${esc(f.discovered)}</div>` : ''}
       <ol style="margin:10px 0 12px;padding-left:20px;line-height:1.7">${(f.steps || []).map(s => `<li>${esc(s.title || node(s.node_id)?.name || s.node_id)} <span class="mut">· ${esc(node(s.node_id)?.name || 'missing item')}</span></li>`).join('')}</ol>
       <div class="row"><a class="btn pri sm" href="#/map/topology?play=${esc(f.id)}">${icon('play', 13)} Play on the map</a>${can('write') ? `<button class="btn sm" data-runs="${esc(f.id)}">${icon('history', 13)} Runs</button><button class="btn sm" data-edit="${esc(f.id)}">${icon('edit', 13)} Edit</button><button class="btn sm danger" data-del="${esc(f.id)}">${icon('trash', 13)}</button>` : ''}</div>
       <div class="mut" style="font-size:11.5px;margin-top:10px">Changed ${ago(f.updated_at)} by ${actorLabel(f.updated_by)}</div></div>`;
   }).join('')}</div>` : `<div class="empty"><b>No workflows yet</b>Make one with New workflow: pick the boxes on the map in the order the work happens.</div>`}
+  <div id="learnbox"></div>
   <div class="card" style="margin-top:18px"><h3>Report live steps from a script</h3><p class="mut" style="margin:4px 0 8px">Make an API token with the "read" role in Settings → Users & access, then call this at each step. The workflow lights up live on the map and dashboards.</p>
   <pre class="mono" style="background:var(--main);padding:10px;border-radius:10px;overflow:auto;margin:0">curl -X POST -H "Authorization: Bearer atl_..." -H "content-type: application/json" \\
   -d '{"step": 0, "status": "running", "message": "Backup started"}' \\
   ${esc(location.origin)}/api/flows/&lt;workflow-id&gt;/event</pre>
-  <p class="mut" style="margin:8px 0 0;font-size:13px">Steps count from 0. Send <span class="mono">"status": "done"</span> on the last step to finish the run, or <span class="mono">"failed"</span> on any step to raise an alert. The workflow ID is shown under <b>Runs</b>.</p></div>`;
+  <p class="mut" style="margin:8px 0 0;font-size:13px">Steps count from 0. Send <span class="mono">"status": "done"</span> on the last step to finish the run, or <span class="mono">"failed"</span> on any step to raise an alert. The workflow ID is shown under <b>Runs</b>.</p></div>
+  <div class="card" style="margin-top:14px"><h3>Let Atlas learn a workflow from your script</h3><p class="mut" style="margin:4px 0 8px">No workflow yet? Just name the job and say what happens at each step. Atlas groups the steps into runs, and after <b>3 runs with the same steps</b> it suggests the workflow (as an AI guess). On a machine with the atlas-agent:</p>
+  <pre class="mono" style="background:var(--main);padding:10px;border-radius:10px;overflow:auto;margin:0">atlas-agent event "Nightly photo sync" "Copying new photos"            # this machine
+atlas-agent event "Nightly photo sync" "Saved on the NAS" running nas   # another item (name, ID or IP)
+atlas-agent event "Nightly photo sync" "Finished" done                  # or: failed</pre>
+  <p class="mut" style="margin:8px 0 6px;font-size:13px">From anywhere else, with a <b>write</b> or agent token:</p>
+  <pre class="mono" style="background:var(--main);padding:10px;border-radius:10px;overflow:auto;margin:0">curl -X POST -H "Authorization: Bearer atl_..." -H "content-type: application/json" \\
+  -d '{"job": "Nightly photo sync", "message": "Saved on the NAS", "item": "nas", "status": "running"}' \\
+  ${esc(location.origin)}/api/activity</pre>
+  <p class="mut" style="margin:8px 0 0;font-size:13px">A run ends with <span class="mono">done</span>, <span class="mono">failed</span>, or after 30 minutes with no new step. Once the workflow exists, the same commands light it up live and keep its run history.</p></div>`;
+  loadLearning(root);
   root.querySelector('#fnew')?.addEventListener('click', () => flowForm());
   root.onclick = async (e) => {
     const rn = e.target.closest('[data-runs]'); if (rn) return showRuns(S.data.flows.find(f => f.id === rn.dataset.runs));
@@ -31,6 +43,16 @@ export function renderFlows(root) {
     const del = e.target.closest('[data-del]');
     if (del && await confirmBox('Remove this workflow?', { ok: 'Remove', danger: true })) { try { await api(`/api/flows/${del.dataset.del}`, { method: 'DELETE' }); toast('Removed'); await loadState(); renderFlows(root); } catch (err) { showError(err); } }
   };
+}
+
+async function loadLearning(root) {
+  const box = root.querySelector('#learnbox'); if (!box) return;
+  let r; try { r = await api('/api/activity'); } catch { return; }
+  if (!r.jobs?.length) return;
+  box.innerHTML = `<div class="section-h"><h2>Learning from your scripts</h2></div><div class="card" style="padding:0"><table class="tbl"><tbody>${r.jobs.map(j => `<tr><td><b>${esc(j.name)}</b><div class="mut" style="font-size:12px">${j.runs} run(s)${j.failed ? ` · ${j.failed} failed` : ''} · last ${j.last ? ago(j.last) : 'never'}</div></td>
+    <td style="font-size:13px">${j.flow_id ? `${icon('check', 13)} Workflow made` : j.matching >= j.need ? 'Ready: the workflow appears in AI guesses' : `${j.matching} of ${j.need} matching runs`}</td>
+    <td class="tacts">${can('write') ? `<button class="btn sm danger" data-forget="${esc(j.key)}">${icon('trash', 13)} Forget</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
+  box.onclick = async (e) => { const fg = e.target.closest('[data-forget]'); if (fg && await confirmBox('Forget the runs of this job? A workflow already made stays.', { ok: 'Forget', danger: true })) { try { await api(`/api/activity/${encodeURIComponent(fg.dataset.forget)}`, { method: 'DELETE' }); loadLearning(root); } catch (err) { showError(err); } } };
 }
 
 export function flowForm(f = null, draft = null) {

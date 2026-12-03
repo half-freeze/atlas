@@ -4,11 +4,13 @@
 #   powershell -ExecutionPolicy Bypass -File atlas-agent.ps1 -Mode print   # show the report
 #   powershell -ExecutionPolicy Bypass -File atlas-agent.ps1 -Mode once    # send one report
 #   powershell -ExecutionPolicy Bypass -File atlas-agent.ps1 -Mode loop    # keep sending (the scheduled task runs this)
+#   powershell -ExecutionPolicy Bypass -File atlas-agent.ps1 -Mode event -Job "Nightly copy" -Message "Copying" [-Status done] [-Item nas]
+#                                                                          # tell Atlas a step of a job happened
 #
 # Settings: C:\ProgramData\AtlasAgent\config.json  {"url": "http://192.0.2.20:8080", "token": "atl_...", "interval": 60}
-param([ValidateSet('print', 'once', 'loop')][string]$Mode = 'once')
+param([ValidateSet('print', 'once', 'loop', 'event', 'version')][string]$Mode = 'once', [string]$Job = '', [string]$Message = '', [ValidateSet('running', 'done', 'failed')][string]$Status = 'running', [string]$Item = '')
 $ErrorActionPreference = 'Continue'
-$AgentVersion = '1.2.0'
+$AgentVersion = '1.3.0'
 $Dir = Join-Path $env:ProgramData 'AtlasAgent'
 $Cfg = @{ url = $env:ATLAS_URL; token = $env:ATLAS_TOKEN; interval = 60 }
 $cfgFile = Join-Path $Dir 'config.json'
@@ -31,6 +33,22 @@ function Get-Updates {
   return $o
 }
 
+function Get-Schedules {
+  # Your own scheduled tasks (Task Scheduler), not the ones Windows and apps bring.
+  try {
+    @(Get-ScheduledTask -ErrorAction Stop | Where-Object { $_.TaskPath -notmatch '^\\(Microsoft|Mozilla|GoogleSystem|Apple|Adobe|NVIDIA|Intel|OneDrive)' -and $_.State -ne 'Disabled' } | Select-Object -First 40 | ForEach-Object {
+      $i = $_ | Get-ScheduledTaskInfo -ErrorAction SilentlyContinue
+      $a = @($_.Actions)[0]
+      $t = @($_.Triggers)[0]
+      $when = if ($t) { ($t.CimClass.CimClassName -replace '^MSFT_Task|Trigger$', '') + $(if ($t.StartBoundary) { ' ' + ([datetime]$t.StartBoundary).ToString('HH:mm') } else { '' }) } else { '' }
+      [ordered]@{ kind = 'task'; name = ($_.TaskPath + $_.TaskName); schedule = $when; user = [string]$_.Principal.UserId
+        command = (([string]$a.Execute + ' ' + [string]$a.Arguments).Trim()); next = $(if ($i.NextRunTime) { $i.NextRunTime.ToString('s') } else { '' })
+        last = $(if ($i.LastRunTime -and $i.LastRunTime.Year -gt 2000) { $i.LastRunTime.ToString('s') } else { '' })
+        result = $(if ($null -eq $i.LastTaskResult -or $i.LastTaskResult -eq 267011) { '' } elseif ($i.LastTaskResult -eq 0) { 'success' } else { '0x{0:X}' -f $i.LastTaskResult }) }
+    })
+  } catch { @() }
+}
+
 function Get-Report {
   $os = Get-CimInstance Win32_OperatingSystem
   $cpu = (Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average
@@ -51,7 +69,7 @@ function Get-Report {
     os = $os.Caption; kernel = $os.Version; uptime = [int]((Get-Date) - $os.LastBootUpTime).TotalSeconds; interval = [int]$Cfg.interval
     cpu = [ordered]@{ percent = [int]$cpu; load1 = 0; cores = [int]$cores }
     memory = [ordered]@{ total = [int64]$os.TotalVisibleMemorySize * 1024; used = [int64]($os.TotalVisibleMemorySize - $os.FreePhysicalMemory) * 1024 }
-    ips = $ips; disks = $disks; failed_services = $failed; containers = $containers; users = $users; ports = $ports; updates = Get-Updates
+    ips = $ips; disks = $disks; failed_services = $failed; containers = $containers; users = $users; ports = $ports; schedules = @(Get-Schedules); updates = Get-Updates
   }
 }
 
@@ -64,7 +82,16 @@ function Send-Report {
   } catch { Write-Warning "atlas-agent: report failed: $($_.Exception.Message)"; return $false }
 }
 
+function Send-Event {
+  if (-not $Cfg.url -or -not $Cfg.token) { Write-Error "Set url and token in $cfgFile"; return }
+  if (-not $Job) { Write-Error 'Usage: -Mode event -Job "Job name" -Message "What happened" [-Status running|done|failed] [-Item name]'; return }
+  $body = [ordered]@{ job = $Job; message = $Message; status = $Status; item = $Item; hostname = $env:COMPUTERNAME } | ConvertTo-Json -Compress
+  Invoke-RestMethod -Method Post -Uri ("{0}/api/activity" -f $Cfg.url.TrimEnd('/')) -Headers @{ Authorization = "Bearer $($Cfg.token)" } -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 15 | Out-Null
+}
+
 switch ($Mode) {
+  'version' { $AgentVersion }
+  'event' { Send-Event }
   'print' { Get-Report | ConvertTo-Json -Depth 5 }
   'once' { if (Send-Report) { 'Report sent.' } }
   'loop' { while ($true) { Send-Report | Out-Null; Start-Sleep -Seconds ([int]$Cfg.interval) } }

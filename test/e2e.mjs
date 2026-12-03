@@ -6,6 +6,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { startMock } from './mock-servers.js';
 import { startMoreMocks } from './mock-more.js';
 
@@ -71,7 +72,9 @@ try {
     ['truenas', { url: more.truenas.url, api_key: 'TNKEY' }],
     ['pihole', { url: more.pihole.url + '/admin', password: 'PHPASS' }],
     ['coolify', { url: more.coolify.url, api_token: 'CLTOKEN' }],
+    ['crowdsec', { url: more.crowdsec.url, api_key: 'CSKEY' }],
   ];
+  r = await api('/api/sources/detect', { method: 'POST', body: { url: more.crowdsec.url } }); ok('detect CrowdSec', r.data.kind === 'crowdsec', JSON.stringify(r.data));
   for (const [kind, f] of SRC) {
     const t = await api('/api/sources/test', { method: 'POST', body: { kind, ...f } });
     ok(`test connection: ${kind}`, t.status === 200 && t.data.ok !== false, JSON.stringify(t.data).slice(0, 160));
@@ -84,13 +87,18 @@ try {
   const nodes = r.data.nodes;
   ok('items found by sources', nodes.length >= 10, `${nodes.length} items`);
   ok('storage lines on the topology', r.data.links.some(l => l.kind === 'storage'), `${r.data.links.length} links`);
-  ok('secrets not in the state', !JSON.stringify(r.data).match(/SECRET123|TNKEY|CLTOKEN|PHPASS/));
+  ok('secrets not in the state', !JSON.stringify(r.data).match(/SECRET123|TNKEY|CLTOKEN|PHPASS|CSKEY/));
   const dataFiles = fs.readdirSync(path.join(tmp, 'data')).filter(f => f.endsWith('.yaml')).map(f => fs.readFileSync(path.join(tmp, 'data', f), 'utf8')).join('\n');
-  ok('secrets not in the data folder', !/SECRET123|TNKEY|CLTOKEN|PHPASS/.test(dataFiles));
+  ok('secrets not in the data folder', !/SECRET123|TNKEY|CLTOKEN|PHPASS|CSKEY/.test(dataFiles));
 
   // 3. one-command setup codes
   r = await api('/api/setup/codes', { method: 'POST', body: { kind: 'proxmox', agent: true, base_url: BASE } }); ok('make Proxmox setup command', r.data.command?.includes('/setup/proxmox.sh'), r.data.command);
   const script = await (await fetch(`${BASE}/setup/proxmox.sh`)).text(); ok('serve setup-proxmox.sh', script.includes('pveum'));
+  ok('serve setup-truenas.sh', (await (await fetch(`${BASE}/setup/truenas.sh`)).text()).includes('READONLY_ADMIN'));
+  { const t = await api('/api/setup/codes', { method: 'POST', body: { kind: 'truenas', base_url: BASE } }); ok('make TrueNAS setup command (with sudo)', /\/setup\/truenas\.sh \| sudo bash/.test(t.data.command || ''), t.data.command);
+    const reg = await api('/api/setup/register', { method: 'POST', body: { code: t.data.code, url: 'https://127.0.0.1:9', api_key: '1-TESTKEYTESTKEYTESTKEYTESTKEY', hostname: 'nas2' } });
+    ok('setup register (TrueNAS)', reg.data.ok && reg.data.source?.id, JSON.stringify(reg.data).slice(0, 120));
+    if (reg.data.source?.id) await api(`/api/sources/${reg.data.source.id}`, { method: 'DELETE' }); }
   ok('serve setup-lxcs.sh', (await (await fetch(`${BASE}/setup/lxcs.sh`)).text()).includes('pct exec'));
   r = await api('/api/setup/register', { method: 'POST', body: { code: r.data.code, url: px.url.replace('http:', 'https:'), token_id: 'atlas@pve!atlas', token_secret: 'aaaaaaaa-bbbb', hostname: 'pve2' } });
   ok('setup register (Proxmox)', r.data.ok && r.data.agent_token, JSON.stringify(r.data).slice(0, 120));
@@ -101,6 +109,25 @@ try {
     disks: [{ mount: '/', size: 1e10, used: 5e9 }], ports: [{ proto: 'tcp', port: 8096, address: '0.0.0.0', process: 'docker-proxy' }, { proto: 'tcp', port: 8096, address: '::', process: 'docker-proxy' }],
     containers: [{ name: 'sonarr', image: 'lscr.io/linuxserver/sonarr', state: 'running', status: 'Up', ports: '0.0.0.0:8989->8989/tcp' }, { name: 'radarr', image: 'lscr.io/linuxserver/radarr', state: 'running', status: 'Up', ports: '0.0.0.0:7878->7878/tcp' }, { name: 'qbittorrent', image: 'lscr.io/linuxserver/qbittorrent', state: 'running', status: 'Up', ports: '' }, { name: 'jellyfin', image: 'jellyfin/jellyfin', state: 'running', status: 'Up', ports: '0.0.0.0:8096->8096/tcp' }, { name: 'seerr', image: 'ghcr.io/seerr-team/seerr', state: 'running', status: 'Up (unhealthy)', ports: '0.0.0.0:5055->5055/tcp' }] } });
   ok('agent report accepted', r.status === 200 && r.data.containers?.added === 5, JSON.stringify(r.data));
+  const cronTok = (await api('/api/agents', { method: 'POST', body: { name: 'cronbox' } })).data.token;
+  const cronBody = { hostname: 'cronbox', platform: 'linux', kind: 'lxc', ips: ['192.0.2.106'], os: 'Debian 12', agent_version: '1.2.0', interval: 60,
+    schedules: [{ kind: 'timer', name: 'apt-daily.timer', schedule: 'daily', result: 'success' }, { kind: 'cron', name: 'jobs', schedule: '0 3 * * *', user: 'root', command: `rsync -a /srv/media 192.0.2.30:/backup` }] };
+  r = await api('/api/agent/report', { method: 'POST', token: cronTok, body: cronBody });
+  ok('agent report with scheduled jobs', r.status === 200 && !r.data.agent_update, JSON.stringify(r.data).slice(0, 160));
+  await api('/api/settings', { method: 'PUT', body: { agents: { auto_update: true } } });
+  r = await api('/api/agent/report', { method: 'POST', token: cronTok, body: cronBody });
+  ok('self-update offered once allowed', /^[0-9a-f]{64}$/.test(r.data.agent_update?.sha256 || ''), JSON.stringify(r.data.agent_update));
+  const served = Buffer.from(await (await fetch(`${BASE}/agent/atlas-agent.sh`)).arrayBuffer());
+  ok('served agent matches the announced checksum', crypto.createHash('sha256').update(served).digest('hex') === r.data.agent_update?.sha256);
+  await api('/api/settings', { method: 'PUT', body: { agents: { auto_update: false } } });
+  for (let i = 0; i < 3; i++) {
+    await api('/api/activity', { method: 'POST', token: cronTok, body: { job: 'Media backup', message: 'Copying' } });
+    r = await api('/api/activity', { method: 'POST', token: cronTok, body: { job: 'Media backup', message: 'Saved on the NAS', item: 'T truenas', status: 'done' } });
+  }
+  ok('agent token reports job steps', r.status === 200 && r.data.run_status === 'ok', JSON.stringify(r.data));
+  r = await api('/api/activity'); ok('learning list', r.data.jobs?.[0]?.key === 'media-backup', JSON.stringify(r.data).slice(0, 200));
+  const readTok = (await api('/api/tokens', { method: 'POST', body: { name: 'reader', role: 'read' } })).data.token;
+  r = await api('/api/activity', { method: 'POST', token: readTok, body: { job: 'x' } }); ok('read token cannot report job steps', r.status === 403);
   r = await api('/api/agent/report', { method: 'POST', token: 'atl_wrong', body: {} }); ok('unknown agent key refused', r.status === 401);
   r = await api('/api/agents'); ok('agents page: refused key listed', r.data.rejected?.length === 1, JSON.stringify(r.data.rejected));
   ok('agents page: outdated agent', r.data.machines.some(m => m.outdated), `latest ${r.data.latest}`);
@@ -108,8 +135,12 @@ try {
   ok('containers sorted into Media', r.data.nodes.filter(n => ['sonarr', 'radarr'].includes(n.name)).every(n => n.category_id === 'media'));
   r = await api('/api/flows/discover', { method: 'POST' }); r = await api('/api/state');
   ok('workflow guesses (request a movie)', r.data.flows.some(f => f.id === 'auto-request-movie'), r.data.flows.map(f => f.name).join(' | '));
+  ok('workflow guess from a cron job', r.data.flows.some(f => f.job?.kind === 'cron' && f.name === 'Rsync'), r.data.flows.map(f => f.name).join(' | '));
+  ok('no workflow from system timers', !r.data.flows.some(f => /apt/i.test(f.name)));
+  ok('workflow learned from repeated runs', r.data.flows.some(f => f.id === 'learned-media-backup' && f.confirmed === false));
   r = await api('/api/network'); ok('network: ports merged IPv4/IPv6', r.data.ports.filter(p => p.port === 8096 && p.machine === 'dockerhost').length === 1);
   ok('network: TrueNAS app ports listed', r.data.ports.some(p => p.port === 8384), r.data.ports.map(p => `${p.machine}:${p.port}`).join(' '));
+  ok('network: CrowdSec blocks listed', r.data.blocking?.total === 2 && r.data.blocking.blocked.every(b => b.origin !== 'CAPI'), JSON.stringify(r.data.blocking).slice(0, 200));
   r = await api('/api/devices'); ok('Pi-hole devices', (r.data.devices || r.data).length >= 2);
 
   // 5. notifications to every webhook-style channel
@@ -174,7 +205,7 @@ try {
   await api('/api/settings', { method: 'PUT', body: { system: { update_source: `${gitea.url}/me/atlas` } } });
   r = await api('/api/system/update?check=force'); ok('update check finds newer version', r.data.available === true && r.data.latest === '9.9.9', JSON.stringify(r.data).slice(0, 160));
   r = await api('/api/system'); ok('system info', r.status === 200 && r.data.version);
-  r = await api('/api/logs?level=error'); ok('no errors in the system log', r.status === 200 && !(r.data.entries || r.data).some(e => e.level === 'error' && !/proxmox|guest|refused|401/i.test(e.msg || e.message || '')), JSON.stringify((r.data.entries || r.data).filter(e => e.level === 'error').map(e => e.msg || e.message)).slice(0, 400));
+  r = await api('/api/logs?level=error'); ok('no errors in the system log', r.status === 200 && !(r.data.entries || r.data).some(e => e.level === 'error' && !/proxmox|guest|refused|401|nas2/i.test(e.msg || e.message || '')), JSON.stringify((r.data.entries || r.data).filter(e => e.level === 'error').map(e => e.msg || e.message)).slice(0, 400));
   for (const f of ['/', '/agent/install.sh', '/agent/atlas-agent.ps1', '/LICENSE', '/sw.js', '/manifest.webmanifest']) { const x = await fetch(BASE + f); ok(`serves ${f}`, x.status === 200); }
 } catch (e) {
   ok('script ran to the end', false, e.stack);
