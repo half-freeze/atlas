@@ -71,7 +71,7 @@ OWNER="$(printf '%s' "$SRC" | sed -nE 's#^https?://[^/]+/([^/]+)/[^/]+$#\1#p')"
 REPO="$(printf '%s' "$SRC" | sed -nE 's#^https?://[^/]+/[^/]+/([^/]+)$#\1#p')"
 [ -n "$HOST" ] && [ -n "$OWNER" ] && [ -n "$REPO" ] || fail "'$SRC' does not look like a repository address (https://host/owner/repo)."
 case "$HOST" in
-  https://github.com|http://github.com) API="https://api.github.com/repos/$OWNER/$REPO"; TARBALL="https://codeload.github.com/$OWNER/$REPO/tar.gz/refs/tags" ;;
+  https://github.com|http://github.com) API="https://api.github.com/repos/$OWNER/$REPO"; TARBALL="https://github.com/$OWNER/$REPO/archive/refs/tags" ;;
   *) API="$HOST/api/v1/repos/$OWNER/$REPO"; TARBALL="$HOST/$OWNER/$REPO/archive" ;;
 esac
 
