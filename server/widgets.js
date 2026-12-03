@@ -112,7 +112,7 @@ const KEY_HOWTO = {
   arr: 'the API key (Sonarr/Radarr → Settings → General → API Key)',
 };
 const needKey = (kind, key) => { if (!key) throw Object.assign(new Error('no key'), { status: 401 }); };
-const notList = (name) => Object.assign(new Error(`${name} did not answer as expected — check the address (just http://IP:port, nothing after it)`), { status: 502 });
+const notList = (name) => Object.assign(new Error(`${name} did not answer as expected - check the address (just http://IP:port, nothing after it)`), { status: 502 });
 const get = (url, headers, w) => request(url, { headers, verifyTls: !!w.verify_tls, timeout: 10000 }).then(r => r.data);
 export const APPS = {
   async jellyfin(base, key, w) {
@@ -121,7 +121,7 @@ export const APPS = {
     if (!Array.isArray(sessions)) throw notList('Jellyfin');
     const playing = (sessions || []).filter(s => s.NowPlayingItem).map(s => ({
       user: s.UserName || '', device: s.DeviceName || '', type: s.NowPlayingItem.Type || '',
-      title: s.NowPlayingItem.SeriesName ? `${s.NowPlayingItem.SeriesName} — ${s.NowPlayingItem.Name}` : s.NowPlayingItem.Name,
+      title: s.NowPlayingItem.SeriesName ? `${s.NowPlayingItem.SeriesName} - ${s.NowPlayingItem.Name}` : s.NowPlayingItem.Name,
       paused: !!s.PlayState?.IsPaused,
     }));
     return { playing, sessions: (sessions || []).length };
@@ -148,7 +148,7 @@ export const APPS = {
     catch (e) { if (e.status === 404) list = await get(`${base}/api/groups/mealplans/today`, h, w); else throw e; }
     if (list && !Array.isArray(list)) list = list.items || list.data || [];
     const ORDER = ['breakfast', 'lunch', 'dinner', 'side', 'snack'];
-    const meals = (list || []).map(m => ({ type: m.entryType || '', name: m.recipe?.name || m.title || '—' }))
+    const meals = (list || []).map(m => ({ type: m.entryType || '', name: m.recipe?.name || m.title || '-' }))
       .sort((a, b) => ORDER.indexOf(a.type) - ORDER.indexOf(b.type));
     return { meals };
   },
@@ -162,7 +162,7 @@ export const APPS = {
   async arr(base, key, w) {
     const q = await get(`${base}/api/v3/queue?pageSize=20&includeSeries=true&includeMovie=true`, { 'X-Api-Key': key }, w);
     const items = (q.records || []).map(r => ({
-      title: r.series?.title && r.episode ? `${r.series.title} S${String(r.episode.seasonNumber).padStart(2, '0')}E${String(r.episode.episodeNumber).padStart(2, '0')}` : (r.movie?.title || r.title || '—'),
+      title: r.series?.title && r.episode ? `${r.series.title} S${String(r.episode.seasonNumber).padStart(2, '0')}E${String(r.episode.episodeNumber).padStart(2, '0')}` : (r.movie?.title || r.title || '-'),
       progress: r.size ? Math.round((1 - (r.sizeleft || 0) / r.size) * 100) : 0, status: r.trackedDownloadState || r.status || '', timeleft: r.timeleft || '',
     }));
     return { items, total: q.totalRecords ?? items.length };
@@ -186,7 +186,7 @@ function demoWidget(kind, q) {
     case 'prayer': return { method: 'Demo times', times: { Fajr: '05:52', Dhuhr: '13:05', Asr: '16:27', Maghrib: '19:10', Isha: '20:24' } };
     case 'custom': return { rows: [{ label: 'Breakfast', value: 'Pancakes with fruit' }, { label: 'Lunch', value: 'Chicken rice' }, { label: 'Dinner', value: 'Grilled fish, salad' }, { label: 'Shopping list', value: '5 items' }] };
     case 'geocode': return { results: [{ name: 'Demo City, Demo Country', lat: 1, lon: 1 }] };
-    case 'jellyfin': return { sessions: 3, playing: [{ user: 'kids', device: 'Living room TV', type: 'Episode', title: 'Space Cats — The Big Launch', paused: false }, { user: 'me', device: 'Phone', type: 'Movie', title: 'A Quiet Mountain', paused: true }] };
+    case 'jellyfin': return { sessions: 3, playing: [{ user: 'kids', device: 'Living room TV', type: 'Episode', title: 'Space Cats - The Big Launch', paused: false }, { user: 'me', device: 'Phone', type: 'Movie', title: 'A Quiet Mountain', paused: true }] };
     case 'immich': return { photos: 48213, videos: 1290, usage: 612e9 };
     case 'homeassistant': return { entities: [{ id: 'sensor.living', name: 'Living room', value: '26.4 °C' }, { id: 'sensor.outside', name: 'Outside', value: '31.0 °C' }, { id: 'lock.front', name: 'Front door', value: 'locked' }, { id: 'sensor.solar', name: 'Solar today', value: '12.6 kWh' }] };
     case 'mealie': return { meals: [{ type: 'breakfast', name: 'Roti canai' }, { type: 'lunch', name: 'Chicken rice' }, { type: 'dinner', name: 'Grilled fish, salad' }] };

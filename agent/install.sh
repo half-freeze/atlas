@@ -46,7 +46,7 @@ K=""; [ "${ATLAS_INSECURE:-0}" = 1 ] && K="-k"
 
 # Already installed (an old version, or a key Atlas no longer knows)? Remove it cleanly first.
 if [ -e /usr/local/bin/atlas-agent ] || [ -e /etc/atlas-agent.env ] || [ -e /etc/systemd/system/atlas-agent.service ]; then
-  echo "==> Found an existing atlas-agent ($(/usr/local/bin/atlas-agent version 2>/dev/null || echo 'unknown version')) — removing it first"
+  echo "==> Found an existing atlas-agent ($(/usr/local/bin/atlas-agent version 2>/dev/null || echo 'unknown version')) - removing it first"
   remove_agent
 fi
 

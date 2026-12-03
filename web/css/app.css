@@ -1,4 +1,4 @@
-/* Homelab Atlas — styles. Colour rule: 60% main (backgrounds, cards), 30% second (text, borders, icons),
+/* Homelab Atlas - styles. Colour rule: 60% main (backgrounds, cards), 30% second (text, borders, icons),
    10% accent (only active / clickable things). Status colours keep their meaning in every theme. */
 @font-face { font-family: Inter; font-weight: 400; font-display: swap; src: url(../fonts/inter-latin-400-normal.woff2) format('woff2'); }
 @font-face { font-family: Inter; font-weight: 500; font-display: swap; src: url(../fonts/inter-latin-500-normal.woff2) format('woff2'); }
@@ -357,7 +357,7 @@ body.flowplay .legend { display: none; }
 /* long descriptions on AI-guess cards: three lines, the rest in Details */
 .guess-desc { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 
-/* Settings home: every tile the same shape — icon on the left, same height */
+/* Settings home: every tile the same shape - icon on the left, same height */
 .set-tile { text-decoration: none; gap: 12px; flex-wrap: nowrap !important; align-items: flex-start; min-height: 92px; height: 100%; box-sizing: border-box; }
 .set-tile > svg { flex: none; margin-top: 2px; }
 
@@ -456,3 +456,12 @@ input[type=file].in::file-selector-button:hover { border-color: var(--sec); }
 .help-fig { margin: 12px 0 2px; }
 .help-fig img { display: block; max-width: min(100%, 820px); border-radius: 10px; border: 1px solid var(--line2); }
 .help-fig figcaption { font-size: 12px; color: var(--mut); margin-top: 5px; }
+
+/* Scheduled Jobs page */
+.tbl.jobs td { vertical-align: top; }
+.tbl tr.bad-row td { background: rgba(217, 68, 43, .06); }
+.ok-txt { color: #1f9d55; font-weight: 600; }
+
+/* "Changed 1 d ago by [icon] name": the icon and name sit on the same line as the text */
+.actor { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; font: inherit; line-height: 1; white-space: nowrap; }
+.actor svg { flex: none; position: relative; top: -0.5px; }

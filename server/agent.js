@@ -1,10 +1,10 @@
 // atlas-agent reports: machines with no API (VMs, LXCs, Windows PCs, a Raspberry Pi, a VPS) send
-// their health every minute. The agent only reports — Atlas never sends it commands.
+// their health every minute. The agent only reports - Atlas never sends it commands.
 import * as store from './store.js';
 import { getLive, setLive } from './state.js';
 import { findMatch, mergeChecks, mergeResult } from './collectors/index.js';
-import { emitEvent } from './alerts.js';
-import { recompute } from './health.js';
+import { emitEvent, resolveAlert, isActive, addEvidence } from './alerts.js';
+import { recompute, hostEvidence } from './health.js';
 import { logger } from './log.js';
 import { now, newId, slug } from './util.js';
 import fs from 'node:fs';
@@ -52,6 +52,8 @@ function cleanReport(b) {
     containers: arr(b.containers).map(c => ({ name: String(c.name || '').slice(0, 100), image: String(c.image || '').slice(0, 200), state: String(c.state || ''), status: String(c.status || '').slice(0, 100), ports: String(c.ports || '').slice(0, 500) })).filter(c => c.name),
     users: arr(b.users, 30).map(u => ({ name: String(u.name || ''), tty: String(u.tty || ''), since: String(u.since || ''), from: String(u.from || '') })),
     ports: arr(b.ports).map(p => ({ proto: String(p.proto || 'tcp'), address: String(p.address || ''), port: Number(p.port) || 0, process: String(p.process || '') })).filter(p => p.port),
+    kernel_errors: arr(b.kernel_errors, 40).map(x => ({ time: String(x.time || '').slice(0, 40).replace(/([+-]\d\d)(\d\d)$/, '$1:$2'), msg: String(x.msg || '').slice(0, 300) })).filter(x => x.msg),
+    disk_ids: arr(b.disk_ids, 60).map(x => ({ id: String(x.id || '').slice(0, 120), dev: String(x.dev || '').slice(0, 30), since: Number(x.since) || 0 })).filter(x => x.id),
     schedules: arr(b.schedules, 60).map(x => ({ kind: x.kind === 'timer' ? 'timer' : x.kind === 'task' ? 'task' : 'cron', name: String(x.name || '').slice(0, 120), schedule: String(x.schedule || '').slice(0, 120), user: String(x.user || '').slice(0, 60), command: String(x.command || '').slice(0, 300), next: String(x.next || '').slice(0, 60), last: String(x.last || '').slice(0, 60), result: String(x.result || '').slice(0, 40) })).filter(x => x.name || x.command),
     updates: { count: Number(b.updates?.count) || 0, security: Number(b.updates?.security) || 0, reboot_required: !!b.updates?.reboot_required },
   };
@@ -73,11 +75,11 @@ export function ingestReport(user, body, ip) {
     node = store.create('nodes', {
       id: slug(r.hostname), name: r.hostname, type_id: r.platform === 'windows' ? 'device' : (['lxc', 'vm', 'host'].includes(r.kind) ? r.kind : 'vm'),
       category_id: store.get('categories', 'unsorted') ? 'unsorted' : null, site_id: 'home', access: 'lan', expected_state: 'running',
-      description: `${r.os} — reported by the atlas-agent`, tags: [],
+      description: `${r.os} - reported by the atlas-agent`, tags: [],
       endpoints: r.ips[0] ? [{ id: newId('ep-'), kind: 'local', host: r.ips[0], probe: false }] : [],
       fields: {}, source_id: sourceId, source_ref: 'host', agent_source: sourceId, confirmed: false, added_on: t, first_seen: t, locked_fields: [],
     }, actor, 'first report from the atlas-agent');
-    emitEvent('new_item', { title: `New machine reporting: ${r.hostname}`, message: `${r.os}. It is on the map as an AI guess — confirm it in AI guesses.`, severity: 'info' });
+    emitEvent('new_item', { title: `New machine reporting: ${r.hostname}`, message: `${r.os}. It is on the map as an AI guess - confirm it in AI guesses.`, severity: 'info' });
     log.info(`New machine reporting: ${r.hostname} (${r.os})`);
   } else if (node.agent_source !== sourceId) {
     store.update('nodes', node.id, { agent_source: sourceId }, actor, 'atlas-agent installed', { silent: true });
@@ -113,6 +115,28 @@ export function ingestReport(user, body, ip) {
   if (jobs.length) checks.push(failedJobs.length
     ? { id: 'schedules', label: 'Scheduled jobs', ok: false, severity: 'warning', detail: `${failedJobs.map(j => j.name).slice(0, 3).join(', ')} failed the last time`, help: 'See why with: systemctl status <name> or journalctl -u <name> -n 50 (Windows: Task Scheduler → History).' }
     : { id: 'schedules', label: 'Scheduled jobs', ok: true, detail: `${jobs.length} job(s)` });
+  // Disks by /dev/disk/by-id: an entry made again after the machine started means that disk (or its
+  // USB link) dropped and came back. A different date per disk tells one bus from the whole machine.
+  const boot = Math.floor(Date.now() / 1000) - (r.uptime || 0);
+  const before = new Map(((prev.agent || {}).disk_ids || []).map(d => [d.id, d]));
+  for (const d of r.disk_ids) {
+    d.reconnected = r.uptime > 0 && d.since > boot + 300;
+    const old = before.get(d.id);
+    const fresh = old ? old.since && d.since && d.since !== old.since : (prev.agent && d.reconnected && Date.now() / 1000 - d.since < 7200);
+    if (fresh) emitEvent('disk_reconnected', { key: `disk:${node.id}:${d.id}`, title: `${node.name}: disk ${d.dev} dropped and came back`, message: `${d.id} (${d.dev}) was connected again at ${new Date(d.since * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}, while the machine kept running. Usually a USB cable, hub, enclosure or its power. Anything using that disk (a VM, a pool, a share) may have paused.`, severity: 'warning', node_id: node.id });
+    if (old && isActive(`diskgone:${node.id}:${d.id}`)) resolveAlert(`diskgone:${node.id}:${d.id}`);
+  }
+  if (r.disk_ids.length) for (const [id, d] of before) if (!r.disk_ids.some(x => x.id === id)) emitEvent('disk_gone', { key: `diskgone:${node.id}:${id}`, title: `${node.name}: disk ${d.dev} is gone`, message: `${id} (${d.dev}) is no longer connected. Anything using it will fail until it is back.`, severity: 'critical', node_id: node.id });
+  // Something under this machine is already down (e.g. a VM paused in io-error)? Add what this
+  // report shows (kernel errors, a disk that dropped) to that alert, so it says why.
+  if (r.kernel_errors.length || r.disk_ids.some(d => d.reconnected)) {
+    const under = (id, seen = new Set()) => store.children(id).flatMap(c => (seen.has(c.id) ? [] : (seen.add(c.id), [c, ...under(c.id, seen)])));
+    setTimeout(() => { for (const c of under(node.id)) if (isActive(`down:${c.id}`)) addEvidence(`down:${c.id}`, hostEvidence(c)); }, 0);
+  }
+  const lostDisks = r.disk_ids.filter(d => d.reconnected);
+  if (r.disk_ids.length) checks.push(lostDisks.length
+    ? { id: 'disks-link', label: 'Disks stayed connected', ok: false, severity: 'warning', detail: `${lostDisks.map(d => d.dev).join(', ')} reconnected after start`, help: 'Look at the kernel errors below; check that disk\'s cable, hub or enclosure.' }
+    : { id: 'disks-link', label: 'Disks stayed connected', ok: true, detail: `${r.disk_ids.length} disk(s) since start` });
   if (r.updates.reboot_required) checks.push({ id: 'reboot', label: 'Restart needed', ok: false, severity: 'warning', detail: 'after updates' });
   const badContainers = r.containers.filter(c => /unhealthy/i.test(c.status) || /restarting/i.test(c.state));
   if (badContainers.length) checks.push({ id: 'containers', label: 'Containers', ok: false, severity: 'warning', detail: `${badContainers.map(c => c.name).slice(0, 4).join(', ')} unhealthy or restarting` });

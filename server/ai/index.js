@@ -1,6 +1,6 @@
 // AI providers (optional). Atlas works fully without AI; with it, it can describe new things,
 // suggest categories and links, and answer "Ask Atlas" questions. AI can only PROPOSE changes to
-// Atlas's own map data — a person presses Apply. It never acts on the homelab.
+// Atlas's own map data - a person presses Apply. It never acts on the homelab.
 import { config } from '../config.js';
 import { request } from '../http-client.js';
 import { getSecret } from '../secrets.js';
@@ -104,7 +104,7 @@ export async function preflight(p) {
     const { hintFor } = await import('../log.js');
     log.error(`Preflight of "${p.name}" failed: ${e.message}`, { error: e.message, body: e.body });
     const slow = /TIMEOUT|Timed out/i.test(e.message) && models.length > 0;
-    return { ok: false, error: e.message, hint: slow ? `The model list came back, so ${p.name} is reachable — but ${p.model || 'the model'} did not answer within 4 minutes. A big model (e.g. 27B) may still be loading or be too slow on this machine: try Run preflight again in a minute, or pick a smaller model (Edit → List models).` : hintFor(e.message) };
+    return { ok: false, error: e.message, hint: slow ? `The model list came back, so ${p.name} is reachable - but ${p.model || 'the model'} did not answer within 4 minutes. A big model (e.g. 27B) may still be loading or be too slow on this machine: try Run preflight again in a minute, or pick a smaller model (Edit → List models).` : hintFor(e.message) };
   }
 }
 
@@ -121,6 +121,16 @@ function mapContext(focusId) {
   });
   const links = store.all('links').slice(0, 800).map(l => `${l.from_id} -> ${l.to_id} (${l.kind})`);
   const flows = store.all('flows').map(f => `${f.id}: ${f.name} [${(f.steps || []).map(s => s.node_id).join(' > ')}]`);
+  // Evidence the agents carry (kernel messages, disks that dropped), so the AI can say WHY something broke.
+  const evidence = store.all('nodes').flatMap(n => {
+    const a = getLive(n.id)?.agent; if (!a) return [];
+    const out = [];
+    const errs = (a.kernel_errors || []).slice(-8);
+    if (errs.length) out.push(`${n.id} kernel messages (last 24 h): ${errs.map(e => `[${String(e.time || '').slice(0, 19)}] ${e.msg}`).join(' || ')}`);
+    const disks = a.disk_ids || [];
+    if (disks.length) out.push(`${n.id} disks (by-id, connected since; machine up ${Math.round((a.uptime || 0) / 3600)} h): ${disks.map(d => `${d.dev}=${d.id} since ${d.since ? new Date(d.since * 1000).toISOString().slice(0, 16) : '?'}${d.reconnected ? ' RECONNECTED AFTER BOOT' : ''}`).join('; ')}`);
+    return out;
+  }).slice(0, 40);
   return [
     `Categories (id: name): ${cats.map(c => `${c.id}: ${c.name}`).join('; ')}`,
     `Types: ${store.all('types').map(t => t.id).join(', ')}`,
@@ -128,6 +138,7 @@ function mapContext(focusId) {
     ...lines,
     'Links:', ...links,
     'Workflows:', ...flows,
+    ...(evidence.length ? ['Evidence from agents (use it to explain causes; a disk reconnected after boot means that disk or its USB link dropped, not the whole machine):', ...evidence] : []),
     focusId ? `The user is asking about item id "${focusId}".` : '',
   ].join('\n');
 }

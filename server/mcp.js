@@ -1,5 +1,5 @@
 // MCP endpoint (Model Context Protocol, "Streamable HTTP" with plain JSON answers) at /api/mcp.
-// Lets AI agents — Claude, Open WebUI, your own agent — read the live map and, with a "propose"
+// Lets AI agents - Claude, Open WebUI, your own agent - read the live map and, with a "propose"
 // token, suggest new items that wait as "AI guess" until a person confirms them.
 //
 // Auth: an Atlas API token (Settings → Users & Access → API tokens) sent as "Authorization: Bearer atl_…".

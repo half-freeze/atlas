@@ -1,4 +1,4 @@
-// Builds examples/demo-data/ — a made-up homelab used by demo mode and the screenshots.
+// Builds examples/demo-data/ - a made-up homelab used by demo mode and the screenshots.
 // All addresses are from 192.0.2.0/24, a range reserved for documentation. No real details anywhere.
 // Run: node scripts/make-demo-data.mjs
 import fs from 'node:fs';

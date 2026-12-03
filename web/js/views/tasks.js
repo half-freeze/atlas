@@ -43,7 +43,7 @@ export function renderTasks(root, params = {}) {
         <td class="tacts">${w ? `<button class="iconbtn" data-up aria-label="Move up" title="Move up">↑</button><button class="iconbtn" data-down aria-label="Move down" title="Move down">↓</button><button class="iconbtn" data-edit aria-label="Edit">${icon('edit', 14)}</button><button class="iconbtn" data-del aria-label="Remove">${icon('trash', 14)}</button>` : ''}</td></tr>`;
     }).join('')}
   </tbody></table></div>
-  <p class="mut" style="font-size:12.5px">Done tasks stay in their place. "New task" can put a task at any number — the ones below move down. AI agents can read and update this list over MCP (list_tasks, add_task, update_task).</p>`
+  <p class="mut" style="font-size:12.5px">Done tasks stay in their place. "New task" can put a task at any number - the ones below move down. AI agents can read and update this list over MCP (list_tasks, add_task, update_task).</p>`
   : `<div class="empty"><b>${all.length ? 'No tasks here' : 'No tasks yet'}</b>${all.length ? 'Try "All".' : 'Add one with New task, or import your to-do sheet as CSV.'}</div>`}`;
   root.querySelector('#tnew')?.addEventListener('click', () => taskForm(null, { node_ids: item ? [item] : [] }));
   root.querySelector('#timp')?.addEventListener('click', () => importDialog('tasks'));
@@ -76,7 +76,7 @@ export function taskForm(t = null, preset = {}) {
   const nodes = [...S.data.nodes].sort((a, b) => a.name.localeCompare(b.name));
   const m = modal(`<h2>${t ? `Task #${t.number}` : 'New task'}</h2><form id="tf">
     <label class="f">What needs doing *<input class="in" name="title" required value="${esc(v.title)}" placeholder="e.g. Update Immich to the new version"></label>
-    <label class="f">Group <span class="mut">(optional — e.g. Proxmox, Media, Network; pick one or type a new one)</span><input class="in" name="group" list="tgroups" autocomplete="off" value="${esc(v.group || '')}"><datalist id="tgroups">${[...new Set((S.data.tasks || []).map(x => x.group).filter(Boolean))].map(g => `<option value="${esc(g)}"></option>`).join('')}</datalist></label>
+    <label class="f">Group <span class="mut">(optional - e.g. Proxmox, Media, Network; pick one or type a new one)</span><input class="in" name="group" list="tgroups" autocomplete="off" value="${esc(v.group || '')}"><datalist id="tgroups">${[...new Set((S.data.tasks || []).map(x => x.group).filter(Boolean))].map(g => `<option value="${esc(g)}"></option>`).join('')}</datalist></label>
     <div class="row"><label class="f grow">Status<select class="in" name="status">${Object.entries(ST).map(([k, [l]]) => `<option value="${k}" ${k === v.status ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="f grow">Who<input class="in" name="owner" list="towners" autocomplete="off" value="${esc(v.owner || '')}" placeholder="me, an AI agent…"><datalist id="towners">${[...new Set((S.data.tasks || []).map(x => x.owner).filter(Boolean))].map(o => `<option value="${esc(o)}"></option>`).join('')}</datalist></label>
       <label class="f grow">Due<input class="in" type="date" name="due" value="${esc(v.due || '')}"></label></div>
@@ -99,7 +99,7 @@ export function taskForm(t = null, preset = {}) {
 export function importDialog(kind) {
   const what = kind === 'tasks' ? 'tasks' : 'items';
   const m = modal(`<h2>Import ${what} from a spreadsheet</h2>
-    <p class="mut" style="margin-top:0">Save the sheet as CSV — Excel: <b>File → Save As → CSV</b>; Google Sheets: <b>File → Download → Comma-separated values</b>. Then pick the file. ${kind === 'tasks'
+    <p class="mut" style="margin-top:0">Save the sheet as CSV - Excel: <b>File → Save As → CSV</b>; Google Sheets: <b>File → Download → Comma-separated values</b>. Then pick the file. ${kind === 'tasks'
       ? 'Atlas looks for columns named like <b>#</b>, <b>Task</b> (or Title), <b>Status</b> (or Done), <b>Owner</b>, <b>Due</b>, <b>Notes</b>.'
       : 'Atlas looks for columns named like <b>Name</b>, <b>Type</b>, <b>ID</b> (VMID), <b>IP</b>, <b>Port</b>, <b>URL</b>, <b>Category</b>, <b>Inside</b> (parent), <b>Access</b>, <b>Description</b>.'} Rows already in Atlas (same ${kind === 'tasks' ? 'title' : 'name'}) are skipped.</p>
     <input type="file" accept=".csv,text/csv" id="impf" class="in">
@@ -114,7 +114,7 @@ export function importDialog(kind) {
       if (r.error) { m.el.querySelector('#impr').innerHTML = `<div class="hint err">${esc(r.error)}</div>`; return; }
       const cols = Object.entries(r.columns).filter(([, v]) => v).map(([k, v]) => `${k} ← <b>${esc(v)}</b>`).join(' · ');
       m.el.querySelector('#impr').innerHTML = `<div class="hint">${icon('info')}<div><b>${r.add} to add</b>, ${r.skip} already there. Columns used: ${cols}${r.new_categories?.length ? `<br>New categories: ${esc(r.new_categories.join(', '))}` : ''}</div></div>
-        <ol style="font-size:13px;line-height:1.6">${r.sample.map(x => `<li>${esc(kind === 'tasks' ? `${x.title}${x.status !== 'todo' ? ` — ${x.status}` : ''}` : `${x.name} (${x.type_id}${x.host ? `, ${x.host}${x.port ? `:${x.port}` : ''}` : ''})`)}</li>`).join('')}</ol>${r.add > r.sample.length ? `<div class="mut">…and ${r.add - r.sample.length} more</div>` : ''}`;
+        <ol style="font-size:13px;line-height:1.6">${r.sample.map(x => `<li>${esc(kind === 'tasks' ? `${x.title}${x.status !== 'todo' ? ` - ${x.status}` : ''}` : `${x.name} (${x.type_id}${x.host ? `, ${x.host}${x.port ? `:${x.port}` : ''}` : ''})`)}</li>`).join('')}</ol>${r.add > r.sample.length ? `<div class="mut">…and ${r.add - r.sample.length} more</div>` : ''}`;
       m.el.querySelector('#impgo').disabled = !r.add;
     } catch (err) { showError(err); }
   };
@@ -128,7 +128,7 @@ export function importDialog(kind) {
 function manageDialog(all, done) {
   const list = (field) => [...new Set(all.map(t => t[field] || '').filter(Boolean))].sort().map(v => ({ v, n: all.filter(t => t[field] === v).length }));
   const block = (field, label, none) => `<div class="sec-h">${label}</div>${list(field).length ? `<div class="card" style="padding:0"><table class="tbl">${list(field).map(({ v, n }) => `<tr><td><b>${esc(v)}</b> <span class="mut">· ${n} task${n > 1 ? 's' : ''}</span></td><td class="tacts"><button class="btn sm" data-ren="${field}" data-v="${esc(v)}">${icon('edit', 13)} Rename</button><button class="btn sm danger" data-rm="${field}" data-v="${esc(v)}">${icon('trash', 13)} Remove</button></td></tr>`).join('')}</table></div>` : `<p class="mut">${none}</p>`}`;
-  const m = modal(`<h2>Groups & People</h2><p class="mut" style="margin-top:0">Renaming changes every task that has it. Removing only takes it off the tasks — the tasks stay.</p>
+  const m = modal(`<h2>Groups & People</h2><p class="mut" style="margin-top:0">Renaming changes every task that has it. Removing only takes it off the tasks - the tasks stay.</p>
     <div id="mg">${block('group', 'Groups', 'No groups yet.')}${block('owner', 'People (Who)', 'Nobody named yet.')}</div>
     <div class="acts" style="justify-content:flex-end"><button class="btn pri" data-close>Done</button></div>`, { wide: true, onClose: done });
   m.el.onclick = async (e) => {

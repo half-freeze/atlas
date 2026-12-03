@@ -1,6 +1,6 @@
 {
   "name": "homelab-atlas",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "description": "A live, interactive map and dashboard of your homelab: every machine, app, disk, network path and automation, kept up to date automatically.",
   "license": "AGPL-3.0-only",
   "type": "module",

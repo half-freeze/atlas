@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 0.8.1" src="https://img.shields.io/badge/version-0.8.1-0F5560">
+  <img alt="Version 0.8.2" src="https://img.shields.io/badge/version-0.8.2-0F5560">
   <img alt="Licence AGPL-3.0" src="https://img.shields.io/badge/licence-AGPL--3.0-0F5560">
   <img alt="Node 22" src="https://img.shields.io/badge/node-%E2%89%A522.19-0F5560">
   <img alt="Docker" src="https://img.shields.io/badge/docker-compose-0F5560">
@@ -25,8 +25,8 @@
 
 1. [What it does](#what-it-does)
 2. **[Installation](#installation)**
-   - [A. Proxmox LXC — automatic](#a-proxmox-lxc--automatic-one-command)
-   - [B. Proxmox LXC — by hand](#b-proxmox-lxc--by-hand-click-by-click)
+   - [A. Proxmox LXC - automatic](#a-proxmox-lxc--automatic-one-command)
+   - [B. Proxmox LXC - by hand](#b-proxmox-lxc--by-hand-click-by-click)
    - [C. Docker Compose](#c-docker-compose)
    - [D. Any Debian / Ubuntu machine](#d-any-debian--ubuntu-machine-no-docker)
    - [E. Just try it on your PC](#e-just-try-it-on-your-pc-demo)
@@ -58,19 +58,19 @@
 | | |
 |---|---|
 | 🗺️ **Map that draws itself** | Reads **Proxmox VE, TrueNAS, Docker, Portainer, Coolify, Tailscale, Cloudflare (tunnels and DNS), Pi-hole and CrowdSec** with **read-only** keys and places every host, VM, LXC container, Docker container, app, pool and share on the map. The same thing seen by two systems (a Proxmox guest that is also in Tailscale) stays **one** item with both sets of details. Well-known apps (Jellyfin, the *arr apps, Pi-hole, Immich, Ollama, Coolify…) **sort themselves** into the right group. Two views: **Groups** (by category; long container lists fold away) and **Topology** (lines for public paths, inside-the-server traffic, storage each guest uses, VPN and GPU passthrough). |
-| ⚡ **One-command setup** | Like Pulse: Atlas gives you **one command** to paste in the Proxmox or TrueNAS Shell. It makes a **read-only** user and key there and sends them back — no copying token IDs. Another command puts the atlas-agent in **one machine** or in **every container on a Proxmox host** at once. |
+| ⚡ **One-command setup** | Like Pulse: Atlas gives you **one command** to paste in the Proxmox or TrueNAS Shell. It makes a **read-only** user and key there and sends them back - no copying token IDs. Another command puts the atlas-agent in **one machine** or in **every container on a Proxmox host** at once. |
 | ✅ **You stay in charge** | Anything found automatically shows an **AI GUESS** badge until you confirm, edit or reject it. Do nothing and it is confirmed after 14 days (reminder on day 7). Fields you edit by hand are never overwritten by a later scan. |
 | 💓 **Health Checks** | Checks every app every minute (HTTP or TCP). Shows **up / slow / down / unreachable / stopped on purpose**. If a host is down, the things inside it show "unreachable" instead of flooding you with alerts. Planned downtime windows stay quiet. |
 | 🩺 **Deeper checks** | **Disks and pools** almost full, **HTTPS certificates** about to expire, **backups** that are too old or failed, ZFS **pool health**, TrueNAS sync jobs, Cloudflare **tunnel** health, Tailscale **key expiry**. Each item shows its checks in a simple list. |
 | 📶 **Devices on your network** | From Pi-hole: every phone, TV and plug on your network, with a message when a device Atlas has never seen shows up. Add the ones that matter to the map with one click. |
-| 🖥️ **atlas-agent** | A small script for machines with no API — a VM, an LXC, a Windows PC, a Raspberry Pi. Every minute it reports CPU, memory, disks, failed services, updates, who is logged in and which ports are open — and each **Docker container becomes its own item** on the map with its port. It also lists the machine's **scheduled jobs** (systemd timers, cron, Windows Task Scheduler) and warns when one failed. It only reports. Agents can **update themselves** when you allow it (checked against a checksum), and Atlas lists machines that still use an old key after a reinstall. |
-| 🛡️ **Network & Security** | One page with everything reachable from the internet — tunnels and DNS names pointing at your home — (and whether a login page is in front), open ports on your machines, who is logged in to Atlas and to your machines, devices on the network, addresses **CrowdSec** blocks, and security events. |
+| 🖥️ **atlas-agent** | A small script for machines with no API - a VM, an LXC, a Windows PC, a Raspberry Pi. Every minute it reports CPU, memory, disks, failed services, updates, who is logged in and which ports are open - and each **Docker container becomes its own item** on the map with its port. It also lists the machine's **scheduled jobs** (systemd timers, cron, Windows Task Scheduler) and warns when one failed - the **Scheduled Jobs** page shows them all: what, when (in plain words), where and what they reach. It only reports. Agents can **update themselves** when you allow it (checked against a checksum), and Atlas lists machines that still use an old key after a reinstall. |
+| 🛡️ **Network & Security** | One page with everything reachable from the internet - tunnels and DNS names pointing at your home - (and whether a login page is in front), open ports on your machines, who is logged in to Atlas and to your machines, devices on the network, addresses **CrowdSec** blocks, and security events. |
 | ✔️ **Tasks** | A numbered to-do list next to the map, with **groups** and people. Tasks point at the items they are about, done tasks stay in their place, and adding one at a number pushes the rest down. Rename or remove a group on every task at once. AI agents can read and update it over MCP. |
-| 📥 **Bring what you have** | Import your inventory sheet (items) and your to-do sheet (tasks) from CSV — with a preview first. Check hand-edited YAML files with `npm run validate`. |
+| 📥 **Bring what you have** | Import your inventory sheet (items) and your to-do sheet (tasks) from CSV - with a preview first. Check hand-edited YAML files with `npm run validate`. |
 | 🔔 **Alerts anywhere** | ntfy, Telegram, Discord, Slack, Gotify, Pushover, email, any webhook, or Apprise (100+ services). Rules for what goes where, quiet hours, and no repeats. |
 | ▶️ **Workflows** | Draw how work moves through your homelab ("someone streams a movie", "nightly backup") and replay it step by step on the map. Your scripts report each step, so every workflow keeps a **run history** and a failed run sends an alert. Atlas also **suggests workflows** it can see (Proxmox backup jobs, **timers and cron jobs** on your machines, Coolify deploys, Watchtower updates, and common app chains like *Request a movie*: Seerr → Radarr → qBittorrent → Jellyfin) and **learns** new ones: when a script reports the same steps three times, the workflow is suggested already filled in. |
-| 💬 **Ask Atlas** | Optional AI chat that knows your map: *"What is reachable from the internet?"*, *"Add my Minecraft server, CT 150, port 25565"*. Works with Ollama (fully local), any OpenAI-compatible server, Anthropic or Gemini. It only **suggests** — nothing is saved until you press **Apply**. |
-| 🤖 **MCP for AI agents** | Claude, Open WebUI or your own agent can read the live map over **MCP** — search items, see what is down, list alerts and workflows, report workflow steps. With a *propose* token an agent can suggest new items, which wait as AI guesses until you confirm them. |
+| 💬 **Ask Atlas** | Optional AI chat that knows your map: *"What is reachable from the internet?"*, *"Add my Minecraft server, CT 150, port 25565"*. Works with Ollama (fully local), any OpenAI-compatible server, Anthropic or Gemini. It only **suggests** - nothing is saved until you press **Apply**. |
+| 🤖 **MCP for AI agents** | Claude, Open WebUI or your own agent can read the live map over **MCP** - search items, see what is down, list alerts and workflows, report workflow steps. With a *propose* token an agent can suggest new items, which wait as AI guesses until you confirm them. |
 | 📊 **Dashboards** | PC and wall-tablet dashboards with widgets: homelab status, services, clock & weather, prayer times, storage, server load, uptime bars, AI guesses, recent changes, notes, app links, ready-made **app tiles** (Jellyfin now playing, Immich library, Home Assistant sensors, Mealie meals, Grocy shopping list, Sonarr/Radarr downloads) and a **custom API tile** for any other app. Widgets of an app that is down stay in place and say so. |
 | 📱 **Installs like an app** | A PWA: add it to the home screen on PC, iPad, Android or iPhone. Kiosk mode for wall tablets with page rotation, night dimming and a lite mode for older tablets. |
 | ⚙️ **Everything in Settings** | Sources, agents, alerts, AI, health checks, users and tokens, data and git, backup and restore, a **System Log** with plain-language hints, and **Settings → System** with your version and whether a newer one is out. **Changes** lists who changed what. A searchable **Help** page answers by problem ("widget wants a key", "backup alert"…), with pictures of the screen it talks about. **Update now** installs a new version with one click. No config files to edit. |
@@ -85,16 +85,16 @@
 | ![Dashboard on a PC](docs/screenshots/desktop-dashboard.png) | ![Kitchen tablet in kiosk mode](docs/screenshots/tablet-kiosk.png) |
 
 <details>
-<summary><b>More screenshots</b> — map, topology, workflow player, settings, night mode, iPad, phone (click to open)</summary>
+<summary><b>More screenshots</b> - map, topology, workflow player, settings, night mode, iPad, phone (click to open)</summary>
 
-All screenshots use the built-in **demo** — a made-up homelab with made-up addresses.
+All screenshots use the built-in **demo** - a made-up homelab with made-up addresses.
 
 #### On a PC
 
-| Dashboard | Map — Groups |
+| Dashboard | Map - Groups |
 |---|---|
 | ![Dashboard](docs/screenshots/desktop-dashboard.png) | ![Map grouped by category](docs/screenshots/desktop-map-groups.png) |
-| **Map — Topology** (hover shows details and connections) | **Workflow player** (step 3 of "Family streams a movie") |
+| **Map - Topology** (hover shows details and connections) | **Workflow player** (step 3 of "Family streams a movie") |
 | ![Topology view](docs/screenshots/desktop-topology.png) | ![Workflow playing on the map](docs/screenshots/desktop-workflow.png) |
 | **AI Guesses** waiting to be confirmed | **Ask Atlas** |
 | ![AI Guesses page](docs/screenshots/desktop-ai-guesses.png) | ![Ask Atlas chat](docs/screenshots/desktop-ask-atlas.png) |
@@ -106,10 +106,10 @@ All screenshots use the built-in **demo** — a made-up homelab with made-up add
 | ![Network and security page](docs/screenshots/desktop-network.png) | ![Agents settings](docs/screenshots/settings-agents.png) |
 | **Tasks** (numbered to-do list) | **Import** from a spreadsheet (preview first) |
 | ![Tasks page](docs/screenshots/desktop-tasks.png) | ![CSV import preview](docs/screenshots/desktop-import.png) |
-| **Help** — search by your problem, with pictures | **Connect Proxmox with one command** |
+| **Help** - search by your problem, with pictures | **Connect Proxmox with one command** |
 | ![Help page](docs/screenshots/desktop-help.png) | ![One-command Proxmox setup](docs/screenshots/settings-setup-proxmox.png) |
-| **Scheduled jobs** the agent found on a machine | **Blocked by CrowdSec** |
-| ![Scheduled jobs on an item](docs/screenshots/desktop-scheduled-jobs.png) | ![CrowdSec on the Network page](docs/screenshots/desktop-crowdsec.png) |
+| **Scheduled Jobs** - what, when and where, on every machine | **Blocked by CrowdSec** |
+| ![Scheduled Jobs page](docs/screenshots/desktop-scheduled-jobs.png) | ![CrowdSec on the Network page](docs/screenshots/desktop-crowdsec.png) |
 | **Workflows from timers and cron**, and **learning from your scripts** | **Connect TrueNAS with one command** |
 | ![Workflows found from scheduled jobs](docs/screenshots/desktop-workflows-learned.png) | ![One-command TrueNAS setup](docs/screenshots/settings-setup-truenas.png) |
 
@@ -133,7 +133,7 @@ All screenshots use the built-in **demo** — a made-up homelab with made-up add
 
 #### On an iPad and a phone
 
-| iPad — Dashboard | iPad — Topology | Phone — Dashboard | Phone — Map | Phone — Tasks |
+| iPad - Dashboard | iPad - Topology | Phone - Dashboard | Phone - Map | Phone - Tasks |
 |---|---|---|---|---|
 | ![iPad dashboard](docs/screenshots/ipad-dashboard.png) | ![iPad topology](docs/screenshots/ipad-topology.png) | ![Phone dashboard](docs/screenshots/phone-dashboard.png) | ![Phone map](docs/screenshots/phone-map.png) | ![Phone tasks](docs/screenshots/phone-tasks.png) |
 
@@ -147,16 +147,16 @@ Pick **one** way. All of them give you the same Atlas.
 
 | Way | Best for | Needs | Time |
 |---|---|---|---|
-| [**A. Proxmox LXC — automatic**](#a-proxmox-lxc--automatic-one-command) | Proxmox users who want it done for them | Proxmox VE 7, 8 or 9 | ~5 min |
-| [**B. Proxmox LXC — by hand**](#b-proxmox-lxc--by-hand-click-by-click) | Proxmox users who want to see every step | Proxmox VE 7, 8 or 9 | ~15 min |
+| [**A. Proxmox LXC - automatic**](#a-proxmox-lxc--automatic-one-command) | Proxmox users who want it done for them | Proxmox VE 7, 8 or 9 | ~5 min |
+| [**B. Proxmox LXC - by hand**](#b-proxmox-lxc--by-hand-click-by-click) | Proxmox users who want to see every step | Proxmox VE 7, 8 or 9 | ~15 min |
 | [**C. Docker Compose**](#c-docker-compose) | Any Linux machine or VM that has Docker (also Docker inside an LXC) | Docker | ~5 min |
 | [**D. Any Debian/Ubuntu machine, no Docker**](#d-any-debian--ubuntu-machine-no-docker) | A VM, a Raspberry Pi, an existing LXC | Debian 12 / Ubuntu 22.04+ | ~5 min |
 | [**E. Just try it on your PC**](#e-just-try-it-on-your-pc-demo) | A quick look with made-up data | Node.js 22 | 1 min |
 
-**How big?** Atlas is small: **1 CPU core, 512 MB–1 GB RAM, 8 GB disk** is plenty.
+**How big?** Atlas is small: **1 CPU core, 512 MB-1 GB RAM, 8 GB disk** is plenty.
 It must be able to reach your Proxmox / Docker / apps over the network.
 
-**Want to see it first?** Every way can start in **demo mode** — a made-up homelab with moving
+**Want to see it first?** Every way can start in **demo mode** - a made-up homelab with moving
 numbers, nothing sent anywhere and nothing saved to your real data. Instructions are in each section.
 
 > Wherever you see `<repo address>`, use the address of this repository
@@ -164,7 +164,7 @@ numbers, nothing sent anywhere and nothing saved to your real data. Instructions
 
 ---
 
-### A. Proxmox LXC — automatic (one command)
+### A. Proxmox LXC - automatic (one command)
 
 A script makes a new Debian 12 container, installs Atlas inside it as a normal service
 (no Docker), and prints the address to open.
@@ -212,19 +212,19 @@ CTID=150 IP=192.0.2.50/24 GW=192.0.2.1 RAM_MB=2048 bash scripts/proxmox-lxc.sh
 | `DISK_GB` / `RAM_MB` / `CORES` | `8` / `1024` / `1` | Size |
 | `BRIDGE` | `vmbr0` | Network bridge |
 | `IP` | `dhcp` | or a fixed address with `/24`, e.g. `192.0.2.50/24` |
-| `GW` | — | Gateway, needed with a fixed IP |
-| `VLAN` | — | VLAN tag |
+| `GW` | - | Gateway, needed with a fixed IP |
+| `VLAN` | - | VLAN tag |
 | `ATLAS_PORT` | `8080` | Port Atlas listens on |
 | `ATLAS_DEMO` | `0` | `1` = start in demo mode |
 
 The container is **unprivileged**, **starts at boot**, and gets the tag `atlas`.
 
-**Update later** (keeps your map, keys and users): **Settings → System → Update now** — after one
+**Update later** (keeps your map, keys and users): **Settings → System → Update now** - after one
 first command, see [Update Atlas](#update-atlas).
 
 ---
 
-### B. Proxmox LXC — by hand (click by click)
+### B. Proxmox LXC - by hand (click by click)
 
 Same result as A, but you do each step yourself.
 
@@ -238,7 +238,7 @@ Same result as A, but you do each step yourself.
 **2. Create the container**
 
 1. Click **Create CT** (blue button, top-right of the page).
-2. **General:** Hostname `atlas`. Type a **Password** twice (the container's root password —
+2. **General:** Hostname `atlas`. Type a **Password** twice (the container's root password -
    write it down). Leave **Unprivileged container** ticked. → **Next**
 3. **Template:** Storage `local`, Template `debian-12-standard…` → **Next**
 4. **Disks:** Disk size `8` → **Next**
@@ -266,10 +266,10 @@ Same result as A, but you do each step yourself.
 
 **Start in demo mode instead:** use `ATLAS_DEMO=1 bash scripts/install.sh` in step 3.
 
-**4. Make it start with Proxmox** — click the container → **Options** → double-click
+**4. Make it start with Proxmox** - click the container → **Options** → double-click
 **Start at boot** → tick → **OK**. (Atlas itself already starts when the container starts.)
 
-**Update later** — in the container's **Console**:
+**Update later** - in the container's **Console**:
 
 ```bash
 cd /root/atlas
@@ -285,7 +285,7 @@ It works on any Debian 12 or Ubuntu 22.04+ machine, not only in Proxmox:
 - creates a user called `atlas` (Atlas never runs as root),
 - copies the app to `/opt/atlas`,
 - keeps your map in `/var/lib/atlas/data` and keys, users and logs in `/var/lib/atlas/config`,
-- writes settings to `/etc/atlas/atlas.env` (first time only — your changes are kept),
+- writes settings to `/etc/atlas/atlas.env` (first time only - your changes are kept),
 - adds the service **atlas** so it starts by itself after a reboot.
 
 Run it again any time to update. Your data is never touched.
@@ -337,7 +337,7 @@ Your map is saved in `./data`, keys, users and logs in `./config`.
 
 If you prefer Docker but want it in an LXC container:
 
-1. Create a Debian 12 container as in [B, steps 1–2](#b-proxmox-lxc--by-hand-click-by-click).
+1. Create a Debian 12 container as in [B, steps 1-2](#b-proxmox-lxc--by-hand-click-by-click).
 2. Click the container → **Options** → double-click **Features** → tick **keyctl** and
    **Nesting** → **OK**. Then **Shutdown** and **Start** the container.
 3. In its **Console**, install Docker:
@@ -386,13 +386,13 @@ Open **http://127.0.0.1:8080**. You are logged in automatically. Press **Ctrl+C*
 ### Update Atlas
 
 Your map, keys, users and settings are always kept. **Settings → System** shows which version you
-have and whether a newer one is out — fill in **Where Atlas is installed from** (your GitHub or Gitea
+have and whether a newer one is out - fill in **Where Atlas is installed from** (your GitHub or Gitea
 repository, e.g. `https://github.com/OWNER/atlas`) → **Save** → **Check now**. When a newer version
 exists, the top-left says **… available** in orange.
 
-**The easy way: the Update now button** (installs A, B and D — anything set up with `install.sh`).
+**The easy way: the Update now button** (installs A, B and D - anything set up with `install.sh`).
 **Settings → System → Update now**. Atlas downloads the new version from your repository, installs it,
-restarts, and the page reloads by itself (1–3 minutes).
+restarts, and the page reloads by itself (1-3 minutes).
 
 ![Update now in Settings → System](docs/screenshots/settings-system.png)
 
@@ -409,7 +409,7 @@ curl -fsSL https://raw.githubusercontent.com/OWNER/atlas/main/scripts/update.sh 
 
 It needs the repository to be **public** (GitHub, Gitea or Forgejo) and to have version tags
 (`v0.8.1`…). It also installs the command `atlas-update`: type it in the Atlas machine any time
-(`atlas-update 0.8.1` for a chosen version, `pct exec 112 -- atlas-update` from the Proxmox host).
+(`atlas-update 0.8.1` for a chosen version, `pct exec 112 -- /usr/local/bin/atlas-update` from the Proxmox host).
 
 How it stays safe: Atlas runs as a normal user and cannot install anything itself. The button only
 leaves a small request with the **version**; a root service (`atlas-update.path`) picks it up and
@@ -420,13 +420,13 @@ downloads from the repository that **you** chose with the first command (kept in
 |---|---|
 | A (its own container), from a folder | In the Proxmox **Shell**, inside the newer atlas folder: `CTID=150 bash scripts/proxmox-lxc.sh update` |
 | B / D (`install.sh`), from a folder | In the machine, inside the newer atlas folder: `bash scripts/install.sh` |
-| C (Docker) | `docker compose pull && docker compose up -d` — or `git pull && docker compose up -d --build` if you build it yourself |
+| C (Docker) | `docker compose pull && docker compose up -d` - or `git pull && docker compose up -d --build` if you build it yourself |
 
 Then press **Ctrl+F5** in the browser once. Agents are updated separately, see
 [Update the agent](#update-the-agent).
 
 **Reinstalling from scratch?** A new Atlas does not know the old keys. Before removing it, make a
-backup **with a passphrase** (Settings → Backup & Restore) and restore it in the new Atlas — then
+backup **with a passphrase** (Settings → Backup & Restore) and restore it in the new Atlas - then
 sources, agents and tokens keep working. Without a backup: run the one-command setups again
 (Proxmox, and the agents); they replace the old keys and the old agent by themselves.
 
@@ -435,12 +435,12 @@ sources, agents and tokens keep working. Without a backup: run the one-command s
 | Installed with | Remove with |
 |---|---|
 | A or B (its own container) | Proxmox → click the container → **Shutdown** → **More** → **Remove** |
-| B / D (`install.sh`) on a machine you keep | `systemctl disable --now atlas && rm -rf /opt/atlas /etc/atlas /etc/systemd/system/atlas.service && userdel atlas`<br>Your data stays in `/var/lib/atlas` — delete it too if you don't need it |
+| B / D (`install.sh`) on a machine you keep | `systemctl disable --now atlas && rm -rf /opt/atlas /etc/atlas /etc/systemd/system/atlas.service && userdel atlas`<br>Your data stays in `/var/lib/atlas` - delete it too if you don't need it |
 | C (Docker) | `docker compose down`, then delete the `atlas` folder |
 
 ### Reach Atlas from anywhere (Tailscale)
 
-Don't open a port on your router for Atlas. Use Tailscale instead — then only your own devices can
+Don't open a port on your router for Atlas. Use Tailscale instead - then only your own devices can
 reach it, with a real HTTPS address like `https://atlas.your-tailnet.ts.net`.
 
 **If Atlas runs in an LXC container (A, B):**
@@ -464,7 +464,7 @@ reach it, with a real HTTPS address like `https://atlas.your-tailnet.ts.net`.
    tailscale serve --bg 8080
    ```
 
-3. `tailscale serve status` shows the address — open it on any device in your tailnet.
+3. `tailscale serve status` shows the address - open it on any device in your tailnet.
 
 **Docker (C) or another machine:** install Tailscale on that machine the same way and run
 `tailscale serve --bg 8080` there (keep the ports line as `"127.0.0.1:8080:8080"`).
@@ -474,8 +474,17 @@ Tailscale (in `/etc/atlas/atlas.env`, then `systemctl restart atlas`).
 
 ### Forgot the owner password?
 
-Stop Atlas, delete the file `users.json` in the config folder, start Atlas again. The setup page
-appears and you create the owner again. Your map, sources and keys are kept.
+**Installs A, B, D:** in the Atlas machine as root (Proxmox: Shell → `pct enter <CT number>`), type
+`atlas-reset-password` to see the accounts, then `atlas-reset-password <name>` (e.g.
+`atlas-reset-password atlas_admin`). Type the new password twice - nothing shows while you type.
+Atlas restarts and the new password works. Other accounts, the map, keys and settings stay.
+
+**Last resort (any install):** stop Atlas, delete the file `users.json` in the config folder, start
+Atlas again. The setup page appears and you create the owner again. This removes **every** account
+(add the others again in Settings → Users & Access); the map, sources and keys are kept.
+
+The Atlas login is not the login of the container's black Console screen: that one is `root` with
+the container's own password (`pct exec <CT number> -- passwd root` sets a new one).
 
 | Installed with | Config folder |
 |---|---|
@@ -492,7 +501,7 @@ appears and you create the owner again. Your map, sources and keys are kept.
    and type your city under *Location for the weather widget* (pick it from the list) → **Save**.
 3. **Add your first source** (next section). Within a minute your map fills in.
 4. **Check the AI guesses.** Click **AI Guesses** in the left menu. For each new item click
-   **Confirm**, **Edit** or **Reject** — or **Confirm all** if everything looks right.
+   **Confirm**, **Edit** or **Reject** - or **Confirm all** if everything looks right.
 5. **Add an alert channel** so you hear about problems ([Alerts](#alerts-on-your-phone)).
 6. **Add anything Atlas cannot find** (your router, a NAS, a cloud service): **Map** →
    **+ Add item** (orange button, top-right).
@@ -512,7 +521,7 @@ Like Pulse, Atlas can make the keys for you. You paste **one command** on the ma
 
 1. In Atlas: **Settings** → **Sources** → **Connect Proxmox with one command** (orange button).
 2. Check the box **Atlas address that Proxmox can open**. It must be **Atlas's** address that other
-   machines use, like `http://192.0.2.20:8080` — not `localhost`, and not the Proxmox address on
+   machines use, like `http://192.0.2.20:8080` - not `localhost`, and not the Proxmox address on
    port 8006 (Atlas refuses that one).
 3. Tick **Also install the atlas-agent on the Proxmox host** if you want disks, failed services,
    updates, open ports and logins of the host too. Click **Make the command** → click the copy icon.
@@ -558,7 +567,7 @@ built-in **READONLY_ADMIN** role through a privilege called *Atlas read-only*, m
    - **A VM:** click it in Proxmox → **>_ Console** → log in as root (or type `sudo -i`), then paste.
    - **Over SSH:** type `sudo -i` first.
 3. The machine shows on the map within a minute. If it runs Docker, **each container shows as its
-   own item under it**, with its published ports — no Docker API key and no open port needed, the
+   own item under it**, with its published ports - no Docker API key and no open port needed, the
    agent pushes them. (Turn this off with the tick box on the Agents page.) A container that a
    Docker or Portainer source already shows is not copied.
 
@@ -568,7 +577,7 @@ built-in **READONLY_ADMIN** role through a privilege called *Atlas read-only*, m
 2. Paste it in the **Proxmox host Shell** (node name → **>_ Shell**) → **Enter**.
 3. It installs the agent in every **running** container, one after the other, and ends with a list of
    what it did and what it skipped (containers without systemd or curl, e.g. Alpine). Atlas shows
-   the count while it works. VMs are not touched — use **One Linux machine** in their console.
+   the count while it works. VMs are not touched - use **One Linux machine** in their console.
    Only some containers? Add their IDs at the end of the command: `… agt_xxxx 104 110`.
 
 Windows PCs use **By hand (Windows too)** (see [atlas-agent](#machines-with-no-api-atlas-agent)).
@@ -577,7 +586,7 @@ Tailscale, Cloudflare, Coolify, Pi-hole and CrowdSec still need their key pasted
 ### By hand
 
 Click **Settings** → **Sources** → **Add source by hand**. Paste the address and click
-**Detect** — Atlas works out what it is. Then click **How to make a read-only key**, follow the
+**Detect** - Atlas works out what it is. Then click **How to make a read-only key**, follow the
 steps, paste the key, click **Test connection** and **Save**.
 
 Full details and screenshots of each system: **[docs/sources.md](docs/sources.md)**. Short version:
@@ -639,9 +648,9 @@ Easiest on SCALE 24.10+: **Connect TrueNAS with one command** (above). By hand:
 
 1. TrueNAS → **Credentials** → **Users** → **Add**: user `atlas`, a password, Shell `nologin` →
    **Save**. Give it the **Read-Only Administrator** privilege (Credentials → Groups → Privileges,
-   or the user's Roles box — the place depends on your TrueNAS version).
+   or the user's Roles box - the place depends on your TrueNAS version).
 2. Make an API key for that user (**Credentials → Users → atlas → API Keys → Add** on newer
-   versions; user icon top-right → **API Keys** on older ones). Copy it — it is shown once.
+   versions; user icon top-right → **API Keys** on older ones). Copy it - it is shown once.
 3. In Atlas: address `https://<truenas-ip>`, paste the key. Pick **TrueNAS runs inside** if it is a
    VM on your Proxmox.
 
@@ -692,7 +701,7 @@ anyone can look up your home IP from it. Untick **Also read DNS records** in the
 
 1. Pi-hole admin → **Settings** → **Web interface / API** (switch to **Expert** top-right if
    needed) → **Configure app password** → copy it → **Enable new app password**.
-2. In Atlas: address `http://<pihole-ip>` (copying the admin page address with `/admin` is fine too —
+2. In Atlas: address `http://<pihole-ip>` (copying the admin page address with `/admin` is fine too -
    Atlas removes it), paste the app password. Pi-hole 5 is not supported: update it with `pihole -up`.
 
 Pi-hole has no read-only password, so Atlas keeps it encrypted, only reads the device list and
@@ -703,7 +712,7 @@ device**.
 ### CrowdSec (bouncer key, read-only)
 
 1. On the machine that runs CrowdSec, as root: `cscli bouncers add atlas` (in Docker:
-   `docker exec crowdsec cscli bouncers add atlas`). Copy the key — it is shown once.
+   `docker exec crowdsec cscli bouncers add atlas`). Copy the key - it is shown once.
 2. The CrowdSec local API listens on port **8080**, often only on 127.0.0.1. If Atlas runs on
    another machine, set `listen_uri: 0.0.0.0:8080` under `api: server:` in
    `/etc/crowdsec/config.yaml` and restart CrowdSec (`systemctl restart crowdsec`). Keep that
@@ -715,7 +724,7 @@ A bouncer key can only **read** decisions. **Network & Security** then lists the
 blocks right now and why (`ssh-bf`, `http-probing`…). The big community blocklist is only counted,
 not listed. Instead of a message per attacker you get **one summary a day**.
 
-Each source has **Scan now**, **Edit** and **View log** buttons. Scans run every 5–15 minutes by
+Each source has **Scan now**, **Edit** and **View log** buttons. Scans run every 5-15 minutes by
 default; change *Scan every (minutes)* in the source's **Edit**.
 
 ---
@@ -756,7 +765,7 @@ the dashboard, and sends an alert. When it is fine again, the alert clears by it
 | **Pushover** | User key and application token |
 | **Email** | SMTP server, port, user, password (an *app password* for Gmail/Outlook) |
 | **Webhook** | Any URL; Atlas sends JSON |
-| **Apprise** | An Apprise API server — reaches 100+ services |
+| **Apprise** | An Apprise API server - reaches 100+ services |
 
 Under **What goes where** choose which events go to which channel (for example: *everything* to
 ntfy, only *critical* to Telegram). **Quiet hours** hold non-critical alerts overnight and send one
@@ -775,7 +784,7 @@ repeated failed logins to Atlas.
 Atlas works fully without AI. With AI it can:
 
 - answer questions about your map (*"Which apps depend on the NAS?"*),
-- add or change things from a plain sentence — always shown as a preview with **Apply** /
+- add or change things from a plain sentence - always shown as a preview with **Apply** /
   **Edit first** / **Cancel**,
 - write short descriptions for new items it found.
 
@@ -785,11 +794,11 @@ Atlas works fully without AI. With AI it can:
 |---|---|---|
 | **Ollama** (local, private) | `http://<ollama-machine>:11434` | none |
 | **OpenAI-compatible** (OpenAI, OpenRouter, Groq, LM Studio, vLLM, LiteLLM, Open WebUI…) | the server's `/v1` address | API key |
-| **Anthropic** | — | API key |
-| **Google Gemini** | — | API key |
+| **Anthropic** | - | API key |
+| **Google Gemini** | - | API key |
 
 Type the address (`http://` is added if you leave it out) → **List models** → click one → **Save**.
-Then click **Run preflight** — it checks the address, the key, lists the models and sends one tiny
+Then click **Run preflight** - it checks the address, the key, lists the models and sends one tiny
 test message. A big local model (e.g. 27B) can take a few minutes to load the first time; Atlas
 waits up to 4 minutes. Then tick **Use AI** at the top → **Save**.
 
@@ -807,15 +816,15 @@ Every change made with AI is recorded in **Changes** as made by the AI model *an
 
 For a VM, an LXC, a Windows PC, a Raspberry Pi or a VPS that Proxmox, Docker or Portainer can't
 describe. The agent is a short, readable script (bash on Linux, PowerShell on Windows). It **only
-reports** — Atlas cannot send it commands.
+reports** - Atlas cannot send it commands.
 
 **Linux:** the quickest way is **Settings → Agents → One Linux machine** (see
 [the easy way](#the-easy-way-one-command-proxmox-truenas-and-any-linux--docker-machine)). By hand (and for Windows):
 
 1. In Atlas: **Settings → Agents → By hand (Windows too)**. Type a name → **Make the install command**.
-   Copy the command — it holds the machine's key and is shown only once.
+   Copy the command - it holds the machine's key and is shown only once.
 2. On the machine:
-   - **Linux** (Debian, Ubuntu, Proxmox guests, Raspberry Pi OS — needs systemd and curl): open a
+   - **Linux** (Debian, Ubuntu, Proxmox guests, Raspberry Pi OS - needs systemd and curl): open a
      terminal (Proxmox: click the guest → **Console**) and paste the command. It looks like:
 
      ```bash
@@ -824,7 +833,7 @@ reports** — Atlas cannot send it commands.
 
    - **Windows 10 / 11**: Start menu → type **PowerShell** → right-click → **Run as administrator**
      → paste the Windows command.
-3. Within a minute the machine is on the map — as an **AI guess** if Atlas didn't know it, or with
+3. Within a minute the machine is on the map - as an **AI guess** if Atlas didn't know it, or with
    its details added if it did (same name or IP, e.g. a Proxmox guest).
 
 What it reports every minute, and the checks it adds:
@@ -833,10 +842,12 @@ What it reports every minute, and the checks it adds:
 |---|---|
 | CPU, memory, every disk | disk warning / critical (same levels as Settings → Health Checks) |
 | Failed services (systemd; Windows automatic services that are stopped) | any failed |
-| Docker containers — each becomes **its own item** under the machine, with its published port | unhealthy or restarting |
+| Docker containers - each becomes **its own item** under the machine, with its published port | unhealthy or restarting |
 | Pending updates (checked hourly) | security updates waiting; restart needed |
 | Who is logged in, open ports | a **new open port** sends an alert |
-| Scheduled jobs: systemd timers and cron (Linux), Task Scheduler (Windows) — the ones every system has (apt-daily, logrotate…) are left out | a job whose last run failed; each job is also suggested as a **workflow** |
+| Scheduled jobs: systemd timers and cron (Linux), Task Scheduler (Windows) - the ones every system has (apt-daily, logrotate…) are left out | a job whose last run failed; each job is also suggested as a **workflow** and listed on the **Scheduled Jobs** page |
+| Kernel messages about disks, USB, file systems and memory (last 24 h, agent 1.4.0) | shown on the machine, added to the alert of anything on it that goes down, and given to Ask Atlas as evidence |
+| When each disk was last connected (`/dev/disk/by-id`, agent 1.4.0) | **a disk that dropped and came back** while the machine kept running (a USB cable, hub or enclosure), and a disk that is gone |
 | Heartbeat | no report for 3 minutes → the agent check fails (machine "down" if only the agent watches it) |
 
 | Task | Linux | Windows (PowerShell as administrator) |
@@ -847,7 +858,13 @@ What it reports every minute, and the checks it adds:
 
 The Linux agent runs as root so it can see every disk, service, container and port; it only runs
 read commands (`df`, `systemctl --failed`, `docker ps`, `who`, `ss`, `systemctl list-timers`, reading
-the crontabs, a dry-run update check).
+the crontabs, `journalctl -k`, the dates of `/dev/disk/by-id`, a dry-run update check).
+
+**Put the agent on the Proxmox host too** (Connect Proxmox with one command offers it): then, when a
+VM stops because a disk under it dropped, the alert says so - e.g. *"TrueNAS (VM 100) - paused
+(io-error)"* followed by the host's kernel errors and *"disk usb-… (sdc) was connected again at 13:20"*.
+Atlas reads Proxmox's real VM state (`qmpstatus`), so a VM that Proxmox paused after a disk error is
+**down**, not "running".
 Revoke a machine's key in **Settings → Agents** to stop its reports.
 
 ### Update the agent
@@ -862,14 +879,14 @@ curl -fsSL http://<atlas>:8080/agent/install.sh | bash -s update
 **Or let agents update themselves:** tick **Let Linux agents update themselves** in **Settings →
 Agents**. An agent 1.3.0 or newer then fetches the new script from Atlas after its next report,
 checks it against the SHA-256 checksum Atlas announces (and that it is valid bash), replaces itself
-and restarts — its key and settings stay. To keep one machine as it is, add `ATLAS_AUTO_UPDATE=0` to
+and restarts - its key and settings stay. To keep one machine as it is, add `ATLAS_AUTO_UPDATE=0` to
 its `/etc/atlas-agent.env`. Agents older than 1.3.0, and Windows agents, need the command once.
 
 For a Proxmox container, from the Proxmox host Shell: `pct exec 104 -- bash -c "curl -fsSL http://<atlas>:8080/agent/install.sh | bash -s update"`.
 Running any setup command on a machine that already has the agent removes the old one first, so
 you never need to uninstall by hand.
 
-**"Atlas refused this machine's key"** — after Atlas was reinstalled (or the key revoked), the agent
+**"Atlas refused this machine's key"** - after Atlas was reinstalled (or the key revoked), the agent
 says so in its log and tries again every 10 minutes, and **Settings → Agents** lists those machines.
 Run **One Linux machine** (or **All containers**) again on them.
 
@@ -879,20 +896,20 @@ Run **One Linux machine** (or **All containers**) again on them.
 
 **Network & Security** (left menu) brings together:
 
-- **Reachable from the internet** — every public item (tunnel hostnames, and DNS names pointing at
+- **Reachable from the internet** - every public item (tunnel hostnames, and DNS names pointing at
   your home), its public address, whether a login page (e.g. Cloudflare Access) is in front, its
   certificate and what it goes through.
-- **Open ports on your machines** — from the agents (which program listens on which port, and
+- **Open ports on your machines** - from the agents (which program listens on which port, and
   whether the whole network can reach it or only the machine itself), plus the ports that sources
   report for apps (TrueNAS apps, Docker/Portainer, Coolify). A **Seen by** column says where each
   came from. Proxmox itself cannot see ports inside a guest: put the agent in the guest for that.
-- **Who is logged in** — to Atlas (and from where) and SSH / console logins on machines with the
+- **Who is logged in** - to Atlas (and from where) and SSH / console logins on machines with the
   agent. Logins inside apps (Jellyfin, the Proxmox web page…) are kept by each app and not read.
-- **Devices on the network** — counts from Pi-hole and Tailscale (add Pi-hole as a source to see
+- **Devices on the network** - counts from Pi-hole and Tailscale (add Pi-hole as a source to see
   them), with a link to the Devices page.
-- **Blocked by CrowdSec** — the addresses your CrowdSec blocks right now and why (add CrowdSec as a
+- **Blocked by CrowdSec** - the addresses your CrowdSec blocks right now and why (add CrowdSec as a
   source). Atlas never unblocks or blocks anything itself.
-- **Security events** — failed logins, a login from a new address, new devices, new open ports,
+- **Security events** - failed logins, a login from a new address, new devices, new open ports,
   expiring certificates, and a daily summary of new CrowdSec blocks.
 
 ---
@@ -901,18 +918,18 @@ Run **One Linux machine** (or **All containers**) again on them.
 
 **Tasks** (left menu) is a numbered to-do list that lives next to the map.
 
-- **New task** → type it, pick a **Group** (e.g. Proxmox, Media — pick one or type a new one), who
-  and when, tick the items it is about, and choose **Put it at number** to slot it in — the tasks
+- **New task** → type it, pick a **Group** (e.g. Proxmox, Media - pick one or type a new one), who
+  and when, tick the items it is about, and choose **Put it at number** to slot it in - the tasks
   below move down by one. Leave the number empty to add it at the end.
 - With groups, the list shows each group under its own heading; pick a group at the top to see only
   that one. **Groups & People** renames or removes a group or a person on every task at once.
 - Tick the box (or pick **Done**) when it's finished. Done tasks **stay in their place**.
-- The tabs at the top count each status — **All**, **Open**, **Doing**, **Blocked** (when there are
-  any) and **Done** — click one to see only those.
+- The tabs at the top count each status - **All**, **Open**, **Doing**, **Blocked** (when there are
+  any) and **Done** - click one to see only those.
 - ↑ / ↓ move a task; ✎ edits it (including **Move to number**).
 - Each item's panel on the map shows its open tasks and an **Add task** button.
 - AI agents can use `list_tasks`, `add_task` and `update_task` over [MCP](#connect-an-ai-agent-mcp)
-  — so an assistant can tick off what was done at the end of a session.
+  - so an assistant can tick off what was done at the end of a session.
 - The Markdown export (`homelab-map.md`) includes the task list.
 
 ---
@@ -922,9 +939,9 @@ Run **One Linux machine** (or **All containers**) again on them.
 Already keep an inventory or a to-do list in a spreadsheet? Save it as CSV (Excel: **File → Save
 As → CSV**; Google Sheets: **File → Download → Comma-separated values**), then:
 
-- **Settings → Data & Git → Import items (CSV)** — columns named like *Name, Type, ID/VMID, IP,
+- **Settings → Data & Git → Import items (CSV)** - columns named like *Name, Type, ID/VMID, IP,
   Port, URL, Category, Inside (parent), Access, Description*.
-- **Tasks → Import CSV** (or Settings → Data & Git → Import tasks) — columns named like *#, Task
+- **Tasks → Import CSV** (or Settings → Data & Git → Import tasks) - columns named like *#, Task
   (or Title), Status (or Done), Owner, Due, Notes*.
 
 Atlas shows which columns it understood and what it will add **before** anything changes. Rows
@@ -958,9 +975,9 @@ Atlas has an **MCP endpoint**, so AI agents can use your live map as a tool.
 | `search_items`, `get_item` | Find things; everything about one item incl. its checks | read |
 | `list_alerts`, `list_workflows`, `list_devices` | Alerts, workflows with their last run, devices on the network | read |
 | `report_workflow_step` | Light up a workflow step (running / done / failed) | read |
-| `propose_item`, `propose_link` | Suggest a new item or line — it waits as an **AI guess** | propose |
+| `propose_item`, `propose_link` | Suggest a new item or line - it waits as an **AI guess** | propose |
 
-The agent can never start, stop or change your servers — Atlas itself can't.
+The agent can never start, stop or change your servers - Atlas itself can't.
 
 ---
 
@@ -975,7 +992,7 @@ curl -X POST -H "Authorization: Bearer atl_…" -H "content-type: application/js
   http://<atlas-address>:8080/api/flows/nightly-backup/event
 ```
 
-Atlas also **suggests workflows** from what it finds — a Proxmox backup job and the guests it
+Atlas also **suggests workflows** from what it finds - a Proxmox backup job and the guests it
 saves, a **timer or cron job** on a machine with the agent (and the items its command talks to, by
 address or name), a Coolify app and the git server it builds from, Watchtower and the containers it
 updates. A workflow from a scheduled job shows its **next run** and whether the last run failed.
@@ -1027,13 +1044,13 @@ works with touch: tap for details, pinch to zoom the map, drag to move it.
    sense once (app tiles, clock, storage…) show **Added** when they are already on that dashboard;
    notes, links, workflows, category lists, server load and custom tiles can be added again.
 2. **Settings → Dashboards & Widgets.** On that dashboard set:
-   - **Rotate** — swap to other dashboards every N seconds,
-   - **Night mode** — dark between two times (for example 22:00 to 06:30),
+   - **Rotate** - swap to other dashboards every N seconds,
+   - **Night mode** - dark between two times (for example 22:00 to 06:30),
    then click **Save**.
 3. Click **Make a kiosk link**. Copy the link.
 4. Open the link on the tablet → add it to the home screen → open it from there (full screen).
 
-A kiosk link can only **look** — it cannot change anything, and you can revoke it in
+A kiosk link can only **look** - it cannot change anything, and you can revoke it in
 **Settings → Users & Access**. Older tablets: tap **Lite mode** at the bottom to turn off
 animations.
 
@@ -1124,7 +1141,7 @@ Found a security problem? See [SECURITY.md](SECURITY.md).
 
 ## Troubleshooting
 
-Start with **Settings → System Log**. Red lines are errors — click one for details and a
+Start with **Settings → System Log**. Red lines are errors - click one for details and a
 plain-language hint. Every red **Error** badge in Atlas has a **View log** button that opens the
 log already filtered. Need more detail for one part? **Log settings and debug** → turn on debug
 for that part (it switches itself off after an hour).
@@ -1161,8 +1178,8 @@ for that part (it switches itself off after an hour).
 ## Configuration reference
 
 Almost everything is set in the web page. These environment variables are the only other
-settings. Put them in **`/etc/atlas/atlas.env`** (installed with A, B or D — then
-`systemctl restart atlas`) or in **`.env`** (Docker — then `docker compose up -d`).
+settings. Put them in **`/etc/atlas/atlas.env`** (installed with A, B or D - then
+`systemctl restart atlas`) or in **`.env`** (Docker - then `docker compose up -d`).
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -1173,8 +1190,8 @@ settings. Put them in **`/etc/atlas/atlas.env`** (installed with A, B or D — t
 | `ATLAS_CONFIG_DIR` | `./config` (`/config` in Docker, `/var/lib/atlas/config` with `install.sh`) | Keys, users, logs |
 | `ATLAS_SECRET_KEY` | *(made for you)* | 64 hex characters; encrypts saved keys |
 | `ATLAS_TRUST_PROXY` | `0` | `1` when behind a reverse proxy |
-| `ATLAS_PUBLIC_URL` | — | The address other machines use to reach Atlas, e.g. `http://192.0.2.20:8080`; fills in the one-command setup |
-| `ATLAS_SOURCE_URL` | — | Your copy of the source code, e.g. `https://github.com/you/atlas` (linked under Help; also where Settings → System looks for new versions unless you set another address there) |
+| `ATLAS_PUBLIC_URL` | - | The address other machines use to reach Atlas, e.g. `http://192.0.2.20:8080`; fills in the one-command setup |
+| `ATLAS_SOURCE_URL` | - | Your copy of the source code, e.g. `https://github.com/you/atlas` (linked under Help; also where Settings → System looks for new versions unless you set another address there) |
 | `ATLAS_DEMO_DIR` | `./.demo` | Where demo mode keeps its throw-away data |
 
 ### API
@@ -1195,32 +1212,32 @@ How it is built: **[docs/architecture.md](docs/architecture.md)**.
 
 ## Roadmap
 
-**0.1 — foundation:** map, topology, workflows, Proxmox + Docker + Portainer, health checks,
+**0.1 - foundation:** map, topology, workflows, Proxmox + Docker + Portainer, health checks,
 alerts, Ask Atlas, dashboards, kiosk, PWA, System and Audit logs, backups.
 
-**0.2 — more sources and checks:** TrueNAS, Coolify, Tailscale, Cloudflare Tunnel,
+**0.2 - more sources and checks:** TrueNAS, Coolify, Tailscale, Cloudflare Tunnel,
 Pi-hole; disk / pool, certificate, backup-age and job checks; Devices page.
 
-**0.3 — agents and apps:** MCP endpoint for AI agents, workflow run history and
+**0.3 - agents and apps:** MCP endpoint for AI agents, workflow run history and
 alerts, workflows found automatically, app tiles for Jellyfin, Immich, Home Assistant, Mealie, Grocy
 and Sonarr/Radarr.
 
-**0.4 — machines and security:** atlas-agent for Linux and Windows, Network &
+**0.4 - machines and security:** atlas-agent for Linux and Windows, Network &
 security page, new-port and new-login alerts.
 
-**0.5 — tasks and import:** Tasks module, CSV import of items and tasks, JSON
+**0.5 - tasks and import:** Tasks module, CSV import of items and tasks, JSON
 Schema for every data file (`npm run validate`), guide for writing new sources, Tailscale Serve
 instructions.
 
-**0.6 — one-command setup:** Proxmox and agents set up with one pasted command, Docker containers
+**0.6 - one-command setup:** Proxmox and agents set up with one pasted command, Docker containers
 from the agent as items, well-known apps sorted into groups, folding container lists, version and
 update check, searchable Help, paged Changes and Alerts, clearer app tiles.
 
-**0.7 — agents grown up:** topology lines for storage and GPU, the agent in every
+**0.7 - agents grown up:** topology lines for storage and GPU, the agent in every
 container of a Proxmox host at once, agent updates and clean reinstalls, old-key detection, task
 groups, ports from TrueNAS apps, end-to-end test (`npm run test:e2e`).
 
-**0.8 — learns by itself (this release):** TrueNAS one-command setup, scheduled jobs (timers, cron,
+**0.8 - learns by itself (this release):** TrueNAS one-command setup, scheduled jobs (timers, cron,
 Task Scheduler) as checks and workflows, workflows learned from repeated runs, agents that update
 themselves, CrowdSec, Cloudflare DNS names as public doors.
 
@@ -1240,7 +1257,7 @@ themselves, CrowdSec, Cloudflare DNS names as public doors.
 
 ## Contributing
 
-Bug reports and pull requests are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Please sign
+Bug reports and pull requests are welcome - see [CONTRIBUTING.md](CONTRIBUTING.md). Please sign
 your commits (`git commit -s`).
 
 ```bash

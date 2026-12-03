@@ -1,4 +1,4 @@
-# atlas-agent for Windows — reports this PC's health to Homelab Atlas. It ONLY reports:
+# atlas-agent for Windows - reports this PC's health to Homelab Atlas. It ONLY reports:
 # it accepts no commands and changes nothing on this PC.
 #
 #   powershell -ExecutionPolicy Bypass -File atlas-agent.ps1 -Mode print   # show the report

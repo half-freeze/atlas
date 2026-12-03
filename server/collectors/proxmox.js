@@ -15,7 +15,7 @@ export default {
     { key: 'every_minutes', label: 'Scan every (minutes)', type: 'number', default: 5 },
   ],
   howto: [
-    'Easier: close this and click "Connect Proxmox with one command" — Atlas then makes the user and key for you. Or do it by hand:',
+    'Easier: close this and click "Connect Proxmox with one command" - Atlas then makes the user and key for you. Or do it by hand:',
     'In the Proxmox web page, click Datacenter (top of the left tree) → Permissions → Users → Add. User name: atlas, Realm: Proxmox VE authentication server → Add.',
     'Datacenter → Permissions → API Tokens → Add. User: atlas@pve, Token ID: readonly, untick "Privilege Separation" → Add. Copy the Token ID and Secret shown (the secret is shown only once).',
     'Datacenter → Permissions → Add → User Permission. Path: /, User: atlas@pve, Role: PVEAuditor → Add. PVEAuditor can only read.',
@@ -68,7 +68,7 @@ export default {
       const st = await tryApi(`/nodes/${n.node}/status`);
       const tasks = (await tryApi(`/nodes/${n.node}/tasks?typefilter=vzdump&limit=20`) || []).filter(t => t.endtime);
       const lastTask = tasks.sort((a, b) => b.endtime - a.endtime)[0];
-      // A read-only user (PVEAuditor) is not shown the backup FILES — Proxmox only lists those to users
+      // A read-only user (PVEAuditor) is not shown the backup FILES - Proxmox only lists those to users
       // who may make backups. But it may read the backup task logs, which say which guest finished when.
       for (const t of tasks.slice(0, 12)) {
         const at = t.endtime * 1000;
@@ -105,12 +105,17 @@ export default {
         const ag = g.status === 'running' && cfg.agent ? await tryApi(`/nodes/${g.node}/qemu/${g.vmid}/agent/network-get-interfaces`) : null;
         ip = firstIp(ag?.result?.flatMap(i => (i['ip-addresses'] || []).map(a => a['ip-address']))) || staticIp(cfg);
       }
+      // A VM that QEMU paused (e.g. io-error: a disk it writes to stopped answering) still has a live
+      // process, so Proxmox's "status" says running. The real state is "qmpstatus".
+      let qmp = null;
+      if (kind === 'qemu' && g.status === 'running') qmp = (await tryApi(`/nodes/${g.node}/qemu/${g.vmid}/status/current`))?.qmpstatus || null;
+      const stuck = qmp && qmp !== 'running' ? qmp : null;
       const tags = String(g.tags || cfg.tags || '').split(/[;,\s]+/).filter(Boolean);
       // Lines on the topology: which storage each disk / mount point lives on, and GPU passthrough.
       const used = new Set();
       for (const [k, v] of Object.entries(cfg)) {
         if (!/^(rootfs|mp\d+|scsi\d+|virtio\d+|sata\d+|ide\d+|efidisk\d+|tpmstate\d+|unused\d+)$/.test(k) || /media=cdrom/.test(String(v))) continue;
-        const m = String(v).match(/^([\w.-]+):(?!\/)/); // "local-lvm:vm-101-disk-0,size=8G" — not a host path bind mount
+        const m = String(v).match(/^([\w.-]+):(?!\/)/); // "local-lvm:vm-101-disk-0,size=8G" - not a host path bind mount
         if (m && m[1] !== 'none') used.add(m[1]);
       }
       const links = [...used].map(st => ({ from_ref: `${g.node}/${g.vmid}`, to_ref: `storage/${g.node}/${st}`, kind: 'storage', label: 'disk' }));
@@ -121,7 +126,8 @@ export default {
         ref: `${g.node}/${g.vmid}`, parent_ref: `node/${g.node}`,
         type: kind === 'qemu' ? 'vm' : 'lxc', name: g.name || `${kind}-${g.vmid}`,
         vmid: `${kind === 'qemu' ? 'VM' : 'CT'} ${g.vmid}`,
-        status: g.status === 'running' ? 'running' : 'stopped',
+        status: g.status === 'running' && !stuck ? 'running' : 'stopped',
+        ...(stuck ? { status_reason: QMP_WORDS[stuck] ? `${stuck === 'paused' ? 'paused' : `paused (${stuck})`} - ${QMP_WORDS[stuck]}` : `not running (${stuck})`, state: stuck } : {}),
         description: cleanNotes(cfg.description), tags,
         endpoints: ip ? [{ kind: 'local', host: ip }] : [],
         metrics: { cpu: g.cpu, mem: g.mem, mem_max: g.maxmem, disk: g.disk, disk_max: g.maxdisk, uptime: g.uptime, netin: g.netin, netout: g.netout },
@@ -135,7 +141,7 @@ export default {
       const up = s.status === 'available';
       // A storage that is offline (e.g. a NAS share while the NAS is down) reports no size. It is
       // still configured in Proxmox, so it stays on the map as "down" (and "is back" when it
-      // answers again) — not "no longer found".
+      // answers again) - not "no longer found".
       if (up && !s.maxdisk) continue;
       items.push({
         ref: `storage/${s.node}/${s.storage}`, parent_ref: `node/${s.node}`, type: 'storage', name: s.storage,
@@ -182,11 +188,25 @@ async function pool(items, size, fn) {
 }
 
 /** Proxmox Notes are Markdown, but helper scripts put an HTML banner there. Keep only readable text. */
+// What a QEMU state means, in plain words (shown in the alert and on the item).
+const QMP_WORDS = {
+  'io-error': 'a disk it writes to stopped answering (look at the host: USB / disk / controller)',
+  paused: 'paused by someone or by Proxmox',
+  prelaunch: 'stuck before starting',
+  suspended: 'suspended (sleeping)',
+  'guest-panicked': 'the guest operating system crashed',
+  'internal-error': 'QEMU hit an internal error',
+  watchdog: 'its watchdog fired',
+  shutdown: 'shut down inside, the VM process is still there',
+  inmigrate: 'being migrated', postmigrate: 'just migrated away', 'finish-migrate': 'being migrated',
+  'save-vm': 'saving its state', 'restore-vm': 'restoring its state', debug: 'stopped in the debugger',
+};
+
 export function cleanNotes(raw) {
   let t = String(raw || '').trim();
   if (!/<[a-z][\s\S]*>/i.test(t)) return t;
   const title = (t.match(/<h[1-3][^>]*>([\s\S]*?)<\/h[1-3]>/i) || [])[1];
-  if (/community-scripts|tteck/i.test(t)) return title ? `${decode(strip(title))} — installed with a Proxmox VE Helper-Script` : 'Installed with a Proxmox VE Helper-Script';
+  if (/community-scripts|tteck/i.test(t)) return title ? `${decode(strip(title))} - installed with a Proxmox VE Helper-Script` : 'Installed with a Proxmox VE Helper-Script';
   return decode(strip(t)).replace(/\s+\n/g, '\n').replace(/[ \t]{2,}/g, ' ').trim().slice(0, 1000);
 }
 const strip = (h) => h.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|h\d|li)>/gi, '\n').replace(/<[^>]+>/g, ' ');

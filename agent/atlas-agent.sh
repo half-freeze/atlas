@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# atlas-agent for Linux — reports this machine's health to Homelab Atlas. It ONLY reports:
+# atlas-agent for Linux - reports this machine's health to Homelab Atlas. It ONLY reports:
 # it accepts no commands and changes nothing on this machine.
 #
 # Every minute it sends: host name, OS, uptime, CPU, memory, disks, failed services,
 # Docker containers, pending updates, who is logged in, which ports are listening, and the
-# scheduled jobs on this machine (systemd timers and cron).
+# scheduled jobs on this machine (systemd timers and cron), recent kernel errors about disks / USB /
+# memory, and when each disk was last connected (/dev/disk/by-id), so Atlas can tell why something broke.
 #
 #   atlas-agent once      send one report now and print it (good for testing)
 #   atlas-agent print     print the report without sending it
@@ -16,7 +17,7 @@
 #   ATLAS_URL=http://192.0.2.20:8080   ATLAS_TOKEN=atl_...   ATLAS_INTERVAL=60   ATLAS_INSECURE=0
 #   ATLAS_AUTO_UPDATE=0   never update this agent by itself, even when Atlas allows it
 set -u
-AGENT_VERSION=1.3.0
+AGENT_VERSION=1.4.0
 [ -r /etc/atlas-agent.env ] && . /etc/atlas-agent.env
 ATLAS_URL="${ATLAS_URL:-}"; ATLAS_TOKEN="${ATLAS_TOKEN:-}"; ATLAS_INTERVAL="${ATLAS_INTERVAL:-60}"
 STATE_DIR="${ATLAS_STATE_DIR:-/var/lib/atlas-agent}"
@@ -135,6 +136,42 @@ schedules_json() {
   done | sed 's/,$//'
 }
 
+# Kernel lines from the last 24 h that matter when something breaks: disk, USB, file system, memory.
+KERNEL_PATTERN='error|fail|I/O|hostbyte|DID_|sense key|medium|reset|disconnect|uas|timeout|offline|abort|blk_update|Buffer I/O|zio|ZFS|EXT4-fs|XFS|btrfs|nvme|ata[0-9.]+: (exception|failed|hard resetting|SError)|call trace|panic|oops|hung task|Out of memory|oom-kill|mce:|EDAC|thermal|watchdog'
+kernel_json() {
+  local US=$'\037'
+  {
+    if command -v journalctl >/dev/null 2>&1 && journalctl -k -n 1 -q --no-pager >/dev/null 2>&1; then
+      journalctl -k --since "-24h" -o short-iso -q --no-pager 2>/dev/null | grep -Ei "$KERNEL_PATTERN" | tail -n 40 |
+        sed -E "s/^([^ ]+) [^ ]+ kernel: (.*)$/\1${US}\2/"
+    elif dmesg -T >/dev/null 2>&1; then
+      dmesg -T 2>/dev/null | grep -Ei "$KERNEL_PATTERN" | tail -n 40 | while IFS= read -r line; do
+        t=$(printf '%s' "$line" | sed -n 's/^\[\([^]]*\)\].*/\1/p'); m=$(printf '%s' "$line" | sed 's/^\[[^]]*\] *//')
+        printf '%s%s%s\n' "$(date -d "$t" -Iseconds 2>/dev/null)" "$US" "$m"
+      done
+    fi
+  } | while IFS="$US" read -r t m; do
+    [ -n "$m" ] || continue
+    printf '{"time":"%s","msg":"%s"},' "$(js "$t")" "$(js "${m:0:300}")"
+  done | sed 's/,$//'
+}
+
+# Each disk once (by its ata- / nvme- / usb- name) with the time its /dev/disk/by-id entry was made.
+# udev makes it again when the disk drops and comes back, so that time shows a USB / cable drop.
+diskids_json() {
+  [ -d /dev/disk/by-id ] || return 0
+  local seen=" " f n dev
+  for f in /dev/disk/by-id/ata-* /dev/disk/by-id/nvme-* /dev/disk/by-id/usb-* /dev/disk/by-id/mmc-* /dev/disk/by-id/scsi-*; do
+    [ -L "$f" ] || continue
+    n=$(basename "$f")
+    case "$n" in *-part[0-9]*|nvme-eui.*|nvme-nvme.*) continue ;; esac
+    dev=$(basename "$(readlink -f "$f")")
+    case "$seen" in *" $dev "*) continue ;; esac
+    seen="$seen$dev "
+    printf '{"id":"%s","dev":"%s","since":%s},' "$(js "$n")" "$(js "$dev")" "$(num "$(stat -c %Y "$f" 2>/dev/null)")"
+  done | sed 's/,$//'
+}
+
 kind() {
   if [ -f /run/systemd/container ] || grep -qa 'container=lxc' /proc/1/environ 2>/dev/null; then echo lxc
   elif command -v systemd-detect-virt >/dev/null 2>&1 && [ "$(systemd-detect-virt 2>/dev/null)" != "none" ]; then echo vm
@@ -148,8 +185,8 @@ report() {
   printf '{"agent_version":"%s","platform":"linux","kind":"%s","hostname":"%s","os":"%s","kernel":"%s","uptime":%s,"interval":%s,' \
     "$AGENT_VERSION" "$(kind)" "$(js "$(hostname)")" "$(js "$os")" "$(js "$(uname -r)")" "$(num "$(cut -d. -f1 /proc/uptime)")" "$(num "$ATLAS_INTERVAL")"
   printf '"cpu":{"percent":%s,"load1":%s,"cores":%s},"memory":{"total":%s,"used":%s},' "$(cpu_percent)" "$(num "$load")" "$(num "$cores")" "$(num "$mt")" "$(( $(num "$mt") - $(num "$ma") ))"
-  printf '"ips":[%s],"disks":[%s],"failed_services":[%s],"containers":[%s],"users":[%s],"ports":[%s],"schedules":[%s],"updates":%s}' \
-    "$(ips_json)" "$(disks_json)" "$(services_json)" "$(containers_json)" "$(users_json)" "$(ports_json)" "$(schedules_json)" "$(updates_json)"
+  printf '"ips":[%s],"disks":[%s],"failed_services":[%s],"containers":[%s],"users":[%s],"ports":[%s],"schedules":[%s],"kernel_errors":[%s],"disk_ids":[%s],"updates":%s}' \
+    "$(ips_json)" "$(disks_json)" "$(services_json)" "$(containers_json)" "$(users_json)" "$(ports_json)" "$(schedules_json)" "$(kernel_json)" "$(diskids_json)" "$(updates_json)"
 }
 
 send() {

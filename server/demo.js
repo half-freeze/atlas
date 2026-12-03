@@ -39,7 +39,7 @@ function demoExtras(n) {
   const ag = DEMO_AGENTS[n.id];
   if (ag) {
     x.agent = { ...ag, received: now() }; x.agent_last = now(); x.agent_interval = 60;
-    x.checks_src = [...(x.checks_src || []), { id: 'services', label: 'Services', ok: true, detail: 'all running' }, { id: 'updates', label: 'Updates', ok: true, detail: ag.updates.count ? `${ag.updates.count} waiting` : 'up to date' }, ...(ag.schedules ? [{ id: 'schedules', label: 'Scheduled jobs', ok: true, detail: '2 job(s)' }] : [])];
+    x.checks_src = [...(x.checks_src || []), { id: 'services', label: 'Services', ok: true, detail: 'all running' }, { id: 'updates', label: 'Updates', ok: true, detail: ag.updates.count ? `${ag.updates.count} waiting` : 'up to date' }, ...(ag.schedules ? [{ id: 'schedules', label: 'Scheduled jobs', ok: false, severity: 'warning', detail: 'photo-sync failed the last time' }] : [])];
   }
   return x;
 }
@@ -49,6 +49,8 @@ const DEMO_AGENTS = {
     schedules: [
       { kind: 'timer', name: 'db-dump.timer', schedule: '*-*-* 01:30:00', user: 'root', command: '/usr/local/bin/db-dump.sh --to 192.0.2.40:/mnt/backups', next: 'tonight 01:30', last: 'last night 01:30', result: 'success' },
       { kind: 'cron', name: 'crontab of root', schedule: '0 6 * * 1', user: 'root', command: '/opt/scripts/cert-report.sh', result: '' },
+      { kind: 'timer', name: 'photo-sync.timer', schedule: 'Mon..Fri *-*-* 22:00:00', user: 'root', command: '/usr/bin/rsync -a /srv/photos/ 192.0.2.40:/mnt/tank/photos/', next: 'today 22:00', last: 'yesterday 22:00', result: 'exit-code' },
+      { kind: 'cron', name: 'crontab of root', schedule: '*/15 * * * *', user: 'root', command: 'curl -fsS https://hc.example.com/ping/abc123 >/dev/null', result: '' },
       { kind: 'timer', name: 'logrotate.timer', schedule: 'daily', user: 'root', command: '/usr/sbin/logrotate /etc/logrotate.conf', result: 'success' },
     ], disks: [{ mount: '/', total: 107e9, used: 41e9 }], failed_services: [], updates: { count: 4, security: 0, reboot_required: false },
     users: [{ name: 'root', tty: 'pts/0', since: 'today 09:12', from: '192.0.2.5' }],
@@ -177,10 +179,10 @@ export function startDemo() {
   }
   for (const n of store.all('nodes')) evaluate(n); // the example warnings also show on the Alerts page
   emitEvent('new_port', { key: 'demo:port', title: 'New open port on code-server: 5000', message: 'python3 now listens on 0.0.0.0:5000. If you did not expect this, check what started it.', severity: 'warning', node_id: 'code-server' });
-  emitEvent('attack_blocked', { key: 'demo:crowdsec', title: 'CrowdSec (demo): 37 new address(es) blocked yesterday', message: 'Most for: ssh-bf (21), http-probing (12), http-crawl-non_statics (4). Nothing to do — CrowdSec blocked them.', severity: 'info' });
+  emitEvent('attack_blocked', { key: 'demo:crowdsec', title: 'CrowdSec (demo): 37 new address(es) blocked yesterday', message: 'Most for: ssh-bf (21), http-probing (12), http-crawl-non_statics (4). Nothing to do - CrowdSec blocked them.', severity: 'info' });
   emitEvent('new_login', { title: 'demo logged in to Atlas from a new address', message: '192.0.2.5. If this was not you, change your password in Settings → Users & Access.', severity: 'info' });
   for (const s of store.all('sources')) setSourceState(s.id, { status: 'ok', last_run: now(), duration_ms: 640, summary: DEMO_SUMMARY[s.kind] || '12 containers', error: null });
-  emitEvent('item_missing', { key: 'demo:attention', title: 'dns is slow', message: 'Answers take about 800 ms — usually under 100 ms.', severity: 'warning', node_id: 'dns' });
+  emitEvent('item_missing', { key: 'demo:attention', title: 'dns is slow', message: 'Answers take about 800 ms - usually under 100 ms.', severity: 'warning', node_id: 'dns' });
   setInterval(tick, 5000);
   setInterval(flowTick, 2600);
 }

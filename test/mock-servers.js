@@ -24,6 +24,8 @@ export function startMock() {
       if (r === '/nodes/pve1/status') return json(res, 200, { data: { cpuinfo: { model: 'Test CPU' }, memory: { total: 3.2e10 } } });
       let m = r.match(/^\/nodes\/pve1\/(lxc|qemu)\/(\d+)\/config$/);
       if (m) return json(res, 200, { data: { description: m[2] === '101' ? 'Web server\n' : '', rootfs: `local-lvm:vm-${m[2]}-disk-0,size=8G`, ...(m[2] === '101' ? { mp0: '/mnt/media,mp=/media', dev0: '/dev/dri/renderD128' } : {}), net0: `name=eth0,ip=192.0.2.${m[2] % 250}/24` } });
+      m = r.match(/^\/nodes\/pve1\/qemu\/(\d+)\/status\/current$/);
+      if (m) return json(res, 200, { data: { status: 'running', qmpstatus: (state.qmp || {})[m[1]] || 'running' } });
       m = r.match(/^\/nodes\/pve1\/lxc\/(\d+)\/interfaces$/);
       if (m) return json(res, 200, { data: [{ name: 'lo', inet: '127.0.0.1/8' }, { name: 'eth0', inet: `192.0.2.${Number(m[1]) % 250}/24` }] });
       return json(res, 404, { data: null });

@@ -1,4 +1,4 @@
-# Homelab Atlas — container image
+# Homelab Atlas - container image
 FROM node:22-alpine
 
 # git: optional "save every change as a git commit" feature. tini: clean shutdown.
@@ -14,7 +14,7 @@ COPY agent ./agent
 COPY LICENSE README.md ./
 
 # /data   = your homelab map (YAML files, can be a private git repo)
-# /config = secrets (encrypted), users, logs, metrics — back this up, never publish it
+# /config = secrets (encrypted), users, logs, metrics - back this up, never publish it
 RUN mkdir -p /data /config /app/.demo && chown -R node:node /data /config /app/.demo
 
 ENV NODE_ENV=production \

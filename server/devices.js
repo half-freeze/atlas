@@ -1,5 +1,5 @@
 // Devices seen on the network (from Pi-hole and, later, other sources). These are NOT all put on the
-// map — a home has dozens of phones, TVs and plugs. They are listed on the Devices page, matched to
+// map - a home has dozens of phones, TVs and plugs. They are listed on the Devices page, matched to
 // map items by IP, and Atlas tells you when one it has never seen before turns up.
 //
 // Kept in <config>/devices.json because it changes all the time and says a lot about the household.

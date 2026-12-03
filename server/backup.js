@@ -22,7 +22,7 @@ function addr(n) {
 export function exportMarkdown() {
   const s = store.settings();
   const cats = Object.fromEntries(store.all('categories').map(c => [c.id, c.name]));
-  const out = [`# ${s.general?.name || 'Homelab'} — map`, '', `Exported by Homelab Atlas on ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC. No passwords or keys are included.`, ''];
+  const out = [`# ${s.general?.name || 'Homelab'} - map`, '', `Exported by Homelab Atlas on ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC. No passwords or keys are included.`, ''];
   const line = (n, depth) => {
     const bits = [n.vmid, n.type_id, addr(n) && `address: ${addr(n)}`, n.access && `reach: ${n.access}`, cats[n.category_id] && !n.parent_id && `category: ${cats[n.category_id]}`, getLive(n.id)?.status && `status: ${getLive(n.id).status}`].filter(Boolean).join('; ');
     out.push(`${'  '.repeat(depth)}- **${n.name}** (${bits})${n.description ? `. ${n.description.replace(/\s+/g, ' ')}` : ''}`);
@@ -37,7 +37,7 @@ export function exportMarkdown() {
   const flows = store.all('flows');
   if (flows.length) { out.push('', '## Workflows', ''); for (const f of flows) out.push(`- **${f.name}** (${f.trigger || 'manual'}): ${(f.steps || []).map(st => st.title || store.get('nodes', st.node_id)?.name).join(' → ')}`); }
   const tasks = listTasks();
-  if (tasks.length) { out.push('', '## Tasks', ''); for (const t of tasks) out.push(`${t.number}. [${t.status === 'done' ? 'x' : ' '}] ${t.title}${t.status === 'doing' || t.status === 'blocked' ? ` (${t.status})` : ''}${t.owner ? ` — ${t.owner}` : ''}${t.due ? ` — due ${t.due}` : ''}`); }
+  if (tasks.length) { out.push('', '## Tasks', ''); for (const t of tasks) out.push(`${t.number}. [${t.status === 'done' ? 'x' : ' '}] ${t.title}${t.status === 'doing' || t.status === 'blocked' ? ` (${t.status})` : ''}${t.owner ? ` - ${t.owner}` : ''}${t.due ? ` - due ${t.due}` : ''}`); }
   return out.join('\n') + '\n';
 }
 

@@ -41,10 +41,10 @@ export async function openItem(id, { onAsk } = {}) {
     <div class="db">
       <div class="row" style="gap:8px">${statusDot(n.live?.status, true)}<b>${esc(STATUS_LABEL[n.live?.status] || 'Unknown')}</b><span class="mut">${esc(n.live?.reason || '')}</span></div>
       ${n.missing_since ? `<div class="hint err">${icon('warn')} No longer found by its source since ${when(n.missing_since)}. It stays until you remove it.</div>` : ''}
-      ${n.confirmed === false ? `<div class="hint">${icon('star')}<div><b>AI guess — is this okay?</b><br>Found ${ago(n.added_on)}. Confirmed automatically in ${daysLeft(n)} days if you do nothing.${w ? `<div class="row" style="margin-top:8px"><button class="btn pri sm" data-act="confirm">${icon('check', 15)} Confirm</button><button class="btn sm" data-act="edit">Edit</button><button class="btn sm danger" data-act="reject">Reject</button></div>` : ''}</div></div>` : ''}
+      ${n.confirmed === false ? `<div class="hint">${icon('star')}<div><b>AI guess - is this okay?</b><br>Found ${ago(n.added_on)}. Confirmed automatically in ${daysLeft(n)} days if you do nothing.${w ? `<div class="row" style="margin-top:8px"><button class="btn pri sm" data-act="confirm">${icon('check', 15)} Confirm</button><button class="btn sm" data-act="edit">Edit</button><button class="btn sm danger" data-act="reject">Reject</button></div>` : ''}</div></div>` : ''}
       <div class="sec-h">Uptime</div><div id="uptime-box" class="mut">Loading…</div>
       <div class="sec-h">Addresses</div>
-      <div class="kv">${(n.endpoints || []).map(e => { const a = e.url || [e.host, e.port].filter(Boolean).join(':'); return `<div class="kvc wide"><div class="k">${esc(e.kind === 'vpn' ? 'VPN / Tailscale' : e.kind === 'public' ? 'Public' : 'Home network')}${e.probe === false ? ' · not checked' : ''}</div><div class="v row" style="gap:6px">${e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(a)}</a>` : esc(a || '—')}${a ? copyBtn(a) : ''}</div></div>`; }).join('') || '<div class="mut">No address yet. Add one with Edit so Atlas can check it is up.</div>'}</div>
+      <div class="kv">${(n.endpoints || []).map(e => { const a = e.url || [e.host, e.port].filter(Boolean).join(':'); return `<div class="kvc wide"><div class="k">${esc(e.kind === 'vpn' ? 'VPN / Tailscale' : e.kind === 'public' ? 'Public' : 'Home network')}${e.probe === false ? ' · not checked' : ''}</div><div class="v row" style="gap:6px">${e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(a)}</a>` : esc(a || '-')}${a ? copyBtn(a) : ''}</div></div>`; }).join('') || '<div class="mut">No address yet. Add one with Edit so Atlas can check it is up.</div>'}</div>
       ${n.live?.probe_ms != null ? `<div class="mut" style="margin-top:6px;font-size:12.5px">Last check answered in ${n.live.probe_ms} ms · ${ago(n.live.checked_at)}</div>` : ''}
       ${m.cpu != null || m.mem_max || m.disk_max ? `<div class="sec-h">Load</div>
         ${m.cpu != null ? `<div class="mut">CPU ${Math.round(m.cpu * 100)}%</div><div class="bar"><b style="width:${Math.min(100, m.cpu * 100)}%"></b></div>` : ''}
@@ -76,7 +76,7 @@ export async function openItem(id, { onAsk } = {}) {
       if (a.dataset.act === 'link') linkForm(id);
       if (a.dataset.act === 'task') { const { taskForm } = await import('./tasks.js'); taskForm(null, { node_ids: [id] }); }
       if (a.dataset.act === 'ask') { closeDrawer(); onAsk?.(id); document.dispatchEvent(new CustomEvent('ask-about', { detail: id })); }
-      if (a.dataset.act === 'delete') { if (await confirmBox(`Remove ${n.name} from the map? ${n.source_id ? 'Its source may add it again on the next scan — use Reject to stop that.' : ''}`, { ok: 'Remove', danger: true })) { await api(`/api/nodes/${id}`, { method: 'DELETE' }); closeDrawer(); toast('Removed'); loadState(); } }
+      if (a.dataset.act === 'delete') { if (await confirmBox(`Remove ${n.name} from the map? ${n.source_id ? 'Its source may add it again on the next scan - use Reject to stop that.' : ''}`, { ok: 'Remove', danger: true })) { await api(`/api/nodes/${id}`, { method: 'DELETE' }); closeDrawer(); toast('Removed'); loadState(); } }
     } catch (err) { showError(err); }
   };
   try {
@@ -95,6 +95,8 @@ function agentSection(a) {
       <div class="kvc"><div class="k">Updates</div><div class="v">${a.updates?.count ? `${a.updates.count} waiting${a.updates.security ? ` (${a.updates.security} security)` : ''}` : 'up to date'}${a.updates?.reboot_required ? ' · restart needed' : ''}</div></div>
       <div class="kvc"><div class="k">Logged in</div><div class="v">${(a.users || []).length ? a.users.map(u => esc(`${u.name}${u.from ? ` from ${u.from}` : ''}`)).join(', ') : 'nobody'}</div></div>
       <div class="kvc wide"><div class="k">Open to the network (${open.length})</div><div class="v mono" style="font-size:12px">${open.length ? open.map(p => esc(`${p.port}${p.process ? ` ${p.process}` : ''}`)).join(' · ') : 'none'}</div></div>
+      ${(a.disk_ids || []).length ? `<div class="kvc wide"><div class="k">Disks - connected since</div><div class="v" style="font-size:12.5px">${a.disk_ids.map(d => `<div class="sched${d.reconnected ? ' bad' : ''}"><b>${esc(d.dev)}</b> <span class="mut">${esc(d.id)}</span><div class="mut">${d.since ? new Date(d.since * 1000).toLocaleString() : '-'}${d.reconnected ? ' · <span class="err-t">connected again after the machine started - it dropped and came back</span>' : ''}</div></div>`).join('')}</div></div>` : ''}
+      ${(a.kernel_errors || []).length ? `<div class="kvc wide"><div class="k">Kernel messages about disks, USB, memory (last 24 h, newest last)</div><div class="v"><pre class="mono uplog" style="margin:0;max-height:200px">${esc(a.kernel_errors.slice(-15).map(e => `${e.time ? String(e.time).replace('T', ' ').slice(0, 19) + '  ' : ''}${e.msg}`).join('\n'))}</pre></div></div>` : ''}
       ${(a.schedules || []).length ? `<div class="kvc wide"><div class="k">Scheduled jobs (${a.schedules.length})</div><div class="v" style="font-size:12.5px">${a.schedules.map(j => { const bad = j.result && !/^(success|0)$/i.test(j.result); const nx = j.next && j.next !== 'n/a' ? j.next : ''; return `<div class="sched${bad ? ' bad' : ''}"><b>${esc(j.name)}</b> <span class="mut">${esc(j.kind === 'timer' ? 'timer' : j.kind === 'task' ? 'task' : 'cron')} · ${esc(j.schedule || '')}${nx ? ` · next ${esc(nx)}` : ''}${bad ? ` · <span class="err-t">last run failed (${esc(j.result)})</span>` : ''}</span>${j.command ? `<div class="mono mut" style="font-size:11.5px;word-break:break-all">${esc(j.command)}</div>` : ''}</div>`; }).join('')}</div></div>` : ''}
       ${(a.containers || []).length ? `<div class="kvc wide"><div class="k">Containers (${a.containers.length})</div><div class="v" style="font-size:12.5px">${a.containers.map(c => `<span class="${c.state === 'running' ? '' : 'mut'}">${esc(c.name)}</span>`).join(' · ')}</div></div>` : ''}
     </div>`;
@@ -120,11 +122,11 @@ export function nodeForm(n = null, defaults = {}) {
       <div class="row"><label class="f grow">Type<select class="in" name="type_id">${options(types, v.type_id)}</select></label>
         <label class="f grow">Category<select class="in" name="category_id">${options(S.data.categories, v.category_id)}<option value="__new">+ New category…</option></select></label></div>
       <label class="f hide" id="newcat">New category name<input class="in" name="new_category" placeholder="e.g. Gaming"></label>
-      <div class="row"><label class="f grow">Runs inside<span class="h">The VM, LXC or host this lives in.</span><select class="in" name="parent_id">${options(parents, v.parent_id, '— nothing (top level) —')}</select></label>
+      <div class="row"><label class="f grow">Runs inside<span class="h">The VM, LXC or host this lives in.</span><select class="in" name="parent_id">${options(parents, v.parent_id, '- nothing (top level) -')}</select></label>
         <label class="f grow">ID (optional)<span class="h">e.g. CT 150 or VM 100</span><input class="in" name="vmid" value="${esc(v.vmid || '')}"></label></div>
       <div class="row"><label class="f grow">Who can reach it<select class="in" name="access">${options(S.data.lookups.access, v.access)}</select></label>
         <label class="f grow">Normally<select class="in" name="expected_state"><option value="running" ${v.expected_state !== 'stopped' ? 'selected' : ''}>Running</option><option value="stopped" ${v.expected_state === 'stopped' ? 'selected' : ''}>Stopped (don't alert)</option></select></label></div>
-      <div class="sec-h">Addresses <span class="mut" style="text-transform:none;letter-spacing:0;font-weight:400">— Atlas checks the first one every minute</span></div>
+      <div class="sec-h">Addresses <span class="mut" style="text-transform:none;letter-spacing:0;font-weight:400">- Atlas checks the first one every minute</span></div>
       <div id="eps">${eps.map(epRow).join('')}</div>
       <button type="button" class="btn sm" id="addep" style="margin-top:8px">${icon('plus', 14)} Another address</button>
       <div id="cf"></div>
@@ -155,7 +157,7 @@ export function nodeForm(n = null, defaults = {}) {
       const body = { name: f.name.value.trim(), type_id: f.type_id.value, category_id, parent_id: f.parent_id.value || null, vmid: f.vmid.value || null, access: f.access.value, expected_state: f.expected_state.value, description: f.description.value, fields,
         endpoints: [...m.el.querySelectorAll('.ep')].map(r => ({ id: r.dataset.id || undefined, kind: r.querySelector('[name=kind]').value, host: r.querySelector('[name=host]').value.trim() || null, port: r.querySelector('[name=port]').value || null, url: r.querySelector('[name=url]').value.trim() || null, probe: r.querySelector('[name=probe]').checked })).filter(x => x.host || x.url) };
       const out = n ? await api(`/api/nodes/${n.id}`, { method: 'PUT', body }) : await api('/api/nodes', { method: 'POST', body });
-      m.close(); toast(n ? 'Saved' : 'Added — it shows on the map'); await loadState(); openItem(out.id);
+      m.close(); toast(n ? 'Saved' : 'Added - it shows on the map'); await loadState(); openItem(out.id);
     } catch (err) { showError(err); }
   };
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Homelab Atlas — install or update without Docker, on Debian 12 / Ubuntu 22.04+ (LXC container or VM).
+# Homelab Atlas - install or update without Docker, on Debian 12 / Ubuntu 22.04+ (LXC container or VM).
 #
 # Run as root from inside the unzipped / cloned atlas folder:
 #     bash scripts/install.sh
@@ -167,6 +167,16 @@ EOF
 # The "Update now" button: Atlas (which runs as the user atlas, not root) only leaves a small
 # request file with the version; this root service notices it and runs atlas-update.
 install -m 0755 "$APP_DIR/scripts/update.sh" /usr/local/bin/atlas-update
+# Forgotten password: atlas-reset-password <name> (runs as the atlas user, then restarts Atlas).
+cat > /usr/local/bin/atlas-reset-password <<EOF
+#!/usr/bin/env bash
+# Set a new password for one Atlas account. Usage: atlas-reset-password [name]
+set -e
+set -a; . "$ENV_FILE"; set +a
+runuser -u atlas -- env ATLAS_DATA_DIR="\$ATLAS_DATA_DIR" ATLAS_CONFIG_DIR="\$ATLAS_CONFIG_DIR" "$(command -v node)" "$APP_DIR/scripts/reset-password.mjs" "\$@"
+if [ -n "\${1:-}" ]; then systemctl restart atlas; echo "Atlas restarted - log in with the new password."; fi
+EOF
+chmod 0755 /usr/local/bin/atlas-reset-password
 # shellcheck disable=SC1090
 CONF_DIR="$(. "$ENV_FILE"; echo "${ATLAS_CONFIG_DIR:-$STATE_DIR/config}")"
 cat > /etc/systemd/system/atlas-update.path <<EOF

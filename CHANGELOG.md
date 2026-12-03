@@ -1,6 +1,32 @@
 # Changelog
 
-## 0.8.1 — fixes from real use, and Update now
+## 0.8.2 - why it broke, and Scheduled Jobs
+
+- **Why a VM is down:** Atlas reads Proxmox's real VM state (`qmpstatus`). A VM that QEMU paused
+  (`io-error`: a disk it writes to stopped answering; `paused`, `prelaunch`, `guest-panicked`…) still
+  looks "running" in Proxmox's status - it is now **down**, and the alert says so:
+  *"TrueNAS (VM 100) - paused (io-error)"*.
+- **Evidence from the host** (atlas-agent **1.4.0**): kernel messages about disks, USB, file systems
+  and memory from the last 24 h, and when each disk was last connected (`/dev/disk/by-id`). A disk
+  whose entry was made again while the machine kept running **dropped and came back** (new alert;
+  a disk that is gone is a critical alert). Down alerts of things on that machine get this evidence
+  added (also when it arrives a minute later), the machine's panel shows it, and Ask Atlas gets it.
+- **Scheduled Jobs page** (left menu): every cron job, timer and Windows task - what it runs, when
+  (in plain words, also for systemd calendars), where, what it reaches, next and last run; failed
+  jobs first, tabs, machine filter, search.
+- **Update now:** the Proxmox command uses the full path (`pct exec <CT> -- /usr/local/bin/atlas-update`;
+  the short name is not found through `pct exec`); a **container number** box fills the command when
+  Atlas cannot find its own number.
+- **Forgotten password:** `atlas-reset-password <name>` in the Atlas machine sets a new password for
+  one account (asked twice) and restarts Atlas; other accounts stay.
+- **Change password** asks twice, can show what you typed, and says it is the Atlas web login.
+- **Dashboards:** widget changes show at once (no reload); a new, renamed or deleted dashboard shows in
+  the left menu at once; **Delete dashboard** button while editing.
+- "Changed … by" shows plain names (*Atlas (found it)*, *atlas_admin*) on one aligned line.
+- **Privacy check:** fails if any `.personal-denylist*` file is tracked, staged or anywhere in git
+  history, or not git-ignored; `.gitignore` covers `.personal-denylist*`.
+
+## 0.8.1 - fixes from real use, and Update now
 
 - **Update now** (Settings → System): installs the newest version from your repository with one
   click and reloads the page. The first time, one command (shown with a copy button, already filled
@@ -19,7 +45,7 @@
 - **Alerts clear themselves when the problem is gone:** an item found again closes its
   "no longer found" alert, and a failing check that a source stops reporting closes its alert.
 - **A Proxmox storage that goes offline** (e.g. NFS/SMB shares while the NAS is down) now shows as
-  *down* and then *is back* — it is no longer marked "no longer found".
+  *down* and then *is back* - it is no longer marked "no longer found".
 - **Update check** looks at both the newest release and the newest version tag, so a new tag
   without a release page is still found.
 - **Add a widget:** widgets that only make sense once (app tiles, clock, storage…) show *Added* and
@@ -29,14 +55,14 @@
 - Network & security: the "Reachable from the internet" card links to Sources and Help, and Help
   explains click by click how to add Cloudflare or mark an item Public.
 
-## 0.8.0 — learns by itself
+## 0.8.0 - learns by itself
 
 - **TrueNAS with one command** (SCALE 24.10+): Settings → Sources → *Connect TrueNAS with one
   command*. Paste it in System → Shell; it makes a user `atlas` that cannot log in, gives it the
   built-in READONLY_ADMIN role, makes its API key and sends it back with a one-time code.
 - **Scheduled jobs** (atlas-agent 1.3.0): systemd timers and cron jobs on Linux, Task Scheduler on
   Windows. The ones every system brings (apt-daily, logrotate…) are left out. A job whose last run
-  failed is a warning on the machine, and every job is suggested as a **workflow** — with the items
+  failed is a warning on the machine, and every job is suggested as a **workflow** - with the items
   its command talks to (by address or name), its next run and its last result.
 - **Workflows learned from your scripts:** `atlas-agent event "Job" "What happened" [done|failed] [item]`
   or `POST /api/activity`. Steps are grouped into runs; after 3 runs with the same steps the
@@ -52,7 +78,7 @@
   is now called *Cloudflare*.
 - Agent: `ATLAS_STATE_DIR` is honoured everywhere (the status file ignored it).
 
-## 0.7.0 — agents grown up
+## 0.7.0 - agents grown up
 
 - **Topology lines from Proxmox:** each VM/LXC is joined to the storage its disks and mount points
   live on, and GPU passthrough is drawn too.
@@ -97,7 +123,7 @@
 - **Version** under the name in the sidebar; **Settings → System** shows the newest version from
   your GitHub/Gitea repository (Check now), and how to update.
 - **Tasks:** groups (pick or type; filter by group; imported from a Group/Section column; MCP).
-- **Prayer times:** pick the city from a searchable list — country and calculation method fill in.
+- **Prayer times:** pick the city from a searchable list - country and calculation method fill in.
   Fixed the "HTTP 302" error from the prayer-times service.
 - App tiles that need a key show an **Add the key** button that opens the tile's settings; a new
   key is used at once.
@@ -128,7 +154,7 @@
   (Open WebUI → Ollama), when those apps are on the map.
 - Settings home: every tile has the same shape and height.
 
-## 0.6.5 — a tidier map
+## 0.6.5 - a tidier map
 
 - **Well-known apps sort themselves:** new items that would land in "New / unsorted" go to the
   default category for a known app (Jellyfin, the *arr apps, Pi-hole, Immich, Ollama, Coolify,
@@ -158,20 +184,20 @@
   `http://` LAN address (browsers only allow the modern clipboard on https). They now fall back
   to the older copy method.
 
-## 0.6.1 — updates show at once
+## 0.6.1 - updates show at once
 
 - Fix: after an update the browser kept showing the old version, because the offline cache
   never changed its name. The service worker now carries the Atlas version, loads app files from
   the network first (the cache is only for when Atlas can't be reached) and reloads the page once
   when a new version takes over. App files (HTML, JS, CSS) are always re-checked.
 
-## 0.6.0 — one-command setup
+## 0.6.0 - one-command setup
 
 - **Connect Proxmox with one command** (Settings → Sources): Atlas makes a one-time command; pasted
   in the Proxmox host Shell it makes the read-only user `atlas@pve` (PVEAuditor), its API token, and
   sends them back. Optional: installs the atlas-agent on the host in the same go. Codes are random,
   single-use, valid 60 minutes, stored only as a hash; wrong codes are rate-limited per IP.
-- **Set up an agent with one command** (Settings → Agents) for any Linux / Docker machine — no
+- **Set up an agent with one command** (Settings → Agents) for any Linux / Docker machine - no
   token to copy.
 - **Docker containers from the agent become items** under their machine, with image, state,
   published ports (as an address to open) and an unhealthy / restarting check. Removed containers
@@ -180,7 +206,7 @@
 - atlas-agent 1.1.0 (Linux and Windows) also reports container ports.
 - New setting `ATLAS_PUBLIC_URL`.
 
-## 0.5.0 — tasks and import
+## 0.5.0 - tasks and import
 
 - **Tasks:** a numbered to-do list next to the map (`data/tasks.yaml`). Insert at any number
   (the rest move down), done tasks stay in place, link tasks to items, due dates, owners, notes.
@@ -189,17 +215,17 @@
   up to date.
 - **CSV import** of items (inventory sheet) and tasks (to-do sheet): recognises common column
   names, previews what it will add, skips what is already there.
-- **File formats as JSON Schema** in `schemas/`, and `npm run validate` to check a data folder —
+- **File formats as JSON Schema** in `schemas/`, and `npm run validate` to check a data folder -
   it also refuses keys or passwords written into `sources.yaml`.
 - **docs/collectors.md:** how to write a new source, with a test.
 - README: reach Atlas from anywhere with Tailscale Serve (LXC and Docker).
 
-## 0.4.0 — machines and security
+## 0.4.0 - machines and security
 
 - **atlas-agent** for machines with no API: a readable bash script for Linux (systemd) and a
   PowerShell script for Windows, installed with one line from **Settings → Agents → Add a
   machine**. Every minute it reports CPU, memory, disks, failed services, Docker containers,
-  pending updates, logged-in users and open ports. It only reports — Atlas cannot command it.
+  pending updates, logged-in users and open ports. It only reports - Atlas cannot command it.
   - Machines Atlas already knows (same name or IP) get the details; new ones arrive as AI guesses.
   - Checks: disks, failed services, security updates, restart needed, unhealthy containers, and a
     heartbeat (no report for 3 minutes → agent check fails; agent-only machines show as down).
@@ -209,10 +235,10 @@
   open ports per machine, who is logged in to Atlas and to machines, devices, security events.
 - A login to Atlas from a new address is reported.
 
-## 0.3.0 — agents and apps
+## 0.3.0 - agents and apps
 
 - **MCP endpoint** at `/api/mcp` (Streamable HTTP): AI agents read the live map with an Atlas API
-  token — `map_summary`, `search_items`, `get_item`, `list_alerts`, `list_workflows`,
+  token - `map_summary`, `search_items`, `get_item`, `list_alerts`, `list_workflows`,
   `list_devices`, `report_workflow_step`; with a *propose* token also `propose_item` and
   `propose_link`, which land as AI guesses. Settings → Users & access shows how to connect.
 - **Workflow runs:** every reported step is kept (last 30 runs per workflow), **Runs** shows the
@@ -224,11 +250,11 @@
   meals, Grocy shopping list, Sonarr/Radarr download queue. Keys are stored encrypted.
 - Fix: a tile whose app was unreachable could fail instead of showing "not reachable · retrying".
 
-## 0.2.0 — more sources and checks
+## 0.2.0 - more sources and checks
 
 - **New sources** (all read-only): **TrueNAS** (pools, shares, apps, sync/replication/snapshot
   jobs), **Coolify** (servers, apps, services, databases), **Tailscale** (devices, 100.x addresses,
-  key expiry — with a truly read-only OAuth client), **Cloudflare Tunnel** (tunnels, public
+  key expiry - with a truly read-only OAuth client), **Cloudflare Tunnel** (tunnels, public
   hostnames, Cloudflare Access), **Pi-hole 6** (devices on the network).
 - **One item, many sources:** a thing seen by two systems keeps one map item with both sets of
   details (e.g. a Proxmox guest gets its Tailscale address and its public Cloudflare hostname).
@@ -245,30 +271,30 @@
 - Fixes: stricter detection of Proxmox and TrueNAS (other web apps were sometimes taken for them),
   the item panel now closes when you go to another page, only one menu item is highlighted.
 
-## 0.1.0 — first release
+## 0.1.0 - first release
 
 The foundation.
 
-- **Map** — Groups view (by category, with Outside / Network / Server / Hardware rows) and
+- **Map** - Groups view (by category, with Outside / Network / Server / Hardware rows) and
   Topology view (lines for public paths, inside-the-server, storage, VPN and GPU). Search,
   zoom, pinch, hover and tap for details.
-- **Workflows** — show how work moves through your homelab step by step; replay on the map,
+- **Workflows** - show how work moves through your homelab step by step; replay on the map,
   live highlight when a workflow runs.
-- **Discovery** — Proxmox VE (nodes, VMs, containers, storage, backup jobs, tags, notes) and
+- **Discovery** - Proxmox VE (nodes, VMs, containers, storage, backup jobs, tags, notes) and
   Docker / Portainer. New items show as **AI guess** until you confirm them, auto-confirmed after
   14 days with a reminder on day 7.
-- **Health checks** — HTTP and TCP checks every minute, slow / down / unreachable / stopped,
+- **Health checks** - HTTP and TCP checks every minute, slow / down / unreachable / stopped,
   planned downtime windows, uptime bars.
-- **Alerts** — ntfy, Telegram, Discord, Slack, Gotify, Pushover, email, webhook, Apprise;
+- **Alerts** - ntfy, Telegram, Discord, Slack, Gotify, Pushover, email, webhook, Apprise;
   quiet hours and repeat limits.
-- **Ask Atlas** — chat with your map using Ollama, any OpenAI-compatible server, Anthropic or
+- **Ask Atlas** - chat with your map using Ollama, any OpenAI-compatible server, Anthropic or
   Gemini. Suggested changes are only saved when you press Apply.
-- **Dashboards** — PC and tablet dashboards with widgets (status, services, clock & weather,
+- **Dashboards** - PC and tablet dashboards with widgets (status, services, clock & weather,
   prayer times, storage, server load, uptime, custom API tile and more); kiosk mode with page
   rotation, night dimming and lite mode.
-- **Settings** — everything is set from the web page: sources, notifications, AI, health,
+- **Settings** - everything is set from the web page: sources, notifications, AI, health,
   users & tokens, data & git, backup & restore, System log with plain-language hints, Audit log.
-- **Data** — plain YAML files, optional git history of every change, Markdown and CSV export.
-- **PWA** — install on PC, iPad, Android and iPhone.
-- **Install your way** — one-command Proxmox LXC script (`scripts/proxmox-lxc.sh`), `install.sh`
+- **Data** - plain YAML files, optional git history of every change, Markdown and CSV export.
+- **PWA** - install on PC, iPad, Android and iPhone.
+- **Install your way** - one-command Proxmox LXC script (`scripts/proxmox-lxc.sh`), `install.sh`
   for any Debian/Ubuntu machine (systemd service, no Docker), Docker Compose, or `npm run demo`.

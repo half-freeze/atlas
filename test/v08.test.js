@@ -37,7 +37,7 @@ after(() => { more.close(); fs.rmSync(tmp, { recursive: true, force: true }); })
 const machine = (name, ip, extra = {}) => {
   const tok = auth.createToken({ name, role: 'agent' });
   const user = { id: tok.id, name: tok.name, role: 'agent', actor: `token:${name}` };
-  const base = { hostname: name, platform: 'linux', kind: 'lxc', ips: [ip], os: 'Debian 12', agent_version: '1.3.0', ...extra };
+  const base = { hostname: name, platform: 'linux', kind: 'lxc', ips: [ip], os: 'Debian 12', agent_version: agent.AGENT_LATEST, ...extra };
   return { user, base, send: (more = {}) => agent.ingestReport(user, { ...base, ...more }, ip) };
 };
 
@@ -257,4 +257,83 @@ test('update: copyable commands for the repository; Update now only after root c
   assert.equal(p.state, 'failed');
   assert.ok(p.log.includes('ERROR: boom') && !p.log.includes('\x1b'));
   delete process.env.ATLAS_ETC_DIR; delete process.env.ATLAS_UNIT_DIR;
+});
+
+test('Scheduled Jobs page: what, when (plain words), where, what it reaches; old agents named', () => {
+  assert.equal(flows.calendarText('Sun *-*-* 07:30:00'), 'every Sunday at 07:30');
+  assert.equal(flows.calendarText('Mon..Fri *-*-* 22:00:00'), 'on weekdays at 22:00');
+  assert.equal(flows.calendarText('*-*-01 03:00:00'), 'on day 1 of every month at 03:00');
+  assert.equal(flows.calendarText('OnBootUSec 5min'), '5min after the machine starts');
+  assert.equal(flows.cronText('*/15 * * * *'), 'every 15 minutes');
+  const m = machine('jobbox', '192.0.2.71');
+  m.send({ schedules: [
+    { kind: 'timer', name: 'photo-copy.timer', schedule: 'Mon..Fri *-*-* 22:00:00', command: 'rsync -a /srv/p 192.0.2.30:/tank', next: 'today 22:00', result: 'exit-code' },
+    { kind: 'cron', name: 'crontab of root', schedule: '*/15 * * * *', user: 'root', command: 'curl -fsS https://hc.example.com/ping/x' },
+    { kind: 'timer', name: 'logrotate.timer', schedule: 'daily', result: 'success' },
+  ] });
+  machine('oldbox', '192.0.2.72', { agent_version: '1.2.0' }).send();
+  const r = flows.scheduleList();
+  const mine = r.jobs.filter(j => j.node_name === 'jobbox');
+  assert.equal(mine.length, 2, 'system timer left out');
+  const copy = mine.find(j => j.kind === 'timer');
+  assert.equal(copy.when, 'on weekdays at 22:00');
+  assert.equal(copy.failed, true);
+  assert.deepEqual(copy.reaches.map(t => t.id), ['nas']);
+  assert.equal(r.jobs[0].failed, true, 'failed jobs first');
+  const ping = mine.find(j => j.kind === 'cron');
+  assert.equal(ping.title, 'Web call to hc.example.com');
+  assert.equal(ping.when, 'every 15 minutes');
+  assert.deepEqual(ping.outside, ['hc.example.com']);
+  assert.ok(r.old_agents.some(o => o.name === 'oldbox'));
+});
+
+test('incident evidence: a VM paused in io-error is down with the reason; host kernel errors and a re-connected disk go with the alert', async () => {
+  const { startMock } = await import('./mock-servers.js');
+  const health = await import('../server/health.js');
+  const pm = await startMock();
+  try {
+    pm.state.guests.push({ vmid: 100, name: 'storage-vm', type: 'qemu', node: 'pve1', status: 'running', cpu: 0, mem: 1e9, maxmem: 8e9 });
+    pm.state.qmp = { 100: 'io-error' };
+    const src = store.create('sources', { id: 'pvq', kind: 'proxmox', name: 'PVQ', url: pm.url, token_id: 'atlas@pve!ro', verify_tls: false }, A);
+    secrets.setSecret('source:pvq:token_secret', 'SECRET123');
+    const st = await collectors.runSource(src, { manual: true });
+    assert.equal(st.status, 'ok', st.error);
+    const vm = store.find('nodes', n => n.source_id === 'pvq' && n.source_ref === 'pve1/100');
+    const host = store.find('nodes', n => n.source_id === 'pvq' && n.source_ref === 'node/pve1');
+    // The agent on the host saw the USB disk drop.
+    const tok = auth.createToken({ name: 'pve1-agent', role: 'agent' });
+    const user = { id: tok.id, name: tok.name, role: 'agent', actor: 'token:pve1-agent' };
+    store.update('nodes', host.id, { agent_source: `agent-${tok.id}` }, A);
+    const nowS = Math.floor(Date.now() / 1000);
+    const base = { hostname: 'pve1', platform: 'linux', kind: 'host', ips: ['192.0.2.250'], agent_version: '1.4.0', uptime: 86400 * 40 };
+    agent.ingestReport(user, { ...base, disk_ids: [{ id: 'ata-BIG14T_X', dev: 'sda', since: nowS - 86400 * 40 }, { id: 'usb-SMALL4T_Y-0:0', dev: 'sdc', since: nowS - 3600 }] }, '192.0.2.250');
+    const iso = new Date(Date.now() - 10 * 60000).toISOString();
+    const r = agent.ingestReport(user, { ...base, kernel_errors: [{ time: iso.replace(/:(\d\d)\.\d+Z$/, ':$1+0000'), msg: 'sd 9:0:0:0: [sdc] Synchronize Cache(10) failed: Result: hostbyte=DID_ERROR' }],
+      disk_ids: [{ id: 'ata-BIG14T_X', dev: 'sda', since: nowS - 86400 * 40 }, { id: 'usb-SMALL4T_Y-0:0', dev: 'sdc', since: nowS - 60 }] }, '192.0.2.250');
+    assert.equal(r.item, host.id);
+    const live = state.getLive(host.id).agent;
+    assert.equal(live.disk_ids.find(d => d.dev === 'sdc').reconnected, true);
+    assert.equal(live.disk_ids.find(d => d.dev === 'sda').reconnected, false);
+    assert.ok(alerts.alertHistory(50).some(x => x.event === 'disk_reconnected' && /sdc/.test(x.title)), 'disk dropped and came back alert');
+    assert.ok(live.kernel_errors[0].time.endsWith('+00:00'), 'time zone made readable');
+    // The VM: down, with the word and the host evidence.
+    const c = health.computeStatus(vm);
+    assert.equal(c.status, 'down');
+    assert.match(c.reason, /paused \(io-error\) - a disk it writes to stopped answering/);
+    health.recompute(vm.id);
+    const a = alerts.alertHistory(50).find(x => x.event === 'node_down' && x.node_id === vm.id);
+    assert.equal(a.title, 'storage-vm (VM 100) - paused (io-error)', 'the reason is in the title');
+    // The VM went down before the host's agent reported; its next report adds the evidence.
+    agent.ingestReport(user, { ...base, kernel_errors: [{ time: iso.replace(/:(\d\d)\.\d+Z$/, ':$1+0000'), msg: 'sd 9:0:0:0: [sdc] Synchronize Cache(10) failed: Result: hostbyte=DID_ERROR' }],
+      disk_ids: [{ id: 'ata-BIG14T_X', dev: 'sda', since: nowS - 86400 * 40 }, { id: 'usb-SMALL4T_Y-0:0', dev: 'sdc', since: nowS - 60 }] }, '192.0.2.250');
+    await new Promise(r2 => setTimeout(r2, 20));
+    const open = alerts.activeAlerts().find(x => x.key === `down:${vm.id}`);
+    assert.match(open.message, /DID_ERROR/);
+    assert.match(open.message, /usb-SMALL4T_Y-0:0 \(sdc\) was connected again/);
+    assert.match(health.hostEvidence(store.get('nodes', vm.id)), /^On pve1 \(the host\):/);
+    // Back to running: it is up again.
+    pm.state.qmp = {};
+    await collectors.runSource(store.get('sources', 'pvq'), { manual: true });
+    assert.notEqual(health.computeStatus(store.get('nodes', vm.id)).status, 'down');
+  } finally { pm.server?.close?.(); pm.close?.(); }
 });

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Homelab Atlas — one-command Proxmox setup. Atlas shows you this command (Settings → Sources →
+# Homelab Atlas - one-command Proxmox setup. Atlas shows you this command (Settings → Sources →
 # "Connect Proxmox with one command"). Paste it in the Proxmox host Shell, as root:
 #
 #   curl -fsSL http://<atlas>:8080/setup/proxmox.sh | bash -s -- http://<atlas>:8080 pve_xxxxxxxx

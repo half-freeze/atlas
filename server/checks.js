@@ -91,7 +91,7 @@ export function evaluate(node) {
     for (const sev of ['warning', 'critical']) {
       const key = `${base}:${sev}`;
       if (!c.ok && c.severity === sev) {
-        if (!isActive(key)) emitEvent(c.event, { key, title: `${node.name} — ${c.label}: ${c.detail}`, message: c.help || '', severity: sev, node_id: node.id });
+        if (!isActive(key)) emitEvent(c.event, { key, title: `${node.name} - ${c.label}: ${c.detail}`, message: c.help || '', severity: sev, node_id: node.id });
       } else resolveAlert(key);
     }
   }

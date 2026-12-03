@@ -1,4 +1,4 @@
-// "Is there a newer Atlas?" — asks the releases page of the repository you install from (GitHub or
+// "Is there a newer Atlas?" - asks the releases page of the repository you install from (GitHub or
 // Gitea/Forgejo), once every 12 hours at most. Atlas itself never replaces its own files: on an
 // install made with install.sh, "Update now" only leaves a request file with the wanted version,
 // and a root systemd service (atlas-update.path → atlas-update) does the update from the
@@ -46,7 +46,7 @@ export function installInfo() {
       // Inside the Atlas machine (Proxmox: the container's Console).
       inside: locked ? 'atlas-update' : first,
       // From the Proxmox host Shell.
-      host: (locked ? `pct exec ${ctid || '<CT number>'} -- atlas-update` : first ? `pct exec ${ctid || '<CT number>'} -- bash -c "${first}"` : null),
+      host: (locked ? `pct exec ${ctid || '<CT number>'} -- /usr/local/bin/atlas-update` : first ? `pct exec ${ctid || '<CT number>'} -- bash -c "${first}"` : null),
       docker: 'docker compose pull && docker compose up -d',
     },
   };

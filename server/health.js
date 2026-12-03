@@ -66,7 +66,9 @@ export function computeStatus(node) {
   }
   if (l.source_status === 'idle') return { status: 'stopped', reason: 'Not connected right now' };
   if (node.expected_state === 'sometimes' && !l.probe_ok && l.source_status !== 'running') return { status: 'stopped', reason: 'Comes and goes (not checked)' };
-  if (l.source_status === 'stopped') return expectedStopped ? { status: 'stopped', reason: 'Stopped on purpose' } : { status: 'down', reason: 'Stopped (reported by its source)' };
+  // A paused VM (io-error…) is down even if it is "stopped on purpose" otherwise: it was meant to run.
+  if (l.source_status === 'stopped' && l.source_state) return { status: 'down', reason: l.source_reason || `Not running (${l.source_state})` };
+  if (l.source_status === 'stopped') return expectedStopped ? { status: 'stopped', reason: 'Stopped on purpose' } : { status: 'down', reason: l.source_reason || 'Stopped (reported by its source)' };
   if (l.probe_ok === false) {
     if ((l.fails || 0) < (h.failures_before_alert || 3)) return { status: 'degraded', reason: `Check failed (${l.fails}×): ${l.probe_error}` };
     return { status: 'down', reason: l.probe_error || 'Not answering' };
@@ -80,6 +82,25 @@ export function computeStatus(node) {
   return { status: 'unknown', reason: 'No status source yet (add an IP:port or a source that knows it)' };
 }
 
+/** Recent kernel errors and disks that dropped and came back on the machine this item runs on. */
+export function hostEvidence(node, minutes = 60) {
+  const seen = new Set();
+  for (let n = node; n && !seen.has(n.id); n = n.parent_id ? store.get('nodes', n.parent_id) : null) {
+    seen.add(n.id);
+    const a = getLive(n.id)?.agent;
+    if (!a) continue;
+    const since = Date.now() - minutes * 60000;
+    const errs = (a.kernel_errors || []).filter(e => { const t = Date.parse(e.time); return !(t < since); }).slice(-4);
+    const disks = (a.disk_ids || []).filter(d => d.reconnected);
+    if (!errs.length && !disks.length) return '';
+    return [`On ${n.name}${n.id === node.id ? '' : ' (the host)'}:`,
+      ...errs.map(e => `• kernel: ${e.time ? `${String(e.time).slice(11, 19)} ` : ''}${e.msg}`),
+      ...disks.map(d => `• disk ${d.id} (${d.dev}) was connected again at ${new Date(d.since * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} - after the machine started, so that disk (or its USB link) dropped and came back`),
+    ].join('\n');
+  }
+  return '';
+}
+
 /** Recalculate one node's status and raise/resolve alerts when it changes. */
 export function recompute(id) {
   const node = store.get('nodes', id);
@@ -91,7 +112,13 @@ export function recompute(id) {
   setLive(id, { status, reason, since: prev.status === status ? prev.since : new Date().toISOString() });
   const key = `down:${id}`;
   if (status === 'down' && !inMaintenance(node)) {
-    emitEvent('node_down', { key, title: `${node.name} is down`, message: reason, severity: 'critical', node_id: id });
+    // Say what is wrong in the title ("TrueNAS (VM 100) - paused (io-error)"), and add what the
+    // host's agent saw around that time, so a person or the AI can tell why.
+    const l = getLive(id) || {};
+    const what = l.source_state ? (l.source_state === 'paused' ? 'paused' : `paused (${l.source_state})`) : 'is down';
+    const title = `${node.name}${node.vmid ? ` (${node.vmid})` : ''}${l.source_state ? ` - ${what}` : ' is down'}`;
+    const ev = hostEvidence(node);
+    emitEvent('node_down', { key, title, message: `${reason}${ev ? `\n\n${ev}` : ''}`, severity: 'critical', node_id: id });
   } else if (prev.status === 'down' && status !== 'down') {
     emitEvent('node_up', { key, title: `${node.name} is back`, message: status === 'up' ? 'Answering again.' : reason, severity: 'info', node_id: id, resolve: true });
   }

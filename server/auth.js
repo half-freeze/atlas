@@ -1,5 +1,5 @@
 // Logins, sessions, API tokens and kiosk tokens.
-// Users, password hashes, sessions and token hashes live in <config>/ — never in the data folder or git.
+// Users, password hashes, sessions and token hashes live in <config>/ - never in the data folder or git.
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { config } from './config.js';

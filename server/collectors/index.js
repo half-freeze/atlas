@@ -1,7 +1,7 @@
 // Runs the collectors on their schedules and merges what they find into the map.
 //
 // Rules (see the design):
-//  * New thing found      → added straight away, confirmed: false ("AI guess — is this okay?"), one alert.
+//  * New thing found      → added straight away, confirmed: false ("AI guess - is this okay?"), one alert.
 //  * Thing gone           → marked missing_since, never deleted automatically.
 //  * Value changed        → updated, unless a person locked that field by editing it.
 //  * Proxmox Notes / Tags → become the description / category (Notes is the GUI editor).
@@ -51,7 +51,7 @@ export async function detect(url) {
     } catch { /* try next */ }
   }
   if (hints.length) return { kind: null, url: base, message: hints.join(' ') };
-  return { kind: null, url: base, message: 'Could not recognise this system. It may be off, the port may be wrong, or Atlas does not have a collector for it yet. Pick the kind below and fill in the key — Test connection then says what is wrong. Or add it by hand with + Add item on the map; Atlas will check it is up.' };
+  return { kind: null, url: base, message: 'Could not recognise this system. It may be off, the port may be wrong, or Atlas does not have a collector for it yet. Pick the kind below and fill in the key - Test connection then says what is wrong. Or add it by hand with + Add item on the map; Atlas will check it is up.' };
 }
 
 function ctxFor(source) {
@@ -92,7 +92,7 @@ async function scan(c, source, manual) {
   }
 }
 
-/** "Test connection" — read once without saving anything. */
+/** "Test connection" - read once without saving anything. */
 export async function testSource(source, secrets = {}) {
   const c = COLLECTORS[source.kind];
   const ctx = { source, log: logger(`collector:${source.kind}`), secret: (k) => secrets[k] ?? getSecret(`source:${source.id}:${k}`) };
@@ -192,7 +192,7 @@ export function mergeResult(source, items) {
       if (Object.keys(patch).length) node = store.update('nodes', node.id, patch, actor, `changed in ${source.name}`);
     }
     setLive(node.id, {
-      source_status: it.status, metrics: it.metrics || null, health: it.health || null, last_seen: now(),
+      source_status: it.status, source_reason: it.status_reason || null, source_state: it.state || null, metrics: it.metrics || null, health: it.health || null, last_seen: now(),
       checks_src: mergeChecks(getLive(node.id)?.checks_src, it.checks || [], source.id),
       ...(it.backup_covered !== undefined ? { last_backup: it.last_backup ?? null, backup_covered: !!it.backup_covered, backup_note: it.backup_note ?? null } : {}),
     }, { quiet: true });
@@ -217,7 +217,7 @@ export function mergeResult(source, items) {
   }
   if (added.length) {
     const names = added.slice(0, 6).map(n => n.name).join(', ') + (added.length > 6 ? ` and ${added.length - 6} more` : '');
-    emitEvent('new_item', { title: `${added.length} new item${added.length > 1 ? 's' : ''} found`, message: `${source.name} found: ${names}. They are on the map as "AI guess — is this okay?". Confirm, edit or reject them in AI guesses.`, severity: 'info' });
+    emitEvent('new_item', { title: `${added.length} new item${added.length > 1 ? 's' : ''} found`, message: `${source.name} found: ${names}. They are on the map as "AI guess - is this okay?". Confirm, edit or reject them in AI guesses.`, severity: 'info' });
     for (const n of added) enqueueDescribe(n.id);
   }
   for (const n of store.filter('nodes', x => x.source_id === source.id)) recompute(n.id);

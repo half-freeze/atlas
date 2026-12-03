@@ -30,7 +30,7 @@ export default {
       const body = await res.json().catch(() => null);
       if (body?.session) return true;
     } catch { /* try the web page */ }
-    // The admin page says "Pi-hole" — then it is Pi-hole, even if the API sits elsewhere.
+    // The admin page says "Pi-hole" - then it is Pi-hole, even if the API sits elsewhere.
     try {
       const { res } = await request(`${base}/admin/`, { raw: true, verifyTls: false, timeout: 5000 });
       const html = await res.text().catch(() => '');
@@ -49,12 +49,12 @@ export default {
     let login;
     try { login = await request(`${base}/api/auth`, { method: 'POST', json: { password: ctx.secret('password') }, verifyTls }); }
     catch (e) {
-      if (e.status === 401) throw new Error('Pi-hole refused the app password — HTTP 401. Make a new app password and paste it again.');
-      if (e.status === 404) throw new Error(`No Pi-hole 6 API at ${base}/api — is this Pi-hole 6? (Pi-hole 5 is not supported; update with: pihole -up)`);
+      if (e.status === 401) throw new Error('Pi-hole refused the app password - HTTP 401. Make a new app password and paste it again.');
+      if (e.status === 404) throw new Error(`No Pi-hole 6 API at ${base}/api - is this Pi-hole 6? (Pi-hole 5 is not supported; update with: pihole -up)`);
       throw e;
     }
         const sid = login.data?.session?.sid;
-    if (!sid) throw new Error('Pi-hole did not accept the app password (no session) — HTTP 401');
+    if (!sid) throw new Error('Pi-hole did not accept the app password (no session) - HTTP 401');
     const headers = { 'X-FTL-SID': sid };
     try {
       const [ver, dev] = await Promise.all([

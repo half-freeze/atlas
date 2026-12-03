@@ -219,7 +219,7 @@ try {
 } finally {
   atlas.kill();
   px.close?.(); more.close(); [catcher, apps, gitea].forEach(x => x.s.close());
-  for (const [s, n, x] of results) console.log(`${s}  ${n}${x && s === 'FAIL' ? `  — ${x}` : ''}`);
+  for (const [s, n, x] of results) console.log(`${s}  ${n}${x && s === 'FAIL' ? `  - ${x}` : ''}`);
   console.log(`\n${results.filter(r => r[0] === 'PASS').length} passed, ${results.filter(r => r[0] === 'FAIL').length} failed`);
   if (results.some(r => r[0] === 'FAIL')) console.log(serverOut.slice(-4000));
   process.exit(results.some(r => r[0] === 'FAIL') ? 1 : 0);

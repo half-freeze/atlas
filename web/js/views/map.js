@@ -1,5 +1,5 @@
 // The map: "Groups" (cards per category) and "Topology" (network diagram with lines, zoom and drag).
-// Both are drawn from the data — nothing is hard-coded. Hover (or tap) lights up connections,
+// Both are drawn from the data - nothing is hard-coded. Hover (or tap) lights up connections,
 // click opens details, and a workflow can be played step by step.
 import { S, node, kids, type, cat, where, addr, related, can } from '../state.js';
 import { icon } from '../icons.js';
@@ -91,7 +91,7 @@ function childRows(n) {
   const bad = d.filter(k => ['down', 'unreachable', 'degraded', 'missing'].includes(k.live?.status));
   const shown = open ? d : bad;
   const hidden = d.length - shown.length;
-  return shown.map(k => card(k, true)).join('') + `<button class="fold" data-fold="${esc(n.id)}"><span aria-hidden="true">${open ? '▾' : '▸'}</span> ${open ? 'Show less' : `${hidden} more inside ${esc(n.name)}${bad.length ? '' : ' — all fine'}`}</button>`;
+  return shown.map(k => card(k, true)).join('') + `<button class="fold" data-fold="${esc(n.id)}"><span aria-hidden="true">${open ? '▾' : '▸'}</span> ${open ? 'Show less' : `${hidden} more inside ${esc(n.name)}${bad.length ? '' : ' - all fine'}`}</button>`;
 }
 
 /** True while a workflow plays or steps are being picked: don't redraw the map under the person then. */
@@ -279,7 +279,7 @@ function bindHover(root) {
 function showTip(id, e) {
   const n = node(id); if (!n) return;
   const par = n.parent_id ? node(n.parent_id) : null;
-  tip.innerHTML = `<b>${esc(n.name)}</b>${n.vmid ? ` · ${esc(n.vmid)}` : ''}${par ? ` · in ${esc(par.name)}` : ''}<br>${esc(addr(n) || type(n.type_id).name)}<br>${esc(STATUS_LABEL[n.live?.status] || 'Unknown')}${n.live?.reason ? ` — ${esc(n.live.reason)}` : ''}<br><span style="opacity:.75">${related(id).size} connections · ${matchMedia('(hover: none)').matches ? 'tap again for details' : 'click for details'}</span>`;
+  tip.innerHTML = `<b>${esc(n.name)}</b>${n.vmid ? ` · ${esc(n.vmid)}` : ''}${par ? ` · in ${esc(par.name)}` : ''}<br>${esc(addr(n) || type(n.type_id).name)}<br>${esc(STATUS_LABEL[n.live?.status] || 'Unknown')}${n.live?.reason ? ` - ${esc(n.live.reason)}` : ''}<br><span style="opacity:.75">${related(id).size} connections · ${matchMedia('(hover: none)').matches ? 'tap again for details' : 'click for details'}</span>`;
   tip.style.display = 'block'; placeTip(e);
 }
 function placeTip(e) {

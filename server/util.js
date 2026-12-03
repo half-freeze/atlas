@@ -58,7 +58,7 @@ export function hostOf(url) {
 /** Compare two plain values for equality (deep, JSON based). */
 export function same(a, b) { return JSON.stringify(a ?? null) === JSON.stringify(b ?? null); }
 
-/** Is time `d` (Date) inside "HH:MM"–"HH:MM" (may cross midnight)? */
+/** Is time `d` (Date) inside "HH:MM"-"HH:MM" (may cross midnight)? */
 export function inTimeRange(d, from, to) {
   if (!from || !to) return false;
   const mins = d.getHours() * 60 + d.getMinutes();

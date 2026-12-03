@@ -55,7 +55,7 @@ export async function renderChanges(root, params = {}) {
   root.querySelector('#al').onclick = (e) => { const b = e.target.closest('[data-page]'); if (!b || b.disabled) return; page = Number(b.dataset.page); load().then(() => root.scrollIntoView?.({ block: 'start' })).catch(showError); };
   load().catch(showError);
 }
-const short = (v) => { const s = typeof v === 'string' ? v : JSON.stringify(v); return s == null ? '—' : s.length > 60 ? s.slice(0, 57) + '…' : s; };
+const short = (v) => { const s = typeof v === 'string' ? v : JSON.stringify(v); return s == null ? '-' : s.length > 60 ? s.slice(0, 57) + '…' : s; };
 
 export function renderGuesses(root) {
   const days = S.data.settings.guess_policy?.auto_confirm_days || 14;
@@ -95,7 +95,7 @@ export function renderGuesses(root) {
 export function renderMore(root) {
   const L = (h, ic, t, d) => `<a class="card row" href="${h}" style="text-decoration:none;gap:12px">${icon(ic, 22)}<div><b>${t}</b><div class="mut" style="font-size:12.5px">${d}</div></div></a>`;
   root.innerHTML = `<div class="cards">${[
-    L('#/guesses', 'star', 'AI Guesses', 'New things to confirm'), L('#/tasks', 'list', 'Tasks', 'Your numbered to-do list'), L('#/network', 'shield', 'Network & Security', 'Public apps, open ports, logins'), L('#/devices', 'wifi', 'Devices', 'Everything seen on your network'), L('#/changes', 'history', 'Changes', 'Who changed what'), L('#/settings', 'settings', 'Settings', 'Sources, alerts, AI, users, logs'),
+    L('#/guesses', 'star', 'AI Guesses', 'New things to confirm'), L('#/tasks', 'list', 'Tasks', 'Your numbered to-do list'), L('#/jobs', 'clock', 'Scheduled Jobs', 'Cron, timers: what, when, where'), L('#/network', 'shield', 'Network & Security', 'Public apps, open ports, logins'), L('#/devices', 'wifi', 'Devices', 'Everything seen on your network'), L('#/changes', 'history', 'Changes', 'Who changed what'), L('#/settings', 'settings', 'Settings', 'Sources, alerts, AI, users, logs'),
     L('#/settings/logs', 'list', 'System Log', 'Trace errors'), L('#/help', 'info', 'Help', 'How to use Atlas'),
   ].join('')}</div>`;
 }
@@ -110,13 +110,13 @@ export async function renderDevices(root, params = {}) {
   const unknownN = all.filter(d => !d.known && !d.node_id).length;
   root.innerHTML = `<div class="row" style="margin-bottom:6px"><h2 class="grow" style="margin:0">Devices on your network</h2>
       <div class="seg"><a class="btn sm ${show === 'unknown' ? 'on' : 'ghost'}" href="#/devices?show=unknown">New / unknown (${unknownN})</a><a class="btn sm ${show === 'all' ? 'on' : 'ghost'}" href="#/devices?show=all">All (${all.length})</a></div></div>
-    <p class="mut" style="margin-top:0">Every phone, TV, plug and computer that asked your Pi-hole for an address. They are not all put on the map — click <b>Add to map</b> for the ones that matter. Atlas tells you when a device it has never seen turns up.</p>
+    <p class="mut" style="margin-top:0">Every phone, TV, plug and computer that asked your Pi-hole for an address. They are not all put on the map - click <b>Add to map</b> for the ones that matter. Atlas tells you when a device it has never seen turns up.</p>
     ${!all.length ? `<div class="card"><b>No devices yet</b><p class="mut">Add your Pi-hole in <a href="#/settings/sources">Settings → Sources</a>. The first scan learns what is already there (no alerts); after that, new devices are reported.</p></div>`
     : !list.length ? `<div class="card"><b>Nothing new</b><p class="mut">Every device is known or on the map.</p></div>`
     : `<div class="card" style="padding:0;overflow:auto"><table class="tbl"><thead><tr><th>Name</th><th>Address</th><th>Maker</th><th>Last seen</th><th>On the map</th><th></th></tr></thead><tbody>
       ${list.map(d => `<tr data-id="${esc(d.id)}"><td><b>${esc(d.label || d.names[0] || 'Unnamed device')}</b>${!d.known && !d.node_id ? ' <span class="pill pub">NEW</span>' : ''}${d.names.length > 1 ? `<div class="mut" style="font-size:12px">${esc(d.names.slice(1).join(', '))}</div>` : ''}</td>
         <td class="mono" style="font-size:12.5px">${esc(d.ips.join(', '))}${d.mac ? `<div class="mut">${esc(d.mac)}</div>` : ''}</td>
-        <td>${esc(d.vendor || '—')}</td><td>${d.last_seen ? ago(d.last_seen) : '—'}</td>
+        <td>${esc(d.vendor || '-')}</td><td>${d.last_seen ? ago(d.last_seen) : '-'}</td>
         <td>${d.node_id ? `<button class="chip" data-go="${esc(d.node_id)}">${esc(d.node_name || d.node_id)}</button>` : '<span class="mut">no</span>'}</td>
         <td style="white-space:nowrap">${w ? `${!d.node_id ? `<button class="btn sm" data-add>${icon('plus', 13)} Add to map</button>` : ''}${!d.known && !d.node_id ? `<button class="btn sm" data-known>${icon('check', 13)} I know it</button>` : ''}<button class="btn sm ghost" data-label title="Give it a name">${icon('edit', 13)}</button>` : ''}</td></tr>`).join('')}
     </tbody></table></div>`}`;
@@ -149,7 +149,7 @@ export async function renderNetwork(root) {
   const hasSrc = (k) => (S.data.sources || []).some(x => x.kind === k && x.enabled !== false);
   const agents = S.data.nodes.filter(n => n.live?.agent).length;
   const noAgent = S.data.nodes.filter(n => ['vm', 'lxc'].includes(n.type_id) && !n.live?.agent && n.expected_state !== 'stopped').length;
-  root.innerHTML = `<p class="mut" style="margin-top:0">What the internet can reach, which ports your machines have open, who is logged in, and the devices on your network. Atlas only looks — change things in the systems themselves.</p>
+  root.innerHTML = `<p class="mut" style="margin-top:0">What the internet can reach, which ports your machines have open, who is logged in, and the devices on your network. Atlas only looks - change things in the systems themselves.</p>
   <div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));margin-bottom:16px">
     <div class="card"><div class="mut">Reachable from the internet</div><div class="big">${r.public.length}</div><div class="mut" style="font-size:12.5px">${r.public.length ? `${pubNoLogin.length} with no login page in front${pubUnknown.length ? ` · ${pubUnknown.length} not known` : ''}` : (hasSrc('cloudflare') ? 'Cloudflare publishes nothing' : '<a href="#/settings/sources">Add Cloudflare</a> (Add source by hand → Cloudflare), or <a href="#/help">mark an item Public</a>')}</div></div>
     <div class="card"><div class="mut">Open ports</div><div class="big">${openPorts.length}</div><div class="mut" style="font-size:12.5px">on ${new Set(openPorts.map(p => p.machine)).size} machine(s) · ${agents} with the agent${noAgent ? ` · ${noAgent} guests without it` : ''}</div></div>
@@ -159,17 +159,17 @@ export async function renderNetwork(root) {
 
   <div class="section-h"><h2>${icon('globe', 18)} Reachable from the internet</h2></div>
   ${r.public.length ? `<div class="card" style="padding:0;overflow:auto"><table class="tbl"><thead><tr><th>Item</th><th>Public address</th><th>Login page in front</th><th>Certificate</th><th>Through</th></tr></thead><tbody>
-    ${r.public.map(p => `<tr><td><button class="chip" data-go="${esc(p.id)}">${icoStatus(p.status)}${esc(p.name)}</button></td><td class="mono" style="font-size:12.5px">${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.url.replace(/^https?:\/\//, ''))}</a>` : '<span class="mut">—</span>'}</td>
+    ${r.public.map(p => `<tr><td><button class="chip" data-go="${esc(p.id)}">${icoStatus(p.status)}${esc(p.name)}</button></td><td class="mono" style="font-size:12.5px">${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.url.replace(/^https?:\/\//, ''))}</a>` : '<span class="mut">-</span>'}</td>
       <td>${!p.login_wall ? '<span class="mut">unknown</span>' : p.login_wall === 'none' ? '<span class="pill pub">NONE</span>' : esc(p.login_wall)}</td>
-      <td>${p.cert ? (p.cert.error ? '<span class="mut">could not read</span>' : `<span class="${p.cert.days <= 14 ? 'bad-txt' : ''}">${p.cert.days} days left</span>`) : '<span class="mut">—</span>'}</td><td>${esc(p.via.join(', ') || '—')}</td></tr>`).join('')}
+      <td>${p.cert ? (p.cert.error ? '<span class="mut">could not read</span>' : `<span class="${p.cert.days <= 14 ? 'bad-txt' : ''}">${p.cert.days} days left</span>`) : '<span class="mut">-</span>'}</td><td>${esc(p.via.join(', ') || '-')}</td></tr>`).join('')}
   </tbody></table></div>
   <p class="mut" style="font-size:12.5px">"None" means anyone on the internet reaches the app's own login (or no login at all). Apps with their own good login (Jellyfin, Immich) are usually fine; admin pages should have a login page in front (e.g. Cloudflare Access) or be VPN-only.</p>`
   : '<div class="card mut">Nothing is marked public. Items get here when you set "Who can reach it" to Public, tag them "public" in Proxmox, or Cloudflare publishes them (a tunnel hostname, or a DNS name pointing at your home).</div>'}
 
   <div class="section-h"><h2>${icon('plug', 18)} Open ports on your machines</h2></div>
   ${r.ports.length ? `<div class="card" style="padding:0;overflow:auto"><table class="tbl"><thead><tr><th>Machine</th><th>Port</th><th>Program</th><th>Listens on</th><th>Seen by</th></tr></thead><tbody>
-    ${r.ports.sort((a, b) => (b.open - a.open) || a.machine.localeCompare(b.machine) || a.port - b.port).map(p => `<tr><td><button class="chip" data-go="${esc(p.machine_id)}">${esc(p.machine)}</button></td><td class="mono">${p.port}</td><td>${esc(p.process || '—')}</td><td>${p.open ? '<b>the whole network</b>' : `<span class="mut">only ${esc(p.address)}</span>`}</td><td class="mut" style="font-size:12.5px">${esc(p.via || 'atlas-agent')}</td></tr>`).join('')}
-  </tbody></table></div>` : `<div class="card mut">Install the atlas-agent on a machine to see its open ports — <a href="#/settings/agents">Settings → Agents</a>.</div>`}
+    ${r.ports.sort((a, b) => (b.open - a.open) || a.machine.localeCompare(b.machine) || a.port - b.port).map(p => `<tr><td><button class="chip" data-go="${esc(p.machine_id)}">${esc(p.machine)}</button></td><td class="mono">${p.port}</td><td>${esc(p.process || '-')}</td><td>${p.open ? '<b>the whole network</b>' : `<span class="mut">only ${esc(p.address)}</span>`}</td><td class="mut" style="font-size:12.5px">${esc(p.via || 'atlas-agent')}</td></tr>`).join('')}
+  </tbody></table></div>` : `<div class="card mut">Install the atlas-agent on a machine to see its open ports - <a href="#/settings/agents">Settings → Agents</a>.</div>`}
 
   <div class="section-h"><h2>${icon('user', 18)} Who is logged in</h2></div>
   <p class="mut" style="margin:-4px 0 8px;font-size:12.5px">Logins to Atlas, and SSH / console logins on machines with the agent. Logins inside apps (Jellyfin, Immich…) are not shown: each app keeps its own list.</p>
@@ -180,8 +180,8 @@ export async function renderNetwork(root) {
   </tbody></table></div>
 
   <div class="section-h"><h2>${icon('shield', 18)} Blocked by CrowdSec</h2></div>
-  ${(r.blocking?.sources || []).length ? `<p class="mut" style="margin:-4px 0 8px;font-size:12.5px">Addresses CrowdSec blocks right now because of what they did to your machines${r.blocking.sources.some(s => s.community) ? ` (plus ${r.blocking.sources.reduce((a, s) => a + s.community, 0)} from the community blocklist, not listed)` : ''}. Atlas only reads this — unblock with <span class="mono">cscli decisions delete --ip &lt;address&gt;</span>.</p>
-    ${r.blocking.total ? `<div class="card" style="padding:0;overflow:auto"><table class="tbl"><thead><tr><th>Address</th><th>Why</th><th>Blocked for</th><th>From</th></tr></thead><tbody>${r.blocking.blocked.map(b => `<tr><td class="mono" style="font-size:12.5px">${esc(b.ip)}${b.scope && !/^ip$/i.test(b.scope) ? ` <span class="mut">(${esc(b.scope)})</span>` : ''}</td><td>${esc(b.reason)}${b.type && b.type !== 'ban' ? ` <span class="mut">· ${esc(b.type)}</span>` : ''}</td><td class="mut" style="font-size:12.5px">${b.until ? esc(leftTxt(b.until)) : esc(b.duration || '—')}</td><td class="mut" style="font-size:12.5px">${esc(b.source)}</td></tr>`).join('')}</tbody></table></div>${r.blocking.total > r.blocking.blocked.length ? `<p class="mut" style="font-size:12.5px">Showing ${r.blocking.blocked.length} of ${r.blocking.total}.</p>` : ''}`
+  ${(r.blocking?.sources || []).length ? `<p class="mut" style="margin:-4px 0 8px;font-size:12.5px">Addresses CrowdSec blocks right now because of what they did to your machines${r.blocking.sources.some(s => s.community) ? ` (plus ${r.blocking.sources.reduce((a, s) => a + s.community, 0)} from the community blocklist, not listed)` : ''}. Atlas only reads this - unblock with <span class="mono">cscli decisions delete --ip &lt;address&gt;</span>.</p>
+    ${r.blocking.total ? `<div class="card" style="padding:0;overflow:auto"><table class="tbl"><thead><tr><th>Address</th><th>Why</th><th>Blocked for</th><th>From</th></tr></thead><tbody>${r.blocking.blocked.map(b => `<tr><td class="mono" style="font-size:12.5px">${esc(b.ip)}${b.scope && !/^ip$/i.test(b.scope) ? ` <span class="mut">(${esc(b.scope)})</span>` : ''}</td><td>${esc(b.reason)}${b.type && b.type !== 'ban' ? ` <span class="mut">· ${esc(b.type)}</span>` : ''}</td><td class="mut" style="font-size:12.5px">${b.until ? esc(leftTxt(b.until)) : esc(b.duration || '-')}</td><td class="mut" style="font-size:12.5px">${esc(b.source)}</td></tr>`).join('')}</tbody></table></div>${r.blocking.total > r.blocking.blocked.length ? `<p class="mut" style="font-size:12.5px">Showing ${r.blocking.blocked.length} of ${r.blocking.total}.</p>` : ''}`
     : '<div class="card mut">CrowdSec blocks nothing right now.</div>'}`
   : `<div class="card mut">Add CrowdSec in <a href="#/settings/sources">Settings → Sources</a> to see which attackers it blocks (read-only).</div>`}
 

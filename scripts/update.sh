@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Homelab Atlas — update to the newest version, on the machine where Atlas runs (a Proxmox LXC
+# Homelab Atlas - update to the newest version, on the machine where Atlas runs (a Proxmox LXC
 # container or any Debian / Ubuntu install made with install.sh). Your map, keys and users are kept.
 #
 # The first time, inside the Atlas machine as root (Proxmox: click the container → Console):
@@ -91,7 +91,7 @@ TAG="$(pick "$WANT")"
 NEW="${TAG#v}"
 ok "newest: $NEW"
 if [ "$NEW" = "$CUR" ] && [ "$FORCE" = 0 ]; then
-  ok "you already have $NEW — nothing to do (use --force to install it again)"
+  ok "you already have $NEW - nothing to do (use --force to install it again)"
   [ -n "${LOG:-}" ] && echo "RESULT: ok (already $NEW)" >> "$LOG"
   exit 0
 fi

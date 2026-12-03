@@ -1,5 +1,5 @@
 // What blocking tools (CrowdSec) report: kept in memory for the Network & Security page, with one
-// summary message a day about new blocks — never one message per address.
+// summary message a day about new blocks - never one message per address.
 import { emitEvent } from './alerts.js';
 import { now } from './util.js';
 
@@ -16,7 +16,7 @@ export function updateSecurity(source, sec) {
   if (s.day !== dayOf()) {
     if (s.today.count) {
       const top = Object.entries(s.today.reasons).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([r, n]) => `${r} (${n})`).join(', ');
-      emitEvent('attack_blocked', { key: `crowdsec:${source.id}:${s.day}`, title: `${source.name}: ${s.today.count} new address(es) blocked on ${s.day}`, message: `Most for: ${top}. Nothing to do — CrowdSec blocked them. See Network & Security for the list.`, severity: 'info', source_id: source.id });
+      emitEvent('attack_blocked', { key: `crowdsec:${source.id}:${s.day}`, title: `${source.name}: ${s.today.count} new address(es) blocked on ${s.day}`, message: `Most for: ${top}. Nothing to do - CrowdSec blocked them. See Network & Security for the list.`, severity: 'info', source_id: source.id });
     }
     s.day = dayOf(); s.today = { count: 0, reasons: {} };
   }

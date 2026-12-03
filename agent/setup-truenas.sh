@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Homelab Atlas — one-command TrueNAS SCALE setup. Atlas shows you this command (Settings → Sources →
+# Homelab Atlas - one-command TrueNAS SCALE setup. Atlas shows you this command (Settings → Sources →
 # "Connect TrueNAS with one command"). Paste it in the TrueNAS Shell (System → Shell), as root:
 #
 #   curl -fsSL http://<atlas>:8080/setup/truenas.sh | sudo bash -s -- http://<atlas>:8080 tns_xxxxxxxx
@@ -47,7 +47,7 @@ GID=$(midclt call group.query "[[\"group\",\"=\",\"$USERNAME\"]]" | py 'd[0]["gi
 
 echo "==> 2/4 Role READONLY_ADMIN for that group (read only)"
 PID=$(midclt call privilege.query "[[\"name\",\"=\",\"$PRIV\"]]" 2>/dev/null | py 'd[0]["id"] if d else ""') \
-  || die "This TrueNAS has no roles (privilege.query failed). Atlas needs TrueNAS SCALE 24.10 or newer for the one-command setup — add the key by hand instead."
+  || die "This TrueNAS has no roles (privilege.query failed). Atlas needs TrueNAS SCALE 24.10 or newer for the one-command setup - add the key by hand instead."
 if [ -n "$PID" ]; then
   midclt call privilege.update "$PID" "{\"local_groups\":[$GID],\"roles\":[\"READONLY_ADMIN\"],\"web_shell\":false}" >/dev/null
   echo "    already there (checked)"

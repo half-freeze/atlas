@@ -1,4 +1,4 @@
-// Homelab Atlas — start here.
+// Homelab Atlas - start here.
 import { checkForUpdate } from './updates.js';
 import { compactRuns } from './flows.js';
 import { compactActivity } from './activity.js';
@@ -32,7 +32,7 @@ initAlerts();
 
 const server = createServer({ identify });
 server.listen(config.port, config.host, () => {
-  log.info(`Homelab Atlas ${config.version} is running on http://${config.host === '0.0.0.0' ? 'localhost' : config.host}:${config.port}${config.demo ? ' (DEMO MODE — made-up data)' : ''}`);
+  log.info(`Homelab Atlas ${config.version} is running on http://${config.host === '0.0.0.0' ? 'localhost' : config.host}:${config.port}${config.demo ? ' (DEMO MODE - made-up data)' : ''}`);
   log.info(`Data folder: ${config.dataDir} · Config folder: ${config.configDir}`);
 });
 

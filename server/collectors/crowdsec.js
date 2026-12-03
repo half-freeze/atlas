@@ -1,5 +1,5 @@
 // CrowdSec collector (read-only): which addresses CrowdSec blocks right now and why. Atlas reads the
-// local API (LAPI) with a "bouncer" key — the same kind of key a firewall bouncer uses to READ
+// local API (LAPI) with a "bouncer" key - the same kind of key a firewall bouncer uses to READ
 // decisions. It never adds, removes or changes a decision: blocking stays with CrowdSec.
 import { request } from '../http-client.js';
 
@@ -23,7 +23,7 @@ export default {
   ],
   howto: [
     'Open a terminal on the machine that runs CrowdSec (Proxmox container: click it → Console).',
-    'Make a key for Atlas: cscli bouncers add atlas   (in Docker: docker exec crowdsec cscli bouncers add atlas). Copy the key it prints — it is shown only once.',
+    'Make a key for Atlas: cscli bouncers add atlas   (in Docker: docker exec crowdsec cscli bouncers add atlas). Copy the key it prints - it is shown only once.',
     'A bouncer key can only READ decisions. Atlas uses it like a firewall bouncer would, but blocks nothing itself.',
     'The local API listens on port 8080 by default, and often only on 127.0.0.1. If Atlas runs elsewhere, set listen_uri: 0.0.0.0:8080 under api.server in /etc/crowdsec/config.yaml and restart CrowdSec (keep that port closed to the internet).',
     'Paste the address (http://its-ip:8080) and the key here and click Test connection.',
@@ -74,7 +74,7 @@ export default {
     return {
       items: [{
         ref: 'lapi', type: 'app', name: 'CrowdSec', parent_id: ctx.source.parent_node_id || null, status: 'running',
-        description: 'CrowdSec — spots attacks in your logs and blocks the addresses they come from.',
+        description: 'CrowdSec - spots attacks in your logs and blocks the addresses they come from.',
         endpoints: [{ kind: 'local', host: u.hostname, port: Number(u.port || (u.protocol === 'https:' ? 443 : 80)) }],
         checks: [{ id: 'crowdsec', label: 'Blocked now', ok: true, detail: blocked.length ? `${blocked.length} address(es)${top ? ` · ${top}` : ''}` : 'nothing blocked right now' }],
       }],

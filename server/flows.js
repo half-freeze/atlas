@@ -45,7 +45,7 @@ export function flowRuns(flowId, limit = 20) { load(); return (runs.get(flowId) 
 
 /**
  * A script, agent or MCP client reports a step: { step, status: running|done|failed, message, run_id }.
- * Step 0 (or no open run) starts a new run. The last step "done" — or status "failed" — ends it.
+ * Step 0 (or no open run) starts a new run. The last step "done" - or status "failed" - ends it.
  */
 export function recordFlowEvent(flow, body, actor, opts = {}) {
   load();
@@ -68,7 +68,7 @@ export function recordFlowEvent(flow, body, actor, opts = {}) {
   save(run);
   bus.emit('client', { type: 'flow', data: { id: flow.id, step, status, message, at: now(), by: actor, run_id: run.id } });
   // The demo's endless example run would flood the System log, so it logs quietly.
-  log[actor === 'agent:demo' ? 'debug' : 'info'](`${flow.name}: step ${step + 1} ${status}${message ? ` — ${message}` : ''}`, { by: actor });
+  log[actor === 'agent:demo' ? 'debug' : 'info'](`${flow.name}: step ${step + 1} ${status}${message ? ` - ${message}` : ''}`, { by: actor });
   const key = `flow:${flow.id}`;
   if (status === 'failed') {
     const what = flow.steps?.[step]?.title || `step ${step + 1}`;
@@ -87,12 +87,77 @@ function prettyJob(j) {
     const words = cmd.split(/\s+/).filter(Boolean);
     const prog = (words[0] || '').split('/').pop();
     base = /^(bash|sh|python3?|node|php|perl)$/.test(prog) && words[1] ? words[1].split('/').pop() : prog;
+    const url = cmd.match(/https?:\/\/([^/\s:'"]+)/);
+    if (/^(curl|wget)$/.test(prog) && url) return `Web call to ${url[1]}`;
   }
   base = String(base || 'job').replace(/^\\+/, '').split('\\').pop().replace(/\.(sh|py|js|timer|service|ps1)$/, '').replace(/[-_]+/g, ' ').trim();
   const ACR = new Set(['db', 'dns', 'nas', 'ssl', 'ssh', 'api', 's3', 'vm', 'lxc', 'zfs', 'nfs', 'smb', 'ip', 'pg']);
   base = base.split(' ').map(w => (ACR.has(w.toLowerCase()) ? w.toUpperCase() : w)).join(' ');
   return base ? base[0].toUpperCase() + base.slice(1) : 'Scheduled job';
 }
+
+/** systemd OnCalendar / timer settings in plain words: "Sun *-*-* 07:30:00" → "every Sunday at 07:30". */
+export function calendarText(expr) {
+  const e = String(expr || '').trim();
+  if (!e) return '';
+  const named = { minutely: 'every minute', hourly: 'every hour', daily: 'every day at 00:00', weekly: 'every Monday at 00:00', monthly: 'on the 1st of every month', yearly: 'once a year', annually: 'once a year', quarterly: 'every 3 months', semiannually: 'twice a year' }[e.toLowerCase()];
+  if (named) return named;
+  const mono = e.match(/^(OnBootUSec|OnStartupUSec|OnActiveUSec|OnUnitActiveUSec|OnUnitInactiveUSec)\s+(\S+)$/);
+  if (mono) return /Boot|Startup/.test(mono[1]) ? `${mono[2]} after the machine starts` : `every ${mono[2]}`;
+  const DAY = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
+  const m = e.match(/^(?:([A-Za-z.,]+)\s+)?(\*|\d{4})-(\*|\d{1,2})-(\*|\d{1,2})\s+(\d{1,2}|\*)(?::(\d{1,2}|\*|\d+\/\d+))?(?::\d{1,2})?$/);
+  const every = e.match(/^\*-\*-\*\s+\*:(\d+)\/(\d+)(?::00)?$|^\*:(\d+)?\/(\d+)$|^\*:0\/(\d+)$/);
+  if (every) { const n = every[2] || every[4] || every[5]; return `every ${n} minutes`; }
+  if (!m) return e;
+  const [, days, y, mo, d, h, mi] = m;
+  if (y !== '*') return e;
+  if (h === '*') return mi && /^\d+$/.test(mi) ? `every hour at :${mi.padStart(2, '0')}` : e;
+  const time = `${h.padStart(2, '0')}:${(mi && /^\d+$/.test(mi) ? mi : '00').padStart(2, '0')}`;
+  let when = 'every day';
+  if (days) {
+    const dl = days.toLowerCase();
+    if (/^mon\.\.fri$/.test(dl)) when = 'on weekdays';
+    else if (/^sat(,|\.\.)sun$/.test(dl)) when = 'at weekends';
+    else { const list = dl.split(',').map(x => DAY[x.slice(0, 3)]).filter(Boolean); if (!list.length) return e; when = `every ${list.join(', ')}`; }
+  }
+  if (d !== '*' && mo === '*' && !days) when = `on day ${Number(d)} of every month`;
+  else if (d !== '*' || mo !== '*') return e;
+  return `${when} at ${time}`;
+}
+
+/** Every scheduled job the agents see, for the Scheduled Jobs page: what, when, where, what it reaches. */
+export function scheduleList() {
+  const nodes = store.all('nodes');
+  const flows = store.all('flows');
+  const jobs = [], noJobs = [], oldAgents = [];
+  for (const n of nodes.filter(x => x.agent_source)) {
+    const l = getLive(n.id) || {};
+    const ver = l.agent?.agent_version || '';
+    if (!l.agent) continue;
+    if (!Array.isArray(l.agent.schedules) || (ver && newerVer('1.3.0', ver))) { oldAgents.push({ id: n.id, name: n.name, version: ver }); continue; }
+    const mine = ownSchedules(l.agent.schedules);
+    if (!mine.length) noJobs.push({ id: n.id, name: n.name });
+    for (const j of mine) {
+      const when = j.kind === 'cron' ? cronText(j.schedule) : j.kind === 'timer' ? calendarText(j.schedule) : j.schedule;
+      const flow = flows.find(f => f.job?.node_id === n.id && f.job.name === j.name);
+      jobs.push({
+        node_id: n.id, node_name: n.name, kind: j.kind, name: j.name, title: prettyJob(j), user: j.user, command: j.command,
+        schedule: j.schedule, when: when || j.schedule || '', next: j.next && j.next !== 'n/a' ? j.next : null, last: j.last && j.last !== 'n/a' ? j.last : null,
+        result: j.result || null, failed: !!(j.result && !/^(success|0)$/i.test(j.result)),
+        reaches: targetsOf(j.command, n, nodes).map(t => ({ id: t.id, name: t.name })), outside: outsideHosts(j.command, nodes), flow_id: flow?.id || null, flow_confirmed: !!flow?.confirmed,
+      });
+    }
+  }
+  jobs.sort((a, b) => (b.failed - a.failed) || a.node_name.localeCompare(b.node_name) || a.title.localeCompare(b.title));
+  return { jobs, machines_without_jobs: noJobs, old_agents: oldAgents };
+}
+/** Web addresses a command talks to that are not items on the map (e.g. a health-check service). */
+function outsideHosts(command, nodes) {
+  const known = new Set(nodes.flatMap(n => (n.endpoints || []).flatMap(e => [e.host, e.url && (() => { try { return new URL(e.url).hostname; } catch { return null; } })()])).filter(Boolean).map(h => String(h).toLowerCase()));
+  const hosts = [...String(command || '').matchAll(/https?:\/\/([^/\s:'"]+)/g)].map(m => m[1].toLowerCase());
+  return [...new Set(hosts)].filter(h => !known.has(h)).slice(0, 3);
+}
+const newerVer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 
 /** "0 6 * * 1" → "every Monday at 06:00"; anything unusual is left as it is. */
 export function cronText(expr) {
@@ -108,6 +173,9 @@ export function cronText(expr) {
   if (num(mi) && h === '*' && dom === '*' && dow === '*') return `every hour at :${mi.padStart(2, '0')}`;
   const step = h.match(/^\*\/(\d+)$/);
   if (num(mi) && step && dom === '*' && dow === '*') return `every ${step[1]} hours at :${mi.padStart(2, '0')}`;
+  const mstep = mi.match(/^\*\/(\d+)$/);
+  if (mstep && h === '*' && dom === '*' && dow === '*') return `every ${mstep[1]} minutes`;
+  if (mi === '*' && h === '*' && dom === '*' && dow === '*') return 'every minute';
   if (!num(mi) || !/^\d+(,\d+)*$/.test(h)) return e;
   const time = h.split(',').map(x => `${x.padStart(2, '0')}:${mi.padStart(2, '0')}`).join(' and ');
   if (dom === '*' && dow === '*') return `every day at ${time}`;
@@ -247,7 +315,8 @@ export function discoverFlows() {
       const targets = targetsOf(j.command, n, nodes);
       const what = j.kind === 'timer' ? 'timer' : j.kind === 'task' ? 'scheduled task' : 'cron job';
       const name = prettyJob(j);
-      const when = j.kind === 'cron' && cronText(j.schedule) !== j.schedule ? `${cronText(j.schedule)} (${j.schedule})` : (j.schedule || 'on a schedule');
+      const plain = j.kind === 'cron' ? cronText(j.schedule) : j.kind === 'timer' ? calendarText(j.schedule) : j.schedule;
+      const when = plain && plain !== j.schedule ? `${plain} (${j.schedule})` : (j.schedule || 'on a schedule');
       const f = suggest(`auto-job-${slug(n.id)}-${slug(j.name + (j.kind === 'cron' ? `-${j.command}` : '')).slice(0, 60)}`, name, `${what} · ${when}`, 'clock', [
         { node_id: n.id, title: `${n.name} runs ${j.kind === 'cron' ? `"${j.command.split(' ')[0].split('/').pop()}"` : `"${j.name}"`}`, caption: j.command.slice(0, 120) },
         ...targets.map(t => ({ node_id: t.id, title: `It reaches ${t.name}`, caption: '' })),

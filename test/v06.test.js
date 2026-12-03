@@ -124,7 +124,7 @@ test('agent containers become items under the machine; gone ones are marked miss
 
 test('Proxmox notes in HTML become readable text', async () => {
   const { cleanNotes } = await import('../server/collectors/proxmox.js');
-  assert.equal(cleanNotes("<div align='center'><a href='https://community-scripts.org'><img src='x'/></a><h2 style='x'>Jellyfin LXC</h2><p><a href='https://ko-fi.com/x'>coffee</a></p></div>"), 'Jellyfin LXC — installed with a Proxmox VE Helper-Script');
+  assert.equal(cleanNotes("<div align='center'><a href='https://community-scripts.org'><img src='x'/></a><h2 style='x'>Jellyfin LXC</h2><p><a href='https://ko-fi.com/x'>coffee</a></p></div>"), 'Jellyfin LXC - installed with a Proxmox VE Helper-Script');
   assert.equal(cleanNotes('<p>My <b>notes</b> &amp; more</p>'), 'My notes & more');
   assert.equal(cleanNotes('plain **markdown**'), 'plain **markdown**');
 });
@@ -139,7 +139,7 @@ test('well-known apps are sorted into the default categories', async () => {
   assert.equal(c('pihole'), 'edge-network');
   assert.equal(c('x', { fields: { image: 'lscr.io/linuxserver/radarr:latest' } }), 'media');
   assert.equal(c('immich_folder', { type: 'storage' }), 'storage-photos');
-  assert.equal(c('ct-200', { description: 'Pihole LXC — installed with a Proxmox VE Helper-Script' }), 'edge-network');
+  assert.equal(c('ct-200', { description: 'Pihole LXC - installed with a Proxmox VE Helper-Script' }), 'edge-network');
   assert.equal(c('my-thing'), null);
 });
 

@@ -7,7 +7,7 @@ import { startPick } from './map.js';
 
 export function renderFlows(root) {
   const fs = S.data.flows;
-  root.innerHTML = `<div class="mapbar"><p class="mut" style="margin:0">Workflows show how work moves through your homelab — a movie request, a backup, a deploy. Press play to watch one on the map. Scripts and agents can also report each step live.</p><span class="grow"></span>${can('write') ? `<button class="btn pri" id="fnew">${icon('plus', 15)} New workflow</button>` : ''}</div>
+  root.innerHTML = `<div class="mapbar"><p class="mut" style="margin:0">Workflows show how work moves through your homelab - a movie request, a backup, a deploy. Press play to watch one on the map. Scripts and agents can also report each step live.</p><span class="grow"></span>${can('write') ? `<button class="btn pri" id="fnew">${icon('plus', 15)} New workflow</button>` : ''}</div>
   ${fs.length ? `<div class="cards">${fs.map(f => {
     const live = S.flowLive[f.id];
     const lr = f.last_run;
@@ -105,10 +105,10 @@ async function showRuns(f) {
   let runs = [];
   try { runs = (await api(`/api/flows/${f.id}/runs`)).runs; } catch (e) { return showError(e); }
   const title = (i) => f.steps?.[i]?.title || `Step ${i + 1}`;
-  modal(`<h2>${esc(f.name)} — runs</h2>
+  modal(`<h2>${esc(f.name)} - runs</h2>
     <div class="mut" style="margin-bottom:10px">Workflow ID: <span class="mono">${esc(f.id)}</span></div>
     ${runs.length ? runs.map(r => `<div class="card" style="padding:10px 12px;margin-bottom:8px"><div class="row"><b class="grow">${r.status === 'ok' ? '✓ Worked' : r.status === 'failed' ? '✗ Failed' : r.status === 'running' ? '… Running' : esc(r.status)}</b><span class="mut">${ago(r.started)}${r.ended ? ` · took ${Math.max(1, Math.round((Date.parse(r.ended) - Date.parse(r.started)) / 1000))} s` : ''}</span></div>
-      <ol style="margin:6px 0 0;padding-left:20px;font-size:13px;line-height:1.6">${r.steps.map(s => `<li value="${s.step + 1}">${esc(title(s.step))} — <b>${esc(s.status)}</b>${s.message ? ` <span class="mut">${esc(s.message)}</span>` : ''} <span class="mut">· ${actorLabel(s.by)}</span></li>`).join('')}</ol></div>`).join('')
+      <ol style="margin:6px 0 0;padding-left:20px;font-size:13px;line-height:1.6">${r.steps.map(s => `<li value="${s.step + 1}">${esc(title(s.step))} - <b>${esc(s.status)}</b>${s.message ? ` <span class="mut">${esc(s.message)}</span>` : ''} <span class="mut">· ${actorLabel(s.by)}</span></li>`).join('')}</ol></div>`).join('')
     : '<div class="mut">No runs reported yet. Use the curl example on the Workflows page, the atlas-agent, or an AI agent over MCP.</div>'}
     <div class="acts"><button class="btn" data-close>Close</button></div>`, { wide: true });
 }

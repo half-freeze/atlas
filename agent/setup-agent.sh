@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Homelab Atlas — one-command agent setup for any Linux machine (a Docker host, a VM, an LXC,
+# Homelab Atlas - one-command agent setup for any Linux machine (a Docker host, a VM, an LXC,
 # a Raspberry Pi, a VPS). Atlas shows you this command (Settings → Agents → "One Linux machine").
 # Run it as root on that machine:
 #

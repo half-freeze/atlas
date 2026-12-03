@@ -1,4 +1,4 @@
-// Settings: everything is set here — sources and their keys, notifications, AI providers, users, logs, backups.
+// Settings: everything is set here - sources and their keys, notifications, AI providers, users, logs, backups.
 import { S, can, loadState } from '../state.js';
 import { api } from '../api.js';
 import { icon, ICON_NAMES } from '../icons.js';
@@ -30,7 +30,7 @@ export function renderSettings(root, section = '', params = {}) {
   }
   ({ general, sources, agents, health, notifications, ai, guesses, categories, dashboards, data, users, logs, audit, backup, system })[sec](v, params);
 }
-const DESC = { agents: 'Machines with no API (VMs, Windows PCs, a Pi) report their health', general: 'Name, theme, location, time zone', sources: 'Proxmox, TrueNAS, Docker, Coolify, Tailscale, Cloudflare, Pi-hole…', health: 'How often to check, disks, certificates, backups, quiet windows', notifications: 'ntfy, Telegram, Discord, email, webhooks, Apprise', ai: 'Ollama, OpenAI-compatible, Anthropic, Gemini — or off', guesses: 'What happens to new things found automatically', categories: 'Groups on the map and kinds of things', dashboards: 'Rotation, night mode, kiosk links for tablets', data: 'Data folder, git history, export and import', users: 'Accounts, API tokens, kiosk tokens', logs: 'What happened and what went wrong', audit: 'Who changed what', backup: 'Download or restore everything', system: 'Version, health of Atlas itself, restart' };
+const DESC = { agents: 'Machines with no API (VMs, Windows PCs, a Pi) report their health', general: 'Name, theme, location, time zone', sources: 'Proxmox, TrueNAS, Docker, Coolify, Tailscale, Cloudflare, Pi-hole…', health: 'How often to check, disks, certificates, backups, quiet windows', notifications: 'ntfy, Telegram, Discord, email, webhooks, Apprise', ai: 'Ollama, OpenAI-compatible, Anthropic, Gemini - or off', guesses: 'What happens to new things found automatically', categories: 'Groups on the map and kinds of things', dashboards: 'Rotation, night mode, kiosk links for tablets', data: 'Data folder, git history, export and import', users: 'Accounts, API tokens, kiosk tokens', logs: 'What happened and what went wrong', audit: 'Who changed what', backup: 'Download or restore everything', system: 'Version, health of Atlas itself, restart' };
 const title = (t, d) => `<h2 style="font-size:20px">${t}</h2>${d ? `<p class="mut" style="margin:4px 0 14px">${d}</p>` : ''}`;
 
 // ---------- General ----------
@@ -61,7 +61,7 @@ export function setupDialog(kind, { onDone, bulk = false } = {}) {
       ? 'For <b>TrueNAS SCALE 24.10 or newer</b>. Atlas makes a one-time command. You paste it once in the TrueNAS <b>Shell</b>. It makes a user <b>atlas</b> that cannot log in, gives it the built-in <b>read-only</b> role (READONLY_ADMIN), makes its API key and sends it back here. TrueNAS CORE or older SCALE: use <b>Add source by hand</b>.'
       : pve
       ? 'Atlas makes a one-time command. You paste it once in the Proxmox host <b>Shell</b>. It makes a <b>read-only</b> user and key there by itself (role PVEAuditor) and sends them back here. No copying token IDs or secrets.'
-      : bulk ? 'One command in the <b>Proxmox host Shell</b> installs the atlas-agent in <b>every running container (LXC)</b> on that host. Each then reports its open ports, disks, logins and Docker containers. Containers without systemd/curl are skipped and listed. VMs are not touched — use the single-machine command in a VM\'s console. An agent that is already there is replaced cleanly.'
+      : bulk ? 'One command in the <b>Proxmox host Shell</b> installs the atlas-agent in <b>every running container (LXC)</b> on that host. Each then reports its open ports, disks, logins and Docker containers. Containers without systemd/curl are skipped and listed. VMs are not touched - use the single-machine command in a VM\'s console. An agent that is already there is replaced cleanly.'
       : 'For a Docker host, VM, LXC, Raspberry Pi or VPS running Linux. The command installs the atlas-agent (an old one already there is removed first). Its Docker containers then show on the map under that machine, with their ports. The agent only reports: Atlas never sends it commands.'}</p>
     <form id="sf1">
       <label class="f">Atlas address that ${pve ? 'Proxmox' : tns ? 'TrueNAS' : 'the machine'} can open<input class="in mono" name="base" required autocomplete="off" value="${esc(location.origin)}"></label>
@@ -75,7 +75,7 @@ export function setupDialog(kind, { onDone, bulk = false } = {}) {
     const v = f.base.value.trim().replace(/\/$/, '');
     let msg = '';
     if (isLoopback(v)) msg = 'This address only works on this computer. Type the address other machines use, like <span class="mono">http://192.168.x.x:8080</span>.';
-    else if (/:8006$/.test(v)) msg = 'This looks like the <b>Proxmox</b> address (port 8006). Put the address of <b>Atlas</b> here — the one in your browser\'s address bar now.';
+    else if (/:8006$/.test(v)) msg = 'This looks like the <b>Proxmox</b> address (port 8006). Put the address of <b>Atlas</b> here - the one in your browser\'s address bar now.';
     else if (v && v !== location.origin) msg = `This is not the address you opened Atlas on (<span class="mono">${esc(location.origin)}</span>). Only change it if ${pve ? 'Proxmox' : 'the machine'} reaches Atlas another way.`;
     m.el.querySelector('#lbwarn').innerHTML = msg ? `<div class="hint err">${icon('warn')}<div>${msg}</div></div>` : '';
   };
@@ -119,12 +119,12 @@ async function agents(v) {
   let r;
   try { r = await api('/api/agents'); } catch (e) { return showError(e); }
   const origin = location.origin;
-  v.innerHTML = `${title('Agents', 'A small script for machines that have no API — a VM, an LXC, a Windows PC, a Raspberry Pi, a VPS. Every minute it reports CPU, memory, disks, failed services, containers, updates, who is logged in and which ports are open. It only reports: Atlas can never send it commands.')}
+  v.innerHTML = `${title('Agents', 'A small script for machines that have no API - a VM, an LXC, a Windows PC, a Raspberry Pi, a VPS. Every minute it reports CPU, memory, disks, failed services, containers, updates, who is logged in and which ports are open. It only reports: Atlas can never send it commands.')}
     <div class="row" style="margin-bottom:8px;gap:8px"><button class="btn pri" id="aone">${icon('plus', 15)} One Linux machine</button><button class="btn pri" id="abulk">${icon('plus', 15)} All containers on a Proxmox host</button><button class="btn" id="aadd">${icon('key', 15)} By hand (Windows too)</button></div>
     <label class="tog" style="margin:4px 0 6px;font-size:13px"><input type="checkbox" id="acont" ${(S.data.settings?.agents || {}).containers === false ? '' : 'checked'}> Show each Docker container the agent sees as its own item on the map</label>
     <label class="tog" style="margin:0;font-size:13px"><input type="checkbox" id="aauto" ${(S.data.settings?.agents || {}).auto_update ? 'checked' : ''}> Let Linux agents update themselves when a newer one comes with Atlas</label>
     <p class="mut" style="margin:2px 0 14px 30px;font-size:12.5px">Agent 1.3.0 or newer. Each download is checked against Atlas's checksum, and the machine keeps its key. To keep one machine as it is, put <span class="mono">ATLAS_AUTO_UPDATE=0</span> in its <span class="mono">/etc/atlas-agent.env</span>.</p>
-    ${(r.rejected || []).length ? `<div class="hint err" style="margin-bottom:14px">${icon('warn')}<div><b>${r.rejected.length} machine(s) still report with a key Atlas does not know</b> — Atlas was reinstalled, or the key was revoked:
+    ${(r.rejected || []).length ? `<div class="hint err" style="margin-bottom:14px">${icon('warn')}<div><b>${r.rejected.length} machine(s) still report with a key Atlas does not know</b> - Atlas was reinstalled, or the key was revoked:
       <ul style="margin:6px 0">${r.rejected.map(x => `<li><b>${esc(x.name || x.ip)}</b> <span class="mono">${esc(x.ip)}</span> · ${x.count} time(s), last ${ago(x.last)} <button class="btn sm" data-rforget="${esc(x.ip)}">Hide</button></li>`).join('')}</ul>
       Fix: click <b>One Linux machine</b> (or <b>All containers</b>) and run the command on it. It removes the old agent and puts in a new one with a new key.</div></div>` : ''}
     ${r.machines.some(m => m.outdated) ? `<div class="hint" style="margin-bottom:14px">${icon('refresh')}<div><b>A newer agent (${esc(r.latest)}) is available</b> for ${r.machines.filter(m => m.outdated).map(m => esc(m.name)).join(', ')}.${(S.data.settings?.agents || {}).auto_update ? ' Agents 1.3.0 and newer update themselves (you allowed it above). Older ones need this once' : ' Tick <b>Let Linux agents update themselves</b> above, or run this once'} on each machine, as root (it keeps its key):
@@ -157,14 +157,14 @@ async function agents(v) {
         const lin = `curl -fsSL ${origin}/agent/install.sh | sudo ATLAS_URL=${origin} ATLAS_TOKEN=${t.token} bash`;
         const win = `$env:ATLAS_URL='${origin}'; $env:ATLAS_TOKEN='${t.token}'; irm ${origin}/agent/install.ps1 | iex`;
         ev.target.remove();
-        m.el.querySelector('#ares').innerHTML = `<div class="hint">${icon('key')}<div>This command holds the machine's key. It is shown <b>only now</b> — copy it before closing.</div></div>
+        m.el.querySelector('#ares').innerHTML = `<div class="hint">${icon('key')}<div>This command holds the machine's key. It is shown <b>only now</b> - copy it before closing.</div></div>
           <div class="sec-h">Linux (Debian, Ubuntu, Proxmox guests, Raspberry Pi)</div>
           <p class="mut" style="margin:0 0 6px">Open a terminal on that machine (Proxmox: click the guest → Console) and paste:</p>
           <div class="kv"><div class="kvc wide"><div class="v row" style="gap:6px;align-items:flex-start"><span class="mono" style="font-size:12px;word-break:break-all">${esc(lin)}</span>${copyBtn(lin)}</div></div></div>
           <div class="sec-h">Windows 10 / 11</div>
           <p class="mut" style="margin:0 0 6px">Start menu → type <b>PowerShell</b> → right-click it → <b>Run as administrator</b> → paste:</p>
           <div class="kv"><div class="kvc wide"><div class="v row" style="gap:6px;align-items:flex-start"><span class="mono" style="font-size:12px;word-break:break-all">${esc(win)}</span>${copyBtn(win)}</div></div></div>
-          <p class="mut" style="font-size:12.5px">Within a minute the machine shows on the map — as an AI guess if Atlas did not know it yet, or with its details added if it did (same name or IP).</p>
+          <p class="mut" style="font-size:12.5px">Within a minute the machine shows on the map - as an AI guess if Atlas did not know it yet, or with its details added if it did (same name or IP).</p>
           <div class="acts"><button class="btn pri" data-close>Done</button></div>`;
         agents(v);
       } catch (err) { showError(err); }
@@ -199,12 +199,12 @@ function sourceWizard(existing = null) {
   const kinds = S.data.lookups.collectors;
   const m = modal(`<h2>${existing ? `Edit ${esc(existing.name)}` : 'Add a source'}</h2>
     ${existing ? '' : `<p class="mut">Paste the address of the system and click Detect. Atlas works out what it is.</p><div class="row"><input class="in grow" id="durl" placeholder="e.g. 192.0.2.10:8006 or https://192.0.2.20:9443"><button class="btn sec" id="det" style="margin-top:5px">${icon('search', 15)} Detect</button></div><div id="dres"></div>
-    <label class="f">…or choose the kind yourself<select class="in" id="kind"><option value="">—</option>${kinds.map(k => `<option value="${k.kind}">${esc(k.name)}</option>`).join('')}</select></label>`}
+    <label class="f">…or choose the kind yourself<select class="in" id="kind"><option value="">-</option>${kinds.map(k => `<option value="${k.kind}">${esc(k.name)}</option>`).join('')}</select></label>`}
     <form id="sf"></form>`, { wide: true });
   const showForm = (kind, url) => {
     const k = kinds.find(x => x.kind === kind); if (!k) { m.el.querySelector('#sf').innerHTML = ''; return; }
     const parents = S.data.nodes.filter(n => ['vm', 'lxc', 'host'].includes(n.type_id)).sort((a, b) => a.name.localeCompare(b.name));
-    const fields = k.fields.map(f => f.type === 'node' ? { ...f, type: 'select', options: [{ value: '', label: '— not inside anything —' }, ...parents.map(p => ({ value: p.id, label: `${p.name}${p.vmid ? ` (${p.vmid})` : ''}` }))] } : f);
+    const fields = k.fields.map(f => f.type === 'node' ? { ...f, type: 'select', options: [{ value: '', label: '- not inside anything -' }, ...parents.map(p => ({ value: p.id, label: `${p.name}${p.vmid ? ` (${p.vmid})` : ''}` }))] } : f);
     const vals = existing || { url, name: k.name };
     m.el.querySelector('#sf').innerHTML = `<div class="hint">${icon('info')}<div><b>How to make a read-only key</b><ol style="margin:6px 0 0;padding-left:18px">${(k.howto || []).map(h => `<li>${esc(h)}</li>`).join('')}</ol></div></div>
       <label class="f">Name<input class="in" name="name" value="${esc(vals.name || k.name)}"></label>${fieldsHtml(fields, vals, existing?.secrets || {})}
@@ -218,7 +218,7 @@ function sourceWizard(existing = null) {
     };
     f.onsubmit = async (e) => {
       e.preventDefault();
-      try { existing ? await api(`/api/sources/${existing.id}`, { method: 'PUT', body: body() }) : await api('/api/sources', { method: 'POST', body: body() }); m.close(); toast(existing ? 'Saved' : 'Added — the first scan is running'); await loadState(); location.hash = '#/settings/sources'; renderSettings(document.getElementById('page'), 'sources'); } catch (err) { showError(err); }
+      try { existing ? await api(`/api/sources/${existing.id}`, { method: 'PUT', body: body() }) : await api('/api/sources', { method: 'POST', body: body() }); m.close(); toast(existing ? 'Saved' : 'Added - the first scan is running'); await loadState(); location.hash = '#/settings/sources'; renderSettings(document.getElementById('page'), 'sources'); } catch (err) { showError(err); }
     };
   };
   if (existing) return showForm(existing.kind);
@@ -255,7 +255,7 @@ function health(v) {
   v.querySelector('#wadd').onclick = () => { syncWins(); wins.push({ name: '', days: [0], from: '05:00', to: '06:00' }); drawWins(); };
   v.querySelector('#wins').onclick = (e) => { if (e.target.closest('[data-rm]')) { syncWins(); wins.splice(Number(e.target.closest('[data-w]').dataset.w), 1); drawWins(); } };
   v.querySelector('#hf').onsubmit = (e) => { e.preventDefault(); syncWins(); const f = e.target; saveSettings({ health: { interval_seconds: Number(f.interval_seconds.value), failures_before_alert: Number(f.failures_before_alert.value), slow_ms: Number(f.slow_ms.value), disk_warn_percent: Number(f.disk_warn_percent.value), disk_crit_percent: Number(f.disk_crit_percent.value), cert_check: f.cert_check.checked, cert_warn_days: Number(f.cert_warn_days.value), backup_max_hours: Number(f.backup_max_hours.value), windows: wins } }); };
-  v.querySelector('#certnow').onclick = async (e) => { e.target.disabled = true; try { await api('/api/checks/certificates', { method: 'POST' }); toast('Certificates checked — see each item\'s Checks'); await loadState(); } catch (err) { showError(err); } finally { e.target.disabled = false; } };
+  v.querySelector('#certnow').onclick = async (e) => { e.target.disabled = true; try { await api('/api/checks/certificates', { method: 'POST' }); toast('Certificates checked - see each item\'s Checks'); await loadState(); } catch (err) { showError(err); } finally { e.target.disabled = false; } };
 }
 
 // ---------- Notifications ----------
@@ -268,7 +268,7 @@ function notifications(v) {
       <div class="row" style="margin-top:10px"><button class="btn sm" data-test="${esc(c.id)}">${icon('bell', 13)} Send test message</button><button class="btn sm" data-cedit="${esc(c.id)}">${icon('edit', 13)} Edit</button><button class="btn sm danger" data-cdel="${esc(c.id)}">${icon('trash', 13)}</button></div><div data-tres="${esc(c.id)}"></div></div>`).join('')}</div>` : '<div class="empty"><b>No channels yet</b>Add ntfy, Telegram, Discord, email or another app to get alerts.</div>'}
     <div class="section-h"><h2>What goes where</h2><span class="grow"></span><button class="btn pri" id="radd">${icon('plus', 15)} Add rule</button></div>
     <p class="mut" style="margin:-4px 0 8px;font-size:12.5px">Which alerts go to which channel. One rule "Everything → All channels" is enough for most homelabs.</p>
-    <div class="card" style="padding:0;overflow:auto"><table class="tbl"><thead><tr><th>Events</th><th>At least</th><th>Send to</th><th></th></tr></thead><tbody>${rules.map(r => `<tr><td>${(r.events || []).includes('*') ? 'Everything' : (r.events || []).map(e => esc(events.find(x => x.id === e)?.label || e)).join(', ')}</td><td>${esc(r.min_severity)}</td><td>${(r.channel_ids || []).includes('*') ? 'All channels' : (r.channel_ids || []).map(id => esc(ch.find(c => c.id === id)?.name || id)).join(', ')}</td><td class="tacts"><button class="btn sm" data-redit="${esc(r.id)}">${icon('edit', 13)} Edit</button><button class="btn sm danger" data-rdel="${esc(r.id)}">${icon('trash', 13)} Remove</button></td></tr>`).join('') || '<tr><td colspan="4" class="mut">No rules — nothing will be sent.</td></tr>'}</tbody></table></div>
+    <div class="card" style="padding:0;overflow:auto"><table class="tbl"><thead><tr><th>Events</th><th>At least</th><th>Send to</th><th></th></tr></thead><tbody>${rules.map(r => `<tr><td>${(r.events || []).includes('*') ? 'Everything' : (r.events || []).map(e => esc(events.find(x => x.id === e)?.label || e)).join(', ')}</td><td>${esc(r.min_severity)}</td><td>${(r.channel_ids || []).includes('*') ? 'All channels' : (r.channel_ids || []).map(id => esc(ch.find(c => c.id === id)?.name || id)).join(', ')}</td><td class="tacts"><button class="btn sm" data-redit="${esc(r.id)}">${icon('edit', 13)} Edit</button><button class="btn sm danger" data-rdel="${esc(r.id)}">${icon('trash', 13)} Remove</button></td></tr>`).join('') || '<tr><td colspan="4" class="mut">No rules - nothing will be sent.</td></tr>'}</tbody></table></div>
     <div class="section-h"><h2>Quiet hours</h2></div>
     <p class="mut" style="margin:-4px 0 8px;font-size:12.5px">Only "critical" alerts (something is down) are sent during quiet hours; the rest come as one summary afterwards.</p>
     <form class="card" id="qf">
@@ -293,7 +293,7 @@ function notifications(v) {
     const draw = (kind) => {
       const k = kinds.find(x => x.kind === kind);
       m.el.querySelector('#chf').innerHTML = `<div class="hint">${icon('info')}<div><b>How to set it up</b><ol style="margin:6px 0 0;padding-left:18px">${k.howto.map(h => `<li>${esc(h)}</li>`).join('')}</ol></div></div><label class="f">Name<input class="in" name="name" value="${esc(c?.name || k.name)}"></label>${fieldsHtml(k.fields, c || {}, c?.secrets || {})}<label class="tog"><input type="checkbox" name="enabled" ${c?.enabled === false ? '' : 'checked'}> Turned on</label><div class="acts"><button type="button" class="btn" data-close>Cancel</button><button class="btn pri">Save</button></div>`;
-      m.el.querySelector('#chf').onsubmit = async (e) => { e.preventDefault(); const body = { kind, name: e.target.name.value, enabled: e.target.enabled.checked, ...readForm(e.target, k.fields) }; try { c ? await api(`/api/channels/${c.id}`, { method: 'PUT', body }) : await api('/api/channels', { method: 'POST', body }); m.close(); toast('Saved — use "Send test message" to check it'); await loadState(); notifications(v); } catch (err) { showError(err); } };
+      m.el.querySelector('#chf').onsubmit = async (e) => { e.preventDefault(); const body = { kind, name: e.target.name.value, enabled: e.target.enabled.checked, ...readForm(e.target, k.fields) }; try { c ? await api(`/api/channels/${c.id}`, { method: 'PUT', body }) : await api('/api/channels', { method: 'POST', body }); m.close(); toast('Saved - use "Send test message" to check it'); await loadState(); notifications(v); } catch (err) { showError(err); } };
     };
     if (c) draw(c.kind); else { draw(kinds[0].kind); m.el.querySelector('#ck').onchange = (e) => draw(e.target.value); }
   }
@@ -314,9 +314,9 @@ function notifications(v) {
 // ---------- AI ----------
 function ai(v) {
   const a = set().ai || {}, ps = S.data.ai_providers || [], kinds = S.data.lookups.provider_kinds;
-  v.innerHTML = `${title('AI Providers & Models', 'Optional. With AI, Atlas describes new things, suggests categories and links, and answers "Ask Atlas". It can only suggest changes to the map — never act on your servers.')}
+  v.innerHTML = `${title('AI Providers & Models', 'Optional. With AI, Atlas describes new things, suggests categories and links, and answers "Ask Atlas". It can only suggest changes to the map - never act on your servers.')}
     <form class="card" id="af" style="max-width:720px"><label class="tog"><input type="checkbox" name="enabled" ${a.enabled ? 'checked' : ''}> Use AI</label>
-      <label class="tog" style="display:flex"><input type="checkbox" name="local_only" ${a.local_only !== false ? 'checked' : ''}> Local only — never send map data to a cloud AI (only Ollama or other AI on your own network)</label>
+      <label class="tog" style="display:flex"><input type="checkbox" name="local_only" ${a.local_only !== false ? 'checked' : ''}> Local only - never send map data to a cloud AI (only Ollama or other AI on your own network)</label>
       <div class="row"><label class="f grow">Model for Ask Atlas<select class="in" name="chat"><option value="">First available</option>${ps.map(p => `<option value="${p.id}" ${a.task_models?.chat === p.id ? 'selected' : ''}>${esc(p.name)} · ${esc(p.model)}</option>`).join('')}</select></label>
       <label class="f grow">Model for describing new items<select class="in" name="describe"><option value="">First available</option>${ps.map(p => `<option value="${p.id}" ${a.task_models?.describe === p.id ? 'selected' : ''}>${esc(p.name)} · ${esc(p.model)}</option>`).join('')}</select></label></div>
       <div class="acts" style="justify-content:flex-start"><button class="btn pri">Save</button></div></form>
@@ -329,7 +329,7 @@ function ai(v) {
   v.onclick = async (e) => {
     const t = e.target.closest('[data-pre],[data-pedit],[data-pdel]'); if (!t) return;
     try {
-      if (t.dataset.pre) { const box = v.querySelector(`[data-pres="${t.dataset.pre}"]`); box.innerHTML = '<div class="hint">Asking the model… (a local model may need a minute to load)</div>'; const r = await api(`/api/ai/providers/${t.dataset.pre}/preflight`, { method: 'POST' }); box.innerHTML = r.ok ? `<div class="hint">${icon('check')}<div><b>Healthy</b> — answered "${esc(r.reply)}" in ${(r.ms / 1000).toFixed(1)} s.${r.modelFound === false ? `<br>${icon('warn', 13)} The model name was not in the provider's list. Check spelling.` : ''}</div></div>` : `<div class="hint err">${icon('warn')}<div>${esc(r.error)}${r.hint ? `<br><b>${esc(r.hint)}</b>` : ''}</div></div>`; }
+      if (t.dataset.pre) { const box = v.querySelector(`[data-pres="${t.dataset.pre}"]`); box.innerHTML = '<div class="hint">Asking the model… (a local model may need a minute to load)</div>'; const r = await api(`/api/ai/providers/${t.dataset.pre}/preflight`, { method: 'POST' }); box.innerHTML = r.ok ? `<div class="hint">${icon('check')}<div><b>Healthy</b> - answered "${esc(r.reply)}" in ${(r.ms / 1000).toFixed(1)} s.${r.modelFound === false ? `<br>${icon('warn', 13)} The model name was not in the provider's list. Check spelling.` : ''}</div></div>` : `<div class="hint err">${icon('warn')}<div>${esc(r.error)}${r.hint ? `<br><b>${esc(r.hint)}</b>` : ''}</div></div>`; }
       if (t.dataset.pedit) providerForm(S.data.ai_providers.find(p => p.id === t.dataset.pedit));
       if (t.dataset.pdel && await confirmBox('Remove this AI provider and its key?', { ok: 'Remove', danger: true })) { await api(`/api/ai/providers/${t.dataset.pdel}`, { method: 'DELETE' }); await loadState(); ai(v); }
     } catch (err) { showError(err); }
@@ -341,8 +341,8 @@ function ai(v) {
       m.el.querySelector('#pf').innerHTML = `${k.presets && !p ? `<div class="chips" style="margin-top:10px">${k.presets.map((x, i) => `<button type="button" class="chip" data-pr="${i}">${esc(x.name)}</button>`).join('')}</div>` : ''}<label class="f">Name<input class="in" name="name" value="${esc(p?.name || k.name.split(' (')[0])}"></label>${fieldsHtml(k.fields, p || {}, p?.secrets || {})}<button type="button" class="btn sm" id="lm" style="margin-top:8px">List models</button><div id="mlist" class="chips" style="margin-top:6px"></div><div class="acts"><button type="button" class="btn" data-close>Cancel</button><button class="btn pri">Save</button></div>`;
       const f = m.el.querySelector('#pf');
       f.querySelectorAll('[data-pr]').forEach(b => b.onclick = () => { const pr = k.presets[b.dataset.pr]; f.base_url.value = pr.base_url; f.name.value = pr.name; });
-      f.querySelector('#lm').onclick = async () => { try { f.querySelector('#mlist').textContent = 'Asking…'; const r = await api('/api/ai/models', { method: 'POST', body: { kind, id: p?.id, base_url: f.base_url?.value, api_key: f.api_key?.value } }); f.querySelector('#mlist').innerHTML = (r.models || []).slice(0, 60).map(x => `<button type="button" class="chip" data-m="${esc(x)}">${esc(x)}</button>`).join('') || `<span class="bad-txt">${esc(r.error || 'No models found')}${r.hint ? ` — ${esc(r.hint)}` : ''}</span>`; f.querySelector('#mlist').onclick = (e) => { const b = e.target.closest('[data-m]'); if (b) f.model.value = b.dataset.m; }; } catch (err) { showError(err); } };
-      f.onsubmit = async (e) => { e.preventDefault(); const body = { kind, name: f.name.value, ...readForm(f, k.fields) }; try { p ? await api(`/api/ai/providers/${p.id}`, { method: 'PUT', body }) : await api('/api/ai/providers', { method: 'POST', body }); m.close(); toast('Saved — click Run preflight to test it'); await loadState(); ai(v); } catch (err) { showError(err); } };
+      f.querySelector('#lm').onclick = async () => { try { f.querySelector('#mlist').textContent = 'Asking…'; const r = await api('/api/ai/models', { method: 'POST', body: { kind, id: p?.id, base_url: f.base_url?.value, api_key: f.api_key?.value } }); f.querySelector('#mlist').innerHTML = (r.models || []).slice(0, 60).map(x => `<button type="button" class="chip" data-m="${esc(x)}">${esc(x)}</button>`).join('') || `<span class="bad-txt">${esc(r.error || 'No models found')}${r.hint ? ` - ${esc(r.hint)}` : ''}</span>`; f.querySelector('#mlist').onclick = (e) => { const b = e.target.closest('[data-m]'); if (b) f.model.value = b.dataset.m; }; } catch (err) { showError(err); } };
+      f.onsubmit = async (e) => { e.preventDefault(); const body = { kind, name: f.name.value, ...readForm(f, k.fields) }; try { p ? await api(`/api/ai/providers/${p.id}`, { method: 'PUT', body }) : await api('/api/ai/providers', { method: 'POST', body }); m.close(); toast('Saved - click Run preflight to test it'); await loadState(); ai(v); } catch (err) { showError(err); } };
     };
     if (p) draw(p.kind); else { draw(kinds[0].kind); m.el.querySelector('#pk').onchange = (e) => draw(e.target.value); }
   }
@@ -365,7 +365,7 @@ function guesses(v) {
 function categories(v) {
   const cats = [...S.data.categories].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
   const used = (id) => S.data.nodes.filter(n => n.category_id === id).length;
-  v.innerHTML = `${title('Categories & Types', 'Categories are the groups on the map. Types are kinds of things, each with its own extra fields. Add as many as you like — no code needed.')}
+  v.innerHTML = `${title('Categories & Types', 'Categories are the groups on the map. Types are kinds of things, each with its own extra fields. Add as many as you like - no code needed.')}
     <div class="section-h" style="margin-top:0"><h2>Categories</h2><span class="grow"></span><button class="btn pri" id="catadd">${icon('plus', 15)} New category</button></div>
     <div class="card" style="padding:0"><table class="tbl"><tbody>${cats.map(c => `<tr><td style="width:36px">${icon(c.icon || 'box', 18)}</td><td><b>${esc(c.name)}</b> ${c.confirmed === false ? '<span class="pill guess">AI GUESS</span>' : ''}<div class="mut" style="font-size:12px">${used(c.id)} items · added by ${actorLabel(c.created_by)}</div></td><td style="text-align:right"><button class="btn sm" data-ce="${esc(c.id)}">Edit</button> <button class="btn sm danger" data-cd="${esc(c.id)}" ${used(c.id) ? 'disabled title="Move its items out first"' : ''}>${icon('trash', 13)}</button></td></tr>`).join('')}</tbody></table></div>
     <div class="section-h"><h2>Types</h2><span class="grow"></span><button class="btn pri" id="tadd">${icon('plus', 15)} New type</button></div>
@@ -383,7 +383,7 @@ function categories(v) {
     const m = modal(`<h2>${t ? `Edit type ${esc(t.name)}` : 'New type'}</h2><form id="tf"><label class="f">Name *<input class="in" name="name" required value="${esc(val.name)}" placeholder="e.g. Solar inverter"></label>
       <label class="f">Where it sits on the topology map<select class="in" name="where">${[['guest', 'A box inside a host (VM, container, app)'], ['child', 'Inside another box (like a Docker container)'], ['host', 'A host of its own'], ['network', 'Network row (router, switch)'], ['outside', 'Outside row (internet, cloud, devices)'], ['hardware', 'A part of a host (GPU, disk, job)']].map(([k, l]) => `<option value="${k}" ${val.where === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="f">Icon<select class="in" name="icon">${ICON_NAMES.map(i => `<option ${i === val.icon ? 'selected' : ''}>${i}</option>`).join('')}</select></label>
-      <label class="f">Extra fields — one per line: <span class="mono">key | Label | text or number</span><textarea class="in" name="fields" placeholder="game | Game | text&#10;max_players | Max players | number">${esc((val.fields || []).map(f => `${f.key} | ${f.label} | ${f.data_type || 'text'}`).join('\n'))}</textarea></label>
+      <label class="f">Extra fields - one per line: <span class="mono">key | Label | text or number</span><textarea class="in" name="fields" placeholder="game | Game | text&#10;max_players | Max players | number">${esc((val.fields || []).map(f => `${f.key} | ${f.label} | ${f.data_type || 'text'}`).join('\n'))}</textarea></label>
       <div class="acts"><button type="button" class="btn" data-close>Cancel</button><button class="btn pri">Save</button></div></form>`);
     m.el.querySelector('#tf').onsubmit = async (e) => {
       e.preventDefault(); const f = e.target;
@@ -410,7 +410,7 @@ async function dashboards(v) {
       <div class="form-grid"><label class="f">From<input class="in" type="time" name="nfrom" value="${esc(d.night?.from || '22:00')}"></label><label class="f">To<input class="in" type="time" name="nto" value="${esc(d.night?.to || '06:30')}"></label></div>
       <div class="acts"><button class="btn pri">${icon('save', 15)} Save</button><button type="button" class="btn" data-kiosk="${esc(d.id)}">${icon('key', 15)} Make a kiosk link</button></div></form>`; }).join('')}
     <div class="section-h"><h2>Kiosk links in use</h2></div>
-    <div class="card" style="padding:0"><table class="tbl"><tbody>${tokens.map(t => `<tr><td><b>${esc(t.name)}</b><div class="mut" style="font-size:12px">Made ${when(t.created_at)} · last used ${t.last_used ? ago(t.last_used) : 'never'}</div></td><td class="tacts"><button class="btn sm danger" data-revoke="${esc(t.id)}">${icon('trash', 13)} Revoke</button></td></tr>`).join('') || '<tr><td class="mut">None. A kiosk link lets a tablet show a dashboard without logging in — it can only look.</td></tr>'}</tbody></table></div>`;
+    <div class="card" style="padding:0"><table class="tbl"><tbody>${tokens.map(t => `<tr><td><b>${esc(t.name)}</b><div class="mut" style="font-size:12px">Made ${when(t.created_at)} · last used ${t.last_used ? ago(t.last_used) : 'never'}</div></td><td class="tacts"><button class="btn sm danger" data-revoke="${esc(t.id)}">${icon('trash', 13)} Revoke</button></td></tr>`).join('') || '<tr><td class="mut">None. A kiosk link lets a tablet show a dashboard without logging in - it can only look.</td></tr>'}</tbody></table></div>`;
   v.querySelectorAll('form[data-d]').forEach(f => f.onsubmit = async (e) => {
     e.preventDefault();
     const body = { name: f.name.value, rotate_seconds: Number(f.rotate_seconds.value || 0), rotate_with: [...f.querySelectorAll('[name=rotate_with]:checked')].map(o => o.value), night: { enabled: f.night.checked, from: f.nfrom.value, to: f.nto.value } };
@@ -430,13 +430,13 @@ async function dashboards(v) {
 async function data(v) {
   const g = set().data?.git || {};
   let sys = {}; try { sys = await api('/api/system'); } catch { /* ignore */ }
-  v.innerHTML = `${title('Data & Git', 'Your map is plain YAML files in the data folder — no database server. Keys and passwords are never in it.')}
-    <div class="card set-card"><div class="kv"><div class="kvc wide"><div class="k">Data folder (your map)</div><div class="v">${esc(sys.data_dir || '')}</div></div><div class="kvc wide"><div class="k">Config folder (keys, logs, users — never share)</div><div class="v">${esc(sys.config_dir || '')}</div></div></div></div>
+  v.innerHTML = `${title('Data & Git', 'Your map is plain YAML files in the data folder - no database server. Keys and passwords are never in it.')}
+    <div class="card set-card"><div class="kv"><div class="kvc wide"><div class="k">Data folder (your map)</div><div class="v">${esc(sys.data_dir || '')}</div></div><div class="kvc wide"><div class="k">Config folder (keys, logs, users - never share)</div><div class="v">${esc(sys.config_dir || '')}</div></div></div></div>
     <form class="card set-card" id="gitf"><h3>Keep the map in git</h3><p class="mut" style="margin:2px 0 0">Every change becomes a commit that names who made it. Push to a private repository on Gitea or GitHub if you like.</p>
       <label class="tog"><input type="checkbox" name="enabled" ${g.enabled ? 'checked' : ''}> Commit every change</label>
       <label class="tog" style="display:flex"><input type="checkbox" name="push" ${g.push ? 'checked' : ''}> Push to a remote repository</label>
       <label class="f">Remote repository address (keep it private!)<input class="in" name="remote" value="${esc(g.remote || '')}" placeholder="https://git.example.com/me/atlas-data.git"></label>
-      <div class="row"><label class="f grow">Branch<input class="in" name="branch" value="${esc(g.branch || 'main')}"></label><label class="f grow">User name<input class="in" name="username" value="${esc(g.username || '')}"></label><label class="f grow">Access token<input class="in" type="password" name="token" placeholder="${S.data.git_token_set ? '•••• saved — type to replace' : ''}"></label></div>
+      <div class="row"><label class="f grow">Branch<input class="in" name="branch" value="${esc(g.branch || 'main')}"></label><label class="f grow">User name<input class="in" name="username" value="${esc(g.username || '')}"></label><label class="f grow">Access token<input class="in" type="password" name="token" placeholder="${S.data.git_token_set ? '•••• saved - type to replace' : ''}"></label></div>
       <label class="f">Commit author name<input class="in" name="author_name" value="${esc(g.author_name || 'Homelab Atlas')}"></label>
       <div class="acts" style="justify-content:flex-start"><button class="btn pri">Save</button></div></form>
     <div class="card set-card"><h3>Export</h3><p class="mut" style="margin:2px 0 10px">Readable copies of the map (no keys): for an AI assistant's instructions, or for someone taking over.</p>
@@ -458,12 +458,12 @@ async function users(v) {
   v.innerHTML = `${title('Users & Access', 'Who can log in, and tokens for scripts, agents and tablets. Atlas has no public sign-up.')}
     <div class="section-h" style="margin-top:0"><h2>People</h2><span class="grow"></span><button class="btn pri" id="uadd">${icon('plus', 15)} Add person</button></div>
     <div class="card" style="padding:0"><table class="tbl"><tbody>${r.users.map(u => `<tr><td><b>${esc(u.name)}</b><div class="mut" style="font-size:12px">${esc(u.role)} · since ${when(u.created_at)}</div></td><td class="tacts"><button class="btn sm" data-pw="${esc(u.id)}">${icon('key', 13)} Change password</button><button class="btn sm danger" data-udel="${esc(u.id)}">${icon('trash', 13)} Remove</button></td></tr>`).join('') || '<tr><td class="mut">Demo mode has no accounts.</td></tr>'}</tbody></table></div>
-    <p class="mut" style="font-size:12.5px">Roles: <b>owner</b> — everything incl. settings · <b>editor</b> — change the map · <b>viewer</b> — look only.</p>
+    <p class="mut" style="font-size:12.5px">Roles: <b>owner</b> - everything incl. settings · <b>editor</b> - change the map · <b>viewer</b> - look only.</p>
     <div class="section-h"><h2>API tokens</h2><span class="grow"></span><button class="btn pri" id="tadd">${icon('plus', 15)} New token</button></div>
     <div class="card" style="padding:0"><table class="tbl"><tbody>${r.tokens.map(t => `<tr><td><b>${esc(t.name)}</b><div class="mut" style="font-size:12px">${esc(t.role)}${t.dashboard_id ? ` · dashboard ${esc(t.dashboard_id)}` : ''} · last used ${t.last_used ? ago(t.last_used) : 'never'}</div></td><td class="tacts"><button class="btn sm danger" data-trev="${esc(t.id)}">${icon('trash', 13)} Revoke</button></td></tr>`).join('') || '<tr><td class="mut">No tokens.</td></tr>'}</tbody></table></div>
-    <p class="mut" style="font-size:12.5px">Token roles: <b>read</b> — look, and report workflow steps · <b>propose</b> — read + suggest new items that wait as AI guesses (good for AI agents) · <b>write</b> — change the map.</p>
+    <p class="mut" style="font-size:12.5px">Token roles: <b>read</b> - look, and report workflow steps · <b>propose</b> - read + suggest new items that wait as AI guesses (good for AI agents) · <b>write</b> - change the map.</p>
     <div class="section-h"><h2>Connect an AI agent (MCP)</h2></div>
-    <div class="card"><p style="margin-top:0">AI agents that speak <b>MCP</b> (Claude Code, Claude Desktop, Open WebUI, your own agent) can read the live map: search items, see what is down, list alerts and workflows, report workflow steps. With a <b>propose</b> token they can also suggest new items — they wait on the AI Guesses page until you confirm them.</p>
+    <div class="card"><p style="margin-top:0">AI agents that speak <b>MCP</b> (Claude Code, Claude Desktop, Open WebUI, your own agent) can read the live map: search items, see what is down, list alerts and workflows, report workflow steps. With a <b>propose</b> token they can also suggest new items - they wait on the AI Guesses page until you confirm them.</p>
       <ol style="line-height:1.7;margin:0 0 10px;padding-left:20px"><li>Click <b>New token</b> above → name it after the agent → role <b>propose</b> (or <b>read</b>) → copy the token.</li><li>In the agent, add an MCP server of type <b>Streamable HTTP</b> with this address, and send the token as a Bearer header.</li></ol>
       <div class="kv"><div class="kvc wide"><div class="k">MCP address</div><div class="v row" style="gap:6px"><span class="mono">${esc(location.origin)}/api/mcp</span>${copyBtn(`${location.origin}/api/mcp`)}</div></div>
       <div class="kvc wide"><div class="k">Claude Code (one command)</div><div class="v row" style="gap:6px"><span class="mono" style="font-size:12px">claude mcp add --transport http atlas ${esc(location.origin)}/api/mcp --header "Authorization: Bearer atl_…"</span></div></div></div>
@@ -474,12 +474,28 @@ async function users(v) {
   };
   v.querySelector('#tadd').onclick = () => {
     const m = modal(`<h2>New API token</h2><form id="tf"><label class="f">Name<input class="in" name="name" required placeholder="e.g. backup script"></label><label class="f">Role<select class="in" name="role"><option value="read">read</option><option value="propose">propose</option><option value="write">write</option></select></label><div class="acts"><button type="button" class="btn" data-close>Cancel</button><button class="btn pri">Create</button></div></form>`);
-    m.el.querySelector('#tf').onsubmit = async (e) => { e.preventDefault(); try { const t = await api('/api/tokens', { method: 'POST', body: { name: e.target.name.value, role: e.target.role.value } }); m.close(); modal(`<h2>Your token</h2><p>Copy it now — <b>it is shown only once</b>. Use it as <span class="mono">Authorization: Bearer &lt;token&gt;</span>.</p><div class="kvc"><div class="v row" style="gap:6px"><span style="word-break:break-all">${esc(t.token)}</span>${copyBtn(t.token)}</div></div><div class="acts"><button class="btn pri" data-close>Done</button></div>`); users(v); } catch (err) { showError(err); } };
+    m.el.querySelector('#tf').onsubmit = async (e) => { e.preventDefault(); try { const t = await api('/api/tokens', { method: 'POST', body: { name: e.target.name.value, role: e.target.role.value } }); m.close(); modal(`<h2>Your token</h2><p>Copy it now - <b>it is shown only once</b>. Use it as <span class="mono">Authorization: Bearer &lt;token&gt;</span>.</p><div class="kvc"><div class="v row" style="gap:6px"><span style="word-break:break-all">${esc(t.token)}</span>${copyBtn(t.token)}</div></div><div class="acts"><button class="btn pri" data-close>Done</button></div>`); users(v); } catch (err) { showError(err); } };
   };
   v.onclick = async (e) => {
     const pw = e.target.closest('[data-pw]'), ud = e.target.closest('[data-udel]'), tr = e.target.closest('[data-trev]');
     try {
-      if (pw) { const m = modal(`<h2>Change password</h2><form id="pf"><label class="f">New password (8+ characters)<input class="in" type="password" name="p" minlength="8" required></label><div class="acts"><button type="button" class="btn" data-close>Cancel</button><button class="btn pri">Save</button></div></form>`); m.el.querySelector('#pf').onsubmit = async (ev) => { ev.preventDefault(); try { await api(`/api/users/${pw.dataset.pw}/password`, { method: 'POST', body: { password: ev.target.p.value } }); m.close(); toast('Password changed'); } catch (err) { showError(err); } }; }
+      if (pw) {
+        const who = r.users.find(u => u.id === pw.dataset.pw)?.name || '';
+        const m = modal(`<h2>Change password${who ? ` for ${esc(who)}` : ''}</h2><p class="mut" style="margin-top:0">This is the password for logging in to Atlas (this web page). It is not the password of the Proxmox container.</p><form id="pf">
+          <label class="f">New password (8+ characters)<input class="in" type="password" name="p" minlength="8" required autocomplete="new-password"></label>
+          <label class="f">Type it again<input class="in" type="password" name="p2" minlength="8" required autocomplete="new-password"></label>
+          <label class="tog" style="font-size:13px;margin-top:6px"><input type="checkbox" id="pshow"> Show the passwords</label>
+          <div class="hint" id="perr" style="display:none">${icon('info')}<div>The two passwords are not the same.</div></div>
+          <div class="acts"><button type="button" class="btn" data-close>Cancel</button><button class="btn pri">Save</button></div></form>`);
+        const f = m.el.querySelector('#pf');
+        m.el.querySelector('#pshow').onchange = (ev) => { f.p.type = f.p2.type = ev.target.checked ? 'text' : 'password'; };
+        f.p2.oninput = () => { m.el.querySelector('#perr').style.display = 'none'; };
+        f.onsubmit = async (ev) => {
+          ev.preventDefault();
+          if (f.p.value !== f.p2.value) { m.el.querySelector('#perr').style.display = ''; f.p2.focus(); return; }
+          try { await api(`/api/users/${pw.dataset.pw}/password`, { method: 'POST', body: { password: f.p.value } }); m.close(); toast('Password changed. Use it the next time you log in to Atlas.'); } catch (err) { showError(err); }
+        };
+      }
       if (ud && await confirmBox('Remove this person?', { ok: 'Remove', danger: true })) { await api(`/api/users/${ud.dataset.udel}`, { method: 'DELETE' }); users(v); }
       if (tr && await confirmBox('Revoke this token? Anything using it stops working.', { ok: 'Revoke', danger: true })) { await api(`/api/tokens/${tr.dataset.trev}`, { method: 'DELETE' }); users(v); }
     } catch (err) { showError(err); }
@@ -504,7 +520,7 @@ async function logs(v, params = {}) {
   const comp = v.querySelector('#lc');
   let entries = [];
   const draw = () => {
-    v.querySelector('#lb').innerHTML = entries.map((e, i) => `<div class="logline" data-i="${i}"><span class="mut">${esc(new Date(e.t).toDateString() === new Date().toDateString() ? new Date(e.t).toLocaleTimeString() : new Date(e.t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }))}</span><span class="lv ${e.level}">${e.level.toUpperCase()}</span><span class="mut" style="overflow:hidden;text-overflow:ellipsis">${esc(e.component)}</span><span>${esc(e.msg)}${e.hint ? ` <span class="mut">— ${esc(e.hint)}</span>` : ''}</span></div>`).join('') || '<div class="mut" style="padding:12px">Nothing matches.</div>';
+    v.querySelector('#lb').innerHTML = entries.map((e, i) => `<div class="logline" data-i="${i}"><span class="mut">${esc(new Date(e.t).toDateString() === new Date().toDateString() ? new Date(e.t).toLocaleTimeString() : new Date(e.t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }))}</span><span class="lv ${e.level}">${e.level.toUpperCase()}</span><span class="mut" style="overflow:hidden;text-overflow:ellipsis">${esc(e.component)}</span><span>${esc(e.msg)}${e.hint ? ` <span class="mut">- ${esc(e.hint)}</span>` : ''}</span></div>`).join('') || '<div class="mut" style="padding:12px">Nothing matches.</div>';
   };
   const q = () => `level=${v.querySelector('#lv .on')?.dataset.l || ''}&component=${encodeURIComponent(comp.value)}&q=${encodeURIComponent(v.querySelector('#lq').value)}`;
   const load = async () => {
@@ -562,7 +578,24 @@ function backup(v) {
 }
 
 // ---------- System ----------
-const cmdRow = (cmd) => `<div class="kvc wide cmdrow"><div class="v row" style="gap:6px;align-items:flex-start"><span class="mono" style="font-size:12px;word-break:break-all;flex:1">${esc(cmd)}</span>${copyBtn(cmd)}</div></div>`;
+// A command with a copy button. A Proxmox command whose container number Atlas could not find gets
+// a small box: type the number and the command (and what the copy button copies) fills in.
+const cmdRow = (cmd) => {
+  if (!String(cmd || '').includes('<CT number>')) return `<div class="kvc wide cmdrow"><div class="v row" style="gap:6px;align-items:flex-start"><span class="mono" style="font-size:12px;word-break:break-all;flex:1">${esc(cmd)}</span>${copyBtn(cmd)}</div></div>`;
+  return `<div class="ctbox row" style="gap:8px;align-items:center;margin:2px 0 6px"><label class="mut" style="font-size:12.5px" for="ctn">Your Atlas container number</label><input class="in ctn" id="ctn" inputmode="numeric" placeholder="e.g. 112" style="width:110px;height:34px"></div>
+    <div class="kvc wide cmdrow" data-tpl="${esc(cmd)}"><div class="v row" style="gap:6px;align-items:flex-start"><span class="mono cmdtxt" style="font-size:12px;word-break:break-all;flex:1">${esc(cmd)}</span>${copyBtn(cmd)}</div></div>`;
+};
+function wireCtBoxes(v) {
+  v.querySelectorAll('.ctn').forEach(inp => {
+    inp.oninput = () => {
+      const n = inp.value.replace(/\D/g, '').slice(0, 9); if (inp.value !== n) inp.value = n;
+      v.querySelectorAll('.cmdrow[data-tpl]').forEach(r => {
+        const cmd = r.dataset.tpl.replace('<CT number>', n || '<CT number>');
+        r.querySelector('.cmdtxt').textContent = cmd; r.querySelector('[data-copy]').dataset.copy = cmd;
+      });
+    };
+  });
+}
 
 function updateBlock(u) {
   const i = u.install || { kind: 'other', commands: {} };
@@ -578,13 +611,13 @@ function updateBlock(u) {
     <div id="uprog"></div>
     <details style="margin-top:10px"><summary class="mut" style="font-size:13px">Update from a terminal instead</summary>
       <p class="mut" style="margin:8px 0 6px">Inside the Atlas machine (Proxmox: click the container → <b>Console</b>), as root:</p>${cmdRow(c.inside)}
-      <p class="mut" style="margin:8px 0 6px">Or from the Proxmox host <b>Shell</b>${i.ctid ? '' : ' (put your container number in place of &lt;CT number&gt;)'}:</p>${cmdRow(c.host)}
+      <p class="mut" style="margin:8px 0 6px">Or from the Proxmox host <b>Shell</b>${i.ctid ? '' : ' - type your Atlas container number in the box (Proxmox shows it in front of the container name, e.g. <b>112 (atlas)</b>)'}:</p>${cmdRow(c.host)}
     </details>`;
   if (!c.inside) return `<div class="sec-h">How to update</div>
     <div class="hint">${icon('info')}<div>Fill in <b>Where Atlas is installed from</b> above (for example <span class="mono">https://github.com/OWNER/atlas</span>) and click <b>Save</b>. Atlas then shows the update command for you to copy.</div></div>`;
   return `<div class="sec-h">How to update</div>
     <p class="mut" style="margin:0 0 6px">Run this <b>once</b>; after that the <b>Update now</b> button appears here. It downloads the newest version from your repository and keeps your map, keys, users and settings.</p>
-    <p class="mut" style="margin:0 0 6px"><b>From the Proxmox host Shell</b> (Proxmox → click your node → <b>&gt;_ Shell</b>)${i.ctid ? `, for this Atlas container <b>${esc(i.ctid)}</b>` : ' — put your Atlas container number in place of <b>&lt;CT number&gt;</b>'}:</p>${cmdRow(c.host)}
+    <p class="mut" style="margin:0 0 6px"><b>From the Proxmox host Shell</b> (Proxmox → click your node → <b>&gt;_ Shell</b>)${i.ctid ? `, for this Atlas container <b>${esc(i.ctid)}</b>` : ' - type your Atlas container number in the box first (Proxmox shows it in front of the container name, e.g. <b>112 (atlas)</b>)'}:</p>${cmdRow(c.host)}
     <p class="mut" style="margin:10px 0 6px"><b>Or inside the Atlas machine</b> as root (Proxmox: click the container → <b>Console</b>; a VM: SSH):</p>${cmdRow(c.inside)}
     <p class="mut" style="margin:10px 0 0">Docker instead? <span class="mono">${esc(c.docker)}</span>. Then press <b>Ctrl+F5</b> in the browser.</p>`;
 }
@@ -617,7 +650,7 @@ async function system(v) {
       <h3>Version</h3>
       <div class="kv">
         <div class="kvc"><div class="k">You have</div><div class="v">${esc(u.current || s.version)}</div></div>
-        <div class="kvc"><div class="k">Newest</div><div class="v">${u.latest ? `${esc(u.latest)}${u.available ? ' <span class="pill pub">UPDATE</span>' : ' <span class="mut">— up to date</span>'}` : '<span class="mut">unknown</span>'}</div></div>
+        <div class="kvc"><div class="k">Newest</div><div class="v">${u.latest ? `${esc(u.latest)}${u.available ? ' <span class="pill pub">UPDATE</span>' : ' <span class="mut">- up to date</span>'}` : '<span class="mut">unknown</span>'}</div></div>
         <div class="kvc"><div class="k">Checked</div><div class="v">${u.checked_at ? ago(u.checked_at) : 'never'}</div></div>
       </div>
       ${u.error ? `<div class="hint">${icon('info')}<div>${esc(u.error)}</div></div>` : ''}
@@ -632,14 +665,15 @@ async function system(v) {
     <div class="card set-card">
       <h3>Atlas itself</h3>
       <div class="kv">${[['Running for', `${Math.round(s.uptime_s / 3600)} h`], ['Memory used', `${s.memory_mb} MB`], ['Node.js', s.node], ['Items on the map', s.items], ['Mode', s.demo ? 'Demo' : 'Normal'], ['Map folder', s.data_dir], ['Keys & Logs folder', s.config_dir]].map(([k, val]) => `<div class="kvc"><div class="k">${k}</div><div class="v mono" style="font-size:12.5px;word-break:break-all">${esc(val)}</div></div>`).join('')}</div>
-      <div class="sec-h">Last scans</div>${s.sources.map(x => `<div class="wrow">${x.status === 'ok' ? ok('OK') : x.status === 'error' ? bad() : '<span class="mut">—</span>'} ${esc(x.name)}<span class="r">${x.last_run ? ago(x.last_run) : 'never'}</span></div>`).join('') || '<p class="mut">No sources yet.</p>'}
+      <div class="sec-h">Last scans</div>${s.sources.map(x => `<div class="wrow">${x.status === 'ok' ? ok('OK') : x.status === 'error' ? bad() : '<span class="mut">-</span>'} ${esc(x.name)}<span class="r">${x.last_run ? ago(x.last_run) : 'never'}</span></div>`).join('') || '<p class="mut">No sources yet.</p>'}
       <div class="form-row" style="margin-top:14px"><button class="btn danger" id="rst">${icon('refresh', 15)} Restart Atlas</button></div>
     </div>`;
     v.querySelector('#usf').onsubmit = async (e) => { e.preventDefault(); try { await api('/api/settings', { method: 'PUT', body: { system: { update_source: e.target.src.value.trim() } } }); await loadState(); u = await api('/api/system/update?check=force'); toast('Saved'); draw(); } catch (err) { showError(err); } };
     v.querySelector('#uchk').onclick = async () => { try { u = await api('/api/system/update?check=force'); draw(); } catch (err) { showError(err); } };
+    wireCtBoxes(v);
     const upd = v.querySelector('#unow');
     if (upd) upd.onclick = async () => {
-      if (!await confirmBox(`Update Atlas from ${u.current} to ${u.latest} now? It downloads the new version from ${u.install.locked_source}, keeps your map, keys and users, and restarts (about 1–3 minutes).`, { ok: 'Update now' })) return;
+      if (!await confirmBox(`Update Atlas from ${u.current} to ${u.latest} now? It downloads the new version from ${u.install.locked_source}, keeps your map, keys and users, and restarts (about 1-3 minutes).`, { ok: 'Update now' })) return;
       try { await api('/api/system/update', { method: 'POST', body: { version: u.latest } }); watchUpdate(v, u); } catch (err) { showError(err); }
     };
     v.querySelector('#rst').onclick = async () => { if (!await confirmBox('Restart Atlas now? The page reconnects by itself.', { ok: 'Restart' })) return; try { const r = await api('/api/system/restart', { method: 'POST' }); toast(r.message); } catch (err) { showError(err); } };

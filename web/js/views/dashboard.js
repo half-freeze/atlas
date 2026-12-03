@@ -22,18 +22,18 @@ export const WIDGETS = [
   { kind: 'uptime', group: 'Homelab', name: 'Uptime bars', desc: 'Last 24 hours for the main services', size: 'm' },
   { kind: 'changes', group: 'Homelab', name: 'Recent changes', desc: 'Who changed what on the map', size: 's' },
   { kind: 'guesses', group: 'Homelab', name: 'AI guesses waiting', desc: 'New things to confirm', size: 's' },
-  { kind: 'custom', group: 'Any app', name: 'Custom API tile', desc: 'Show values from any app\'s API (qBittorrent, Uptime Kuma, Paperless…)', size: 's', fields: [{ key: 'title', label: 'Title', type: 'text', default: 'My app' }, { key: 'url', label: 'API address', type: 'text', placeholder: 'http://192.0.2.61:9000/api/...' }, { key: 'header_name', label: 'Key header name (if needed)', type: 'text', placeholder: 'Authorization or X-Api-Key' }, { key: 'header_prefix', label: 'Key prefix (if needed)', type: 'text', placeholder: 'Bearer ' }, { key: 'fields', label: 'Values to show — one per line: Label = path.in.json', type: 'textarea', placeholder: 'Movies = MovieCount\nSeries = SeriesCount' }, { key: 'refresh_seconds', label: 'Refresh every (seconds)', type: 'number', default: 120 }] },
+  { kind: 'custom', group: 'Any app', name: 'Custom API tile', desc: 'Show values from any app\'s API (qBittorrent, Uptime Kuma, Paperless…)', size: 's', fields: [{ key: 'title', label: 'Title', type: 'text', default: 'My app' }, { key: 'url', label: 'API address', type: 'text', placeholder: 'http://192.0.2.61:9000/api/...' }, { key: 'header_name', label: 'Key header name (if needed)', type: 'text', placeholder: 'Authorization or X-Api-Key' }, { key: 'header_prefix', label: 'Key prefix (if needed)', type: 'text', placeholder: 'Bearer ' }, { key: 'fields', label: 'Values to show - one per line: Label = path.in.json', type: 'textarea', placeholder: 'Movies = MovieCount\nSeries = SeriesCount' }, { key: 'refresh_seconds', label: 'Refresh every (seconds)', type: 'number', default: 120 }] },
   ...[
-    ['jellyfin', 'Jellyfin — now playing', 'Who is watching what right now', 'film', 'http://192.0.2.30:8096', 'API key (Jellyfin → Dashboard → API Keys → +)'],
-    ['immich', 'Immich — library', 'How many photos and videos, and the space they use', 'spark', 'http://192.0.2.41:2283', 'API key of an admin (Immich → Account Settings → API Keys → New API Key)'],
+    ['jellyfin', 'Jellyfin - now playing', 'Who is watching what right now', 'film', 'http://192.0.2.30:8096', 'API key (Jellyfin → Dashboard → API Keys → +)'],
+    ['immich', 'Immich - library', 'How many photos and videos, and the space they use', 'spark', 'http://192.0.2.41:2283', 'API key of an admin (Immich → Account Settings → API Keys → New API Key)'],
     ['homeassistant', 'Home Assistant', 'A few sensors, lights or locks', 'home', 'http://192.0.2.60:8123', 'Long-lived access token (your profile → Security → Create token)'],
-    ['mealie', 'Mealie — today\'s meals', 'Breakfast, lunch and dinner from the meal plan', 'note', 'http://192.0.2.61:9000', 'API token (Mealie → your profile → API Tokens). Optional if the plan is public'],
-    ['grocy', 'Grocy — shopping list', 'What to buy', 'list', 'http://192.0.2.62:9283', 'API key (Grocy → ⚙ → Manage API keys → Add)'],
-    ['arr', 'Sonarr / Radarr — downloads', 'What is downloading now', 'download', 'http://192.0.2.32:8989', 'API key (Settings → General → Security → API Key)'],
+    ['mealie', 'Mealie - today\'s meals', 'Breakfast, lunch and dinner from the meal plan', 'note', 'http://192.0.2.61:9000', 'API token (Mealie → your profile → API Tokens). Optional if the plan is public'],
+    ['grocy', 'Grocy - shopping list', 'What to buy', 'list', 'http://192.0.2.62:9283', 'API key (Grocy → ⚙ → Manage API keys → Add)'],
+    ['arr', 'Sonarr / Radarr - downloads', 'What is downloading now', 'download', 'http://192.0.2.32:8989', 'API key (Settings → General → Security → API Key)'],
   ].map(([kind, name, desc, ic, ph, keyHelp]) => ({ kind, group: 'Apps', name, desc, icon: ic, size: 's', secret: keyHelp, fields: [
-    { key: 'title', label: 'Title', type: 'text', default: name.split(' — ')[0] },
+    { key: 'title', label: 'Title', type: 'text', default: name.split(' - ')[0] },
     { key: 'url', label: 'App address', type: 'text', placeholder: ph, required: true },
-    ...(kind === 'homeassistant' ? [{ key: 'entities', label: 'Entity IDs — one per line', type: 'textarea', placeholder: 'sensor.living_room_temperature\nlock.front_door' }] : []),
+    ...(kind === 'homeassistant' ? [{ key: 'entities', label: 'Entity IDs - one per line', type: 'textarea', placeholder: 'sensor.living_room_temperature\nlock.front_door' }] : []),
     { key: 'verify_tls', label: 'Verify HTTPS certificate', type: 'bool', default: false },
   ] })),
 ];
@@ -45,18 +45,24 @@ const optsOf = (f) => typeof f.options === 'function' ? f.options() : f.options;
 
 let editing = false;
 let currentDash = null;
+let lastRoot = null;
 
 export function renderDashboard(root, id) {
   const ds = S.data.dashboards;
   const d = ds.find(x => x.id === id) || ds[0];
   if (!d) { root.innerHTML = `<div class="empty"><b>No dashboards yet</b>${can('write') ? `<button class="btn pri" id="dnew" style="margin-top:10px">${icon('plus', 15)} New dashboard</button>` : ''}</div>`; root.querySelector('#dnew')?.addEventListener('click', newDashboard); return; }
-  currentDash = d;
+  currentDash = d; lastRoot = root;
   root.innerHTML = `
     <div class="mapbar"><div class="seg">${ds.map(x => `<button class="${x.id === d.id ? 'on' : ''}" data-d="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>
       ${can('write') ? `<button class="btn sm" id="dnew">${icon('plus', 14)} New</button>` : ''}<span class="grow"></span>
       <a class="btn" href="#/kiosk/${esc(d.id)}" title="Full screen for a wall tablet">${icon('fit', 15)} Full screen</a>
+      ${can('write') && editing && ds.length > 1 ? `<button class="btn danger" id="ddel" title="Delete this dashboard">${icon('trash', 15)} Delete dashboard</button>` : ''}
       ${can('write') ? `<button class="btn ${editing ? 'on' : ''}" id="dedit">${icon('edit', 15)} ${editing ? 'Done editing' : 'Edit dashboard'}</button><button class="btn pri" id="dadd">${icon('plus', 15)} Add widget</button>` : ''}</div>
     <div class="dgrid ${editing ? 'editing' : ''}" id="dg">${gridHtml(d)}</div>`;
+  root.querySelector('#ddel')?.addEventListener('click', async () => {
+    if (!await confirmBox(`Delete the dashboard "${d.name}" and its tiles? Kiosk links to it stop working. Other dashboards stay.`, { ok: 'Delete', danger: true })) return;
+    try { await api(`/api/dashboards/${d.id}`, { method: 'DELETE' }); editing = false; await loadState(); toast('Dashboard deleted'); location.hash = `#/dashboard/${S.data.dashboards[0]?.id || ''}`; } catch (e) { showError(e); }
+  });
   root.querySelector('.seg').onclick = (e) => { const b = e.target.closest('[data-d]'); if (b) location.hash = `#/dashboard/${b.dataset.d}`; };
   root.querySelector('#dnew')?.addEventListener('click', newDashboard);
   root.querySelector('#dedit')?.addEventListener('click', () => { editing = !editing; renderDashboard(root, d.id); });
@@ -97,12 +103,17 @@ function wire(grid, d) {
 }
 
 async function save(d, widgets) {
-  try { await api(`/api/dashboards/${d.id}`, { method: 'PUT', body: { widgets } }); d.widgets = widgets; await loadState(); } catch (e) { showError(e); }
+  try {
+    await api(`/api/dashboards/${d.id}`, { method: 'PUT', body: { widgets } }); d.widgets = widgets; await loadState();
+    // Draw the dashboard again at once (new size, settings, added tile) - also while editing, when
+    // the page does not redraw by itself.
+    if (lastRoot?.isConnected && currentDash?.id === d.id) renderDashboard(lastRoot, d.id);
+  } catch (e) { showError(e); }
 }
 
 function newDashboard() {
   const m = modal(`<h2>New dashboard</h2><form id="nd"><label class="f">Name<input class="in" name="name" required placeholder="e.g. Kitchen tablet"></label>
-    <label class="f">Start from<select class="in" name="tpl"><option value="cool">Just looks cool — clock, status, live workflow, services</option><option value="kitchen">Kitchen — clock, note, meals (custom tile), status</option><option value="server">Server corner — status, needs a look, load, storage, uptime</option><option value="empty">Empty</option></select></label>
+    <label class="f">Start from<select class="in" name="tpl"><option value="cool">Just looks cool - clock, status, live workflow, services</option><option value="kitchen">Kitchen - clock, note, meals (custom tile), status</option><option value="server">Server corner - status, needs a look, load, storage, uptime</option><option value="empty">Empty</option></select></label>
     <div class="acts"><button type="button" class="btn" data-close>Cancel</button><button class="btn pri">Create</button></div></form>`);
   m.el.querySelector('#nd').onsubmit = async (e) => {
     e.preventDefault();
@@ -115,14 +126,14 @@ function newDashboard() {
 }
 
 // Widgets that make sense more than once on a dashboard (each shows something different).
-// Every other widget — app tiles, clock, storage… — can be added once per dashboard.
+// Every other widget - app tiles, clock, storage… - can be added once per dashboard.
 const MULTI = new Set(['note', 'links', 'workflow', 'services', 'load', 'custom', 'minimap']);
 
 function gallery(d) {
   const groups = [...new Set(WIDGETS.map(w => w.group))];
   const m = modal(`<h2>Add a widget</h2><label class="search" style="margin-top:8px">${icon('search', 15)}<input id="gq" placeholder="Search widgets (e.g. clock, storage)"></label>
     <div id="gl"></div>
-    <div class="sec-h">App widgets — coming in later versions</div>
+    <div class="sec-h">App widgets - coming in later versions</div>
     <p class="mut" style="margin-top:0">Ready-made tiles for ${APPS_SOON.join(', ')}. Until then, the <b>Custom API tile</b> can show numbers from any of these apps.</p>
     <div class="acts"><button class="btn" data-close>Close</button></div>`, { wide: true });
   const render = () => {
@@ -165,7 +176,7 @@ function widgetSettings(d, w) {
   const m = modal(`<h2>${esc(def.name)}</h2><form id="wf">
     <label class="f">Size<select class="in" name="size">${SIZES.map(([v, l]) => `<option value="${v}" ${v === (w.size || def.size) ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     ${fieldsHtml(fields, w)}
-    ${w.kind === 'custom' || def.secret ? `<label class="f">${def.secret ? esc(def.secret) : 'Key value'} — kept encrypted, never shown again<input class="in" type="password" name="secret" id="wsec" placeholder="leave empty to keep"></label>` : ''}
+    ${w.kind === 'custom' || def.secret ? `<label class="f">${def.secret ? esc(def.secret) : 'Key value'} - kept encrypted, never shown again<input class="in" type="password" name="secret" id="wsec" placeholder="leave empty to keep"></label>` : ''}
     <div class="acts"><button type="button" class="btn" data-close>Cancel</button><button class="btn pri">Save</button></div></form>`);
   // Prayer times: picking a city fills in its country and that country's usual calculation method.
   const city = m.el.querySelector('[name="city"]');
@@ -179,7 +190,7 @@ function widgetSettings(d, w) {
       if (meth && !methodTouched && PRAYER_METHOD_FOR[hit[1]]) meth.value = String(PRAYER_METHOD_FOR[hit[1]]);
     });
   }
-  if (w.kind === 'custom' || def.secret) api(`/api/widget-secret?dashboard_id=${d.id}&widget_id=${w.id}`).then(r => { if (r.set) m.el.querySelector('#wsec').placeholder = '•••• saved — type to replace'; }).catch(() => {});
+  if (w.kind === 'custom' || def.secret) api(`/api/widget-secret?dashboard_id=${d.id}&widget_id=${w.id}`).then(r => { if (r.set) m.el.querySelector('#wsec').placeholder = '•••• saved - type to replace'; }).catch(() => {});
   m.el.querySelector('#wf').onsubmit = async (e) => {
     e.preventDefault();
     const vals = readForm(e.target, fields);
@@ -245,9 +256,9 @@ function widgetBody(w, d) {
     case 'load': {
       const h = node(w.node_id) || N.find(n => n.type_id === 'host');
       const m = h?.live?.metrics || {};
-      return `${head('gauge', 'Server load', h?.name || '')}${h ? `<div class="mut">CPU <b style="color:var(--ink)">${m.cpu != null ? Math.round(m.cpu * 100) + '%' : '—'}</b></div><div data-async="spark" data-node-id="${esc(h.id)}"></div>
-        <div class="mut">Memory <b style="color:var(--ink)">${m.mem_max ? `${bytes(m.mem)} / ${bytes(m.mem_max)}` : '—'}</b></div><div class="bar"><b style="width:${pct(m.mem, m.mem_max)}%"></b></div>
-        <div class="mut">Up for ${m.uptime ? Math.round(m.uptime / 86400) + ' days' : '—'}</div>` : '<div class="mut">Add a Proxmox source to see load.</div>'}`;
+      return `${head('gauge', 'Server load', h?.name || '')}${h ? `<div class="mut">CPU <b style="color:var(--ink)">${m.cpu != null ? Math.round(m.cpu * 100) + '%' : '-'}</b></div><div data-async="spark" data-node-id="${esc(h.id)}"></div>
+        <div class="mut">Memory <b style="color:var(--ink)">${m.mem_max ? `${bytes(m.mem)} / ${bytes(m.mem_max)}` : '-'}</b></div><div class="bar"><b style="width:${pct(m.mem, m.mem_max)}%"></b></div>
+        <div class="mut">Up for ${m.uptime ? Math.round(m.uptime / 86400) + ' days' : '-'}</div>` : '<div class="mut">Add a Proxmox source to see load.</div>'}`;
     }
     case 'storage': {
       const list = N.filter(n => n.type_id === 'storage').slice(0, 6);
@@ -255,7 +266,7 @@ function widgetBody(w, d) {
     }
     case 'uptime': {
       const list = svcNodes().filter(n => n.parent_id && node(n.parent_id)?.type_id === 'host' && n.expected_state !== 'stopped').slice(0, 7);
-      return `${head('history', 'Uptime — last 24 hours')}${list.map(n => `<div style="margin-bottom:7px" data-node="${esc(n.id)}"><div class="row" style="font-size:12.5px;justify-content:space-between"><span>${statusDot(n.live?.status)} ${esc(n.name)}</span></div><div data-async="uptime" data-node-id="${esc(n.id)}"></div></div>`).join('')}`;
+      return `${head('history', 'Uptime - last 24 hours')}${list.map(n => `<div style="margin-bottom:7px" data-node="${esc(n.id)}"><div class="row" style="font-size:12.5px;justify-content:space-between"><span>${statusDot(n.live?.status)} ${esc(n.name)}</span></div><div data-async="uptime" data-node-id="${esc(n.id)}"></div></div>`).join('')}`;
     }
     case 'changes': return `${head('history', 'Recent changes')}<div data-async="changes" class="mut">Loading…</div>`;
     case 'guesses': {
@@ -309,7 +320,7 @@ async function loadOne(el, d) {
       } else if (kind === 'custom') {
         const r = await api(`/api/widgets/custom?dash=${d.id}&wid=${wid}`);
         if (r.error) throw Object.assign(new Error(r.error), { unreachable: r.unreachable, needs_key: r.needs_key, bad_answer: r.bad_answer });
-        el.innerHTML = (r.rows || []).map(x => `<div class="wrow" style="color:var(--ink)">${esc(x.label)}<span class="r" style="color:var(--ink);font-weight:600">${esc(x.value ?? '—')}</span></div>`).join('') || 'Set the values to show in the widget settings.';
+        el.innerHTML = (r.rows || []).map(x => `<div class="wrow" style="color:var(--ink)">${esc(x.label)}<span class="r" style="color:var(--ink);font-weight:600">${esc(x.value ?? '-')}</span></div>`).join('') || 'Set the values to show in the widget settings.';
       } else if (APP_KINDS.includes(kind)) {
         const r = await api(`/api/widgets/${kind}?dash=${d.id}&wid=${wid}`);
         if (r.error) throw Object.assign(new Error(r.error), { unreachable: r.unreachable, needs_key: r.needs_key, bad_answer: r.bad_answer });

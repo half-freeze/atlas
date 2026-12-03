@@ -31,7 +31,7 @@ export function knownCategory(item) {
   };
   add(item.name);
   add(item.fields?.image);
-  add(String(item.description || '').split(/\n| — /)[0].replace(/\s+lxc$/i, ''));
+  add(String(item.description || '').split(/\n| - /)[0].replace(/\s+lxc$/i, ''));
   for (const c of cands) if (BY_WORD.has(c)) return BY_WORD.get(c);
   // Joined names like "homeArrstack" or "myjellyfin": a known word at the end, then at the start.
   const long = [...BY_WORD.keys()].filter(w => w.length >= 5 && w !== 'docker');

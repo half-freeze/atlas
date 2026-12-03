@@ -27,7 +27,7 @@ JavaScript modules in `web/js`. Edit a file and refresh the browser.
 - Plain words in the interface. Write for someone who has never used a terminal.
 - Every new setting goes in the Settings page, never only in a file.
 - Every error shown to the user says what to do next, and goes to the System log.
-- Secrets go through `server/secrets.js` only — never into the data folder, git, logs or exports.
+- Secrets go through `server/secrets.js` only - never into the data folder, git, logs or exports.
 
 ## Sign your commits (DCO)
 

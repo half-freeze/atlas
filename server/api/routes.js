@@ -20,7 +20,7 @@ import { widgetData } from '../widgets.js';
 import { exportMarkdown, exportCsv, makeBackup, restoreBackup } from '../backup.js';
 import { listDevices, updateDevice, removeDevice, unknownCount } from '../devices.js';
 import { runCertChecks } from '../checks.js';
-import { recordFlowEvent, flowRuns, discoverFlows } from '../flows.js';
+import { recordFlowEvent, flowRuns, discoverFlows, scheduleList } from '../flows.js';
 import { recordActivity, activityJobs, forgetJob } from '../activity.js';
 import { securityView, forgetSecurity } from '../security.js';
 import { handleMcp } from '../mcp.js';
@@ -82,6 +82,7 @@ function statePayload(user) {
     git_token_set: hasSecret('git:token'),
     errors_last_hour: recentErrors(60),
     devices_unknown: unknownCount(),
+    jobs_failed: scheduleList().jobs.filter(j => j.failed).length,
     lookups: { ...base.lookups, collectors: collectorInfo(), channel_kinds: CHANNEL_KINDS, provider_kinds: PROVIDER_KINDS, events: EVENTS },
   };
 }
@@ -240,6 +241,7 @@ route('POST', '/api/flows/:id/event', 'read', (req) => {
   const f = store.get('flows', req.params.id); need(f, 'Not found', 404);
   return recordFlowEvent(f, req.body || {}, req.user.actor);
 });
+route('GET', '/api/schedules', 'read', () => scheduleList());
 route('POST', '/api/activity', 'activity', (req) => recordActivity(req.body || {}, req.user));
 route('GET', '/api/activity', 'read', () => ({ jobs: activityJobs() }));
 route('DELETE', '/api/activity/:key', 'write', (req) => { forgetJob(req.params.key); return { ok: true }; });

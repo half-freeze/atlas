@@ -4,6 +4,6 @@ data/
 config/
 *.before-restore-*
 .env
-.personal-denylist
+.personal-denylist*
 *.log
 .DS_Store

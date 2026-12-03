@@ -14,7 +14,7 @@ export default {
   noUrl: true,
   fields: [
     { key: 'tailnet', label: 'Tailnet', type: 'text', placeholder: '-', default: '-', help: 'Leave "-" for the tailnet your key belongs to.' },
-    { key: 'client_id', label: 'OAuth client ID', type: 'text', help: 'Recommended: an OAuth client with only "Devices: Core — Read" is truly read-only.' },
+    { key: 'client_id', label: 'OAuth client ID', type: 'text', help: 'Recommended: an OAuth client with only "Devices: Core - Read" is truly read-only.' },
     { key: 'client_secret', label: 'OAuth client secret', type: 'secret', help: 'Starts with tskey-client-' },
     { key: 'api_key', label: '…or an API access token', type: 'secret', help: 'Starts with tskey-api-. Simpler, but it can do everything you can in the admin console, and it expires after at most 90 days.' },
     { key: 'key_warn_days', label: 'Warn when a device key expires within (days)', type: 'number', default: 14 },
@@ -25,7 +25,7 @@ export default {
     'Click Settings (top menu) → OAuth clients (left menu) → Generate OAuth client….',
     'Description: atlas. Under Scopes, find Devices → Core and tick Read only (nothing else) → Generate client.',
     'Copy the Client ID and the Client secret (the secret is shown only once) and paste them here. Leave Tailnet as "-" and click Test connection.',
-    'An OAuth client never expires and can only read your device list — Atlas never changes anything in Tailscale.',
+    'An OAuth client never expires and can only read your device list - Atlas never changes anything in Tailscale.',
   ],
 
   async detect() { return false; },
@@ -39,7 +39,7 @@ export default {
       const t = await request(`${base}/oauth/token`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({ client_id: ctx.source.client_id, client_secret: ctx.secret('client_secret') }).toString() });
       token = t.data?.access_token;
-      if (!token) throw new Error('Tailscale did not return an access token for this OAuth client — HTTP 401');
+      if (!token) throw new Error('Tailscale did not return an access token for this OAuth client - HTTP 401');
     }
     if (!token) throw new Error('Fill in the OAuth client ID and secret (or an API access token)');
     const r = await getJson(`${base}/tailnet/${tailnet}/devices?fields=all`, { headers: { Authorization: `Bearer ${token}` } });
@@ -56,7 +56,7 @@ export default {
         const days = Math.floor((Date.parse(d.expires) - Date.now()) / DAY);
         const bad = days <= warn;
         checks.push({ id: 'ts_key', label: 'Tailscale key', ok: !bad, severity: !bad ? undefined : days <= 2 ? 'critical' : 'warning',
-          detail: days < 0 ? `expired ${-days} days ago — reconnect it in Tailscale` : `expires in ${days} days`,
+          detail: days < 0 ? `expired ${-days} days ago - reconnect it in Tailscale` : `expires in ${days} days`,
           help: 'Open the Tailscale admin console → Machines → this device → ⋯ → Disable key expiry (for servers), or log in again on the device.' });
       }
       if (d.updateAvailable) checks.push({ id: 'ts_update', label: 'Tailscale version', ok: true, detail: 'update available' });

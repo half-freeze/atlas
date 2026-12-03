@@ -30,7 +30,7 @@ export default {
   ],
   howto: [
     'In Coolify, click Settings (left menu) → Advanced (or "Configuration") → make sure "API Access" is turned on.',
-    'Click Keys & Tokens (left menu) → API Tokens. Description: atlas. Permissions: tick only "read" → Create New Token. Copy it — it is shown only once.',
+    'Click Keys & Tokens (left menu) → API Tokens. Description: atlas. Permissions: tick only "read" → Create New Token. Copy it - it is shown only once.',
     'Paste the Coolify address and the token here and click Test connection.',
   ],
 
@@ -65,7 +65,7 @@ export default {
         status: 'running', description: s.description || 'Server managed by Coolify',
         endpoints: ip ? [{ kind: 'local', host: ip, port: Number(s.port || 22) }] : [],
         fields: { coolify_server: s.name },
-        checks: [{ id: 'coolify_reach', label: 'Coolify can reach it', ok: reachable, severity: reachable ? undefined : 'critical', detail: reachable ? 'yes' : 'no — Coolify cannot connect over SSH' }],
+        checks: [{ id: 'coolify_reach', label: 'Coolify can reach it', ok: reachable, severity: reachable ? undefined : 'critical', detail: reachable ? 'yes' : 'no - Coolify cannot connect over SSH' }],
       });
     }
 

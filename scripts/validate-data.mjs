@@ -27,10 +27,10 @@ const problems = [];
 let checked = 0;
 const check = (file, schema) => {
   let data;
-  try { data = YAML.parse(fs.readFileSync(file, 'utf8')); } catch (e) { problems.push(`${path.relative(dir, file)}: not valid YAML — ${e.message.split('\n')[0]}`); return; }
+  try { data = YAML.parse(fs.readFileSync(file, 'utf8')); } catch (e) { problems.push(`${path.relative(dir, file)}: not valid YAML - ${e.message.split('\n')[0]}`); return; }
   checked++;
   const v = S(schema);
-  if (data != null && !v(data)) for (const e of v.errors.slice(0, 8)) problems.push(`${path.relative(dir, file)}${e.instancePath ? ` at ${e.instancePath}` : ''}: ${e.keyword === 'not' ? 'has a key or password in it — keys belong in Settings (they are kept encrypted), never in this file' : e.message}${e.params?.allowedValues ? ` (${e.params.allowedValues.join(', ')})` : ''}`);
+  if (data != null && !v(data)) for (const e of v.errors.slice(0, 8)) problems.push(`${path.relative(dir, file)}${e.instancePath ? ` at ${e.instancePath}` : ''}: ${e.keyword === 'not' ? 'has a key or password in it - keys belong in Settings (they are kept encrypted), never in this file' : e.message}${e.params?.allowedValues ? ` (${e.params.allowedValues.join(', ')})` : ''}`);
 };
 if (!fs.existsSync(dir)) { console.error(`No data folder at ${dir}`); process.exit(2); }
 for (const [f, s] of Object.entries(files)) if (fs.existsSync(path.join(dir, f))) check(path.join(dir, f), s);

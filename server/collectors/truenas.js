@@ -26,8 +26,8 @@ export default {
     { key: 'every_minutes', label: 'Scan every (minutes)', type: 'number', default: 10 },
   ],
   howto: [
-    'Best: a read-only user. In TrueNAS click Credentials → Users → Add. Username: atlas, set a password, Shell: nologin → Save. Then give it the "Read-Only Administrator" privilege (Credentials → Groups → Privileges, or the user\'s Roles box — the place depends on the TrueNAS version).',
-    'Make the key: on newer versions Credentials → Users → click atlas → API Keys → Add; on older versions the user icon (top-right) → API Keys → Add. Name: atlas → Save. Copy the key — it is shown only once.',
+    'Best: a read-only user. In TrueNAS click Credentials → Users → Add. Username: atlas, set a password, Shell: nologin → Save. Then give it the "Read-Only Administrator" privilege (Credentials → Groups → Privileges, or the user\'s Roles box - the place depends on the TrueNAS version).',
+    'Make the key: on newer versions Credentials → Users → click atlas → API Keys → Add; on older versions the user icon (top-right) → API Keys → Add. Name: atlas → Save. Copy the key - it is shown only once.',
     'Paste the TrueNAS address (https://its-ip) and the key here and click Test connection.',
     'TrueNAS 25.04 and newer still accept these requests but mark the REST API as "deprecated"; Atlas will move to the new API in a later version.',
   ],
@@ -84,7 +84,7 @@ export default {
         status: p.status === 'OFFLINE' ? 'stopped' : 'running',
         fields: { size: size ? `${(size / 1e12).toFixed(2)} TB` : '', kind: 'ZFS pool', status: p.status || '' },
         metrics: size ? { disk: used, disk_max: size } : null,
-        checks: [{ id: 'pool_health', label: 'Pool health', ok: healthy, severity: healthy ? undefined : (p.status === 'DEGRADED' ? 'warning' : 'critical'), detail: healthy ? 'Healthy' : `${p.status || 'Unhealthy'} — open TrueNAS → Storage to see which disk`, event: 'check_failed' }],
+        checks: [{ id: 'pool_health', label: 'Pool health', ok: healthy, severity: healthy ? undefined : (p.status === 'DEGRADED' ? 'warning' : 'critical'), detail: healthy ? 'Healthy' : `${p.status || 'Unhealthy'} - open TrueNAS → Storage to see which disk`, event: 'check_failed' }],
       });
     }
 

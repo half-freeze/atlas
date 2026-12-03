@@ -7,9 +7,9 @@ A short tour for contributors.
 1. **Read-only toward the homelab.** Atlas reads APIs and probes ports. It never acts on guests.
 2. **The user stays in charge.** Automatic findings are guesses until confirmed. Hand edits lock
    those fields against later scans.
-3. **Plain files.** The map is YAML on disk — readable, diffable, versionable with git. No database
+3. **Plain files.** The map is YAML on disk - readable, diffable, versionable with git. No database
    server.
-4. **Secrets live in one place** — `config/secrets.enc`, encrypted — and nowhere else.
+4. **Secrets live in one place** - `config/secrets.enc`, encrypted - and nowhere else.
 5. **Everything is configurable from the web page**, and every failure explains itself in the
    System log.
 6. **No build step** (v0.1). Node.js ES modules on the server; native ES modules in the browser.
@@ -87,19 +87,19 @@ Actors are strings:
 
 Main collections (all in `data/`):
 
-- **nodes** — anything on the map. `type_id`, `category_id`, `parent_id` (what it runs inside),
+- **nodes** - anything on the map. `type_id`, `category_id`, `parent_id` (what it runs inside),
   `access` (`public` / `vpn` / `lan` / `off`), `endpoints` (host, port, url, probe on/off),
   `expected_state`, `source_id` + `source_ref` (where it was found), `confirmed`, `locked_fields`,
   `missing_since`.
-- **links** — lines between nodes: `kind` = `public` / `local` / `storage` / `vpn` / `gpu`.
+- **links** - lines between nodes: `kind` = `public` / `local` / `storage` / `vpn` / `gpu`.
 - **categories**, **types** (with `where`: outside / network / host / guest / child / hardware),
   **sites**.
-- **flows** — workflows: ordered steps (node + caption), trigger text.
-- **dashboards** — widgets with size `s` / `m` / `l` / `xl`, rotation, night mode.
-- **sources**, **notify-channels**, **notify-rules**, **ai-providers** — settings only; their keys
+- **flows** - workflows: ordered steps (node + caption), trigger text.
+- **dashboards** - widgets with size `s` / `m` / `l` / `xl`, rotation, night mode.
+- **sources**, **notify-channels**, **notify-rules**, **ai-providers** - settings only; their keys
   are referenced as `source:<id>:<key>` etc. in the secret store.
-- **ignored** — rejected findings.
-- **tasks** — the to-do list: `title`, `status` (todo / doing / blocked / done), `owner`, `due`,
+- **ignored** - rejected findings.
+- **tasks** - the to-do list: `title`, `status` (todo / doing / blocked / done), `owner`, `due`,
   `node_ids`, `notes`, `pos` (order; the shown number is the position in the sorted list).
 
 ## Merge rules for scans
@@ -110,7 +110,7 @@ Main collections (all in `data/`):
 4. Ref in `ignored` → skipped.
 5. Known node missing from the scan → `missing_since` set, alert `item_missing`.
 6. An item marked `enrich` (a Tailscale device, a Cloudflare hostname, a Coolify server) is first
-   matched against nodes from other sources — by IP and port, then IP, then name. If it matches,
+   matched against nodes from other sources - by IP and port, then IP, then name. If it matches,
    its endpoints and fields are added to that node (never replacing locked fields) instead of
    creating a copy.
 7. Collectors may return `links` (e.g. tunnel → app, kind `public`), `checks` (pool health, job

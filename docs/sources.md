@@ -1,4 +1,4 @@
-# Sources — how Atlas finds things
+# Sources - how Atlas finds things
 
 A **source** is a system Atlas reads to fill the map by itself. Every source uses a
 **read-only** key: Atlas can look, never change.
@@ -9,11 +9,11 @@ Add one: **Settings → Sources → Add source by hand** (or **Connect Proxmox /
 | Source | Finds | Key |
 |---|---|---|
 | Proxmox VE | hosts, VMs, LXC containers, storage, backup jobs, tags, notes, IPs | API token with the PVEAuditor role |
-| Docker | containers, images, published ports, compose project | none — through a read-only socket proxy |
+| Docker | containers, images, published ports, compose project | none - through a read-only socket proxy |
 | Portainer | containers on every environment Portainer manages | access token of a read-only user |
 | TrueNAS | pools (space, health), SMB/NFS shares, apps, sync / replication / snapshot job results | API key of a Read-Only Administrator (one command on SCALE 24.10+) |
 | Coolify | servers, applications, services, databases, web addresses, health | API token with only "read" |
-| Tailscale | devices, 100.x addresses, connected or not, key expiry | OAuth client with only Devices: Core — Read |
+| Tailscale | devices, 100.x addresses, connected or not, key expiry | OAuth client with only Devices: Core - Read |
 | Cloudflare | tunnels and their health, public hostnames → which app, DNS names pointing at your home, Cloudflare Access login | API token with Read permissions |
 | Pi-hole 6 | devices on your network (IP, name, maker, last seen) → Devices page | app password |
 | CrowdSec | addresses blocked right now and why → Network & Security | bouncer key (read-only) |
@@ -63,7 +63,7 @@ if that Proxmox address is already a source. Nothing else is changed on the host
 - **Verify HTTPS certificate:** leave off for the self-signed certificate Proxmox makes by default
 - **Scan every (minutes):** 5
 
-With a cluster, add **one** node's address — Atlas reads the whole cluster.
+With a cluster, add **one** node's address - Atlas reads the whole cluster.
 
 ### Make the map smarter from Proxmox
 
@@ -81,7 +81,7 @@ Items that are **stopped** in Proxmox show as *off on purpose*, not as down.
 
 ## Docker
 
-Atlas never takes the raw Docker socket — that would allow full control of the machine. Instead
+Atlas never takes the raw Docker socket - that would allow full control of the machine. Instead
 run a small read-only proxy next to Docker:
 
 ```yaml
@@ -131,9 +131,9 @@ user `atlas` that cannot log in, gives its group the built-in **READONLY_ADMIN**
 
 1. TrueNAS → **Credentials** → **Users** → **Add**: user `atlas`, a password, Shell `nologin` →
    **Save**. Give it the **Read-Only Administrator** privilege (Credentials → Groups → Privileges,
-   or the user's Roles box — the place depends on your TrueNAS version).
+   or the user's Roles box - the place depends on your TrueNAS version).
 2. Make an API key for that user (**Credentials → Users → atlas → API Keys → Add** on newer
-   versions; user icon top-right → **API Keys** on older ones). Copy it — it is shown once.
+   versions; user icon top-right → **API Keys** on older ones). Copy it - it is shown once.
 3. In Atlas: address `https://<truenas-ip>`, paste the key. Pick **TrueNAS runs inside** if it is a
    VM on your Proxmox.
 
@@ -175,7 +175,7 @@ front of it. Tunnel health (healthy / degraded / down) becomes a check. Only tun
 the Cloudflare dashboard show their hostnames.
 
 DNS names (A / AAAA records) that point at an address instead of a tunnel are listed as public
-items too — usually a port forward on your router. Private addresses are skipped. A name that is
+items too - usually a port forward on your router. Private addresses are skipped. A name that is
 not proxied (grey cloud) shows *Home address hidden: no*.
 
 ## Pi-hole 6 (app password)
@@ -208,7 +208,7 @@ listed), shows them on **Network & Security**, and sends one summary a day of ne
 - **New** things are added with an **AI GUESS** badge. Confirm, edit or reject them on the
   **AI Guesses** page. They are confirmed automatically after 14 days (change it in
   **Settings → AI Guess Policy**).
-- **Changed** things are updated — except fields you edited by hand, which are locked.
+- **Changed** things are updated - except fields you edited by hand, which are locked.
 - Things that **disappear** are marked *missing* (not deleted), and you get an alert if you want one.
 - **Rejected** things go to an ignore list so the next scan does not add them again.
 - Every change is in **Changes** (left menu), credited to

@@ -7,6 +7,7 @@ import { renderMap, updateLive, leaveMap, mapBusy, draw as drawLinks } from './v
 import { renderDashboard, renderKiosk, leaveKiosk, tickClocks, isEditing } from './views/dashboard.js';
 import { renderFlows } from './views/flows.js';
 import { renderTasks } from './views/tasks.js';
+import { renderJobs } from './views/jobs.js';
 import { renderAlerts, renderChanges, renderGuesses, renderMore,  renderDevices, renderNetwork } from './views/pages.js';
 import { renderHelp } from './views/help.js';
 import { renderSettings, SECTIONS } from './views/settings.js';
@@ -44,32 +45,42 @@ function loginPage() {
 }
 
 // ---------- frame ----------
+// The dashboards in the left menu (only when there is more than one). Redrawn by itself when one is
+// added, renamed or removed - no page reload needed.
+const dashNav = () => { const dash = S.data.dashboards || []; return dash.length > 1 ? `<div class="navsec">Dashboards</div>${dash.map(d => `<a href="#/dashboard/${d.id}" data-nav="d:${d.id}">${icon('grid', 18)}${esc(d.name)}</a>`).join('')}` : ''; };
+let lastDashNav = '';
+function markNav() {
+  const route = parseHash();
+  const key = route.name === 'settings' ? (route.a === 'sources' ? 'settings:sources' : 'settings') : route.name === 'dashboard' && S.data.dashboards.length > 1 ? `d:${route.a || S.data.dashboards[0]?.id}` : route.name;
+  document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.closest('.bottom') ? a.dataset.nav === route.name : a.dataset.nav === key));
+}
 function frame() {
   const c = counts();
   const alerts = S.data.alerts.length;
   const dash = S.data.dashboards;
   const navA = (href, ic, label, n, key, soft) => `<a href="${href}" data-nav="${key}">${icon(ic, 18)}${label}${n ? `<span class="cnt${soft ? ' soft' : ''}">${n}</span>` : ''}</a>`;
   root.innerHTML = `<div class="app">
-    <aside class="side"><div class="brand"><div class="tile">${logo(25)}</div><div style="min-width:0"><b>Homelab Atlas</b><a class="ver" href="#/settings/system" title="Version — click for updates">v${esc(S.data.version || '')}${S.data.update_available ? ` · <span class="upd">${esc(S.data.update_available)} available</span>` : ''}</a></div></div>
+    <aside class="side"><div class="brand"><div class="tile">${logo(25)}</div><div style="min-width:0"><b>Homelab Atlas</b><a class="ver" href="#/settings/system" title="Version - click for updates">v${esc(S.data.version || '')}${S.data.update_available ? ` · <span class="upd">${esc(S.data.update_available)} available</span>` : ''}</a></div></div>
       <nav class="nav">
         ${navA(`#/dashboard/${dash[0]?.id || ''}`, 'grid', 'Dashboard', 0, 'dashboard')}
         ${navA('#/map', 'map', 'Map', 0, 'map')}
         ${navA('#/flows', 'flow', 'Workflows', S.data.flows.length, 'flows', true)}
+        ${navA('#/jobs', 'clock', 'Scheduled Jobs', S.data.jobs_failed || 0, 'jobs')}
         ${navA('#/tasks', 'list', 'Tasks', (S.data.tasks || []).filter(t => t.status !== 'done').length, 'tasks', true)}
         ${navA('#/alerts', 'bell', 'Alerts', alerts, 'alerts')}
         ${navA('#/changes', 'history', 'Changes', 0, 'changes')}
         ${navA('#/guesses', 'star', 'AI Guesses', c.guesses, 'guesses')}
         ${navA('#/network', 'shield', 'Network & Security', 0, 'network')}
         ${S.data.devices_unknown !== undefined && (S.data.sources || []).some(x => x.kind === 'pihole') ? navA('#/devices', 'wifi', 'Devices', S.data.devices_unknown, 'devices') : ''}
-        ${dash.length > 1 ? `<div class="navsec">Dashboards</div>${dash.map(d => navA(`#/dashboard/${d.id}`, 'grid', esc(d.name), 0, `d:${d.id}`)).join('')}` : ''}
+        <div id="navdash">${dashNav()}</div>
         ${can('settings') ? `<div class="navsec">Setup</div>${navA('#/settings', 'settings', 'Settings', S.data.errors_last_hour, 'settings')}` : ''}
         ${navA('#/help', 'info', 'Help', 0, 'help')}
       </nav>
       <div class="side-foot">${icon('user', 15)} ${esc(S.data.user.name)}<button id="theme" title="Change theme" aria-label="Change theme">${icon('sun', 16)}</button>${S.data.demo ? '' : `<button id="logout" title="Log out" aria-label="Log out">${icon('logout', 16)}</button>`}</div></aside>
     <main>
       <div class="mtop"><div style="width:30px;height:30px;border-radius:8px;background:rgba(255,255,255,.14);display:grid;place-items:center">${logo(20)}</div><b>Homelab Atlas</b><span class="grow"></span><button class="iconbtn" id="theme2" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.3)" aria-label="Change theme">${icon('sun', 16)}</button></div>
-      ${S.data.demo ? `<div class="banner">${icon('info', 15)} Demo mode — made-up homelab with moving numbers. Nothing is sent anywhere. To use your own homelab, start Atlas normally (npm start, or ATLAS_DEMO=0).</div>` : ''}
-      ${!S.online ? `<div class="banner">${icon('warn', 15)} Can't reach the Atlas server — showing the last known map. Reconnecting…</div>` : ''}
+      ${S.data.demo ? `<div class="banner">${icon('info', 15)} Demo mode - made-up homelab with moving numbers. Nothing is sent anywhere. To use your own homelab, start Atlas normally (npm start, or ATLAS_DEMO=0).</div>` : ''}
+      ${!S.online ? `<div class="banner">${icon('warn', 15)} Can't reach the Atlas server - showing the last known map. Reconnecting…</div>` : ''}
       <div class="top"><h1 id="ptitle"></h1><span class="grow"></span><span id="ptools"></span></div>
       <div class="content" id="page"></div>
     </main>
@@ -83,10 +94,11 @@ function frame() {
   const cycle = () => { const order = ['fog', 'cream', 'lavender', 'dark']; const cur = document.documentElement.dataset.theme || 'fog'; const next = order[(order.indexOf(cur) + 1) % order.length]; localStorage.setItem('atlas-theme', next); applyTheme(); toast(`Theme: ${next}`); drawLinks(); };
   $('#theme').onclick = cycle; $('#theme2').onclick = cycle;
   $('#logout')?.addEventListener('click', async () => { await api('/api/logout', { method: 'POST' }); location.hash = ''; boot(); });
+  lastDashNav = dashNav();
   mountAsk();
 }
 
-const TITLES = { map: 'Map', dashboard: 'Dashboard', flows: 'Workflows', alerts: 'Alerts', changes: 'Changes', guesses: 'AI Guesses', devices: 'Devices', tasks: 'Tasks', network: 'Network & Security', settings: 'Settings', more: 'More', help: 'Help' };
+const TITLES = { map: 'Map', dashboard: 'Dashboard', flows: 'Workflows', jobs: 'Scheduled Jobs', alerts: 'Alerts', changes: 'Changes', guesses: 'AI Guesses', devices: 'Devices', tasks: 'Tasks', network: 'Network & Security', settings: 'Settings', more: 'More', help: 'Help' };
 
 let lastHash;
 let lastMapSig = '';
@@ -104,8 +116,7 @@ function show() {
   if (route.name === 'kiosk') { leaveMap(); document.getElementById('askfab')?.remove(); document.getElementById('ask')?.remove(); return renderKiosk(root, route.a); }
   if (!document.getElementById('page')) frame();
   const page = document.getElementById('page');
-  const key = route.name === 'settings' ? (route.a === 'sources' ? 'settings:sources' : 'settings') : route.name === 'dashboard' && S.data.dashboards.length > 1 ? `d:${route.a || S.data.dashboards[0]?.id}` : route.name;
-  document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.closest('.bottom') ? a.dataset.nav === route.name : a.dataset.nav === key));
+  updateBadges(); markNav();
   const sec = SECTIONS.find(s => s[0] === route.a);
   document.getElementById('ptitle').textContent = route.name === 'settings' && sec ? `Settings · ${sec[1]}` : TITLES[route.name] || 'Atlas';
   document.title = `${TITLES[route.name] || 'Atlas'} · Homelab Atlas`;
@@ -114,6 +125,7 @@ function show() {
       case 'map': return renderMap(page, { layout: route.a === 'topology' ? 'topology' : 'groups', params: route.params });
       case 'dashboard': return renderDashboard(page, route.a);
       case 'flows': return renderFlows(page);
+      case 'jobs': return renderJobs(page).catch(showError);
       case 'alerts': return renderAlerts(page).catch(showError);
       case 'changes': return renderChanges(page, route.params);
       case 'guesses': return renderGuesses(page);
@@ -152,13 +164,13 @@ async function boot() {
         if (['state', 'alerts', 'flow', 'source'].includes(kind) || kind === 'live') {
           clearTimeout(refreshTimer);
           refreshTimer = setTimeout(() => {
-            // The map only redraws when what it shows changed (an edit, a new item) — not for every live tick.
+            // The map only redraws when what it shows changed (an edit, a new item) - not for every live tick.
             if (route.name === 'map' && !document.querySelector('.modal-wrap') && !mapBusy()) {
               const sig = mapSig();
               if (sig !== lastMapSig) { lastMapSig = sig; const sc = [document.scrollingElement.scrollTop, document.getElementById('page')?.scrollTop || 0]; show(); requestAnimationFrame(() => { document.scrollingElement.scrollTop = sc[0]; const pg = document.getElementById('page'); if (pg) pg.scrollTop = sc[1]; }); }
               updateBadges(); return;
             }
-            if (['map', 'devices', 'network', 'tasks', 'help'].includes(route.name) || document.querySelector('.modal-wrap') || (route.name === 'settings' && ['logs', 'general', 'health', 'notifications', 'ai', 'data', 'guesses', 'system', 'users', 'backup', 'categories', 'dashboards'].includes(route.a))) { updateBadges(); return; }
+            if (['map', 'devices', 'network', 'tasks', 'help', 'jobs'].includes(route.name) || document.querySelector('.modal-wrap') || (route.name === 'settings' && ['logs', 'general', 'health', 'notifications', 'ai', 'data', 'guesses', 'system', 'users', 'backup', 'categories', 'dashboards'].includes(route.a))) { updateBadges(); return; }
             if (route.name === 'dashboard' && isEditing()) return;
             if (route.name === 'kiosk') return renderKiosk.redraw?.();
             updateBadges(); show();
@@ -177,6 +189,8 @@ async function boot() {
 
 function updateBadges() {
   const c = counts();
+  const nd = document.getElementById('navdash'); const html = dashNav();
+  if (nd && html !== lastDashNav) { nd.innerHTML = html; lastDashNav = html; markNav(); }
   const set = (sel, n) => document.querySelectorAll(sel).forEach(a => { let b = a.querySelector('.cnt'); if (!n) { b?.remove(); return; } if (!b) { b = document.createElement('span'); b.className = 'cnt'; a.append(b); } b.textContent = n; });
   set('.nav [data-nav=alerts], .bottom [data-nav=alerts]', S.data.alerts.length);
   set('.nav [data-nav=guesses], .bottom [data-nav=more]', c.guesses);
@@ -188,7 +202,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   let reloading = false; const hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && !reloading) { reloading = true; location.reload(); } });
   navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(reg => {
-    reg.addEventListener('updatefound', () => { const w = reg.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) toast('New version — reload the page to use it'); }); });
+    reg.addEventListener('updatefound', () => { const w = reg.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) toast('New version - reload the page to use it'); }); });
   }).catch(() => {});
 }
 boot();

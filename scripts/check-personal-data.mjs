@@ -101,6 +101,28 @@ if (process.argv.includes('--history')) {
   }
 }
 
+// The denylist itself is skipped above (it is full of the very words it lists), so check on its own
+// that git never had it: not tracked now, not added for the next commit, and never in any commit -
+// under any name (.personal-denylist, .personal-denylist.txt…). Runs every time, not only --history.
+const DENY = /(^|\/)\.?personal-denylist[^/]*$/i;
+try {
+  const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 << 20 });
+  git('rev-parse', '--git-dir');
+  for (const f of git('ls-files', '--cached').split('\n').filter(f => DENY.test(f))) {
+    found.push(`${f}  is tracked by git - it would be published. Run: git rm --cached "${f}"  then commit`);
+  }
+  const hist = new Set();
+  for (const line of git('log', '--all', '--format=@%h', '--name-only').split('\n')) {
+    if (line.startsWith('@')) { hist.cur = line.slice(1); continue; }
+    if (DENY.test(line.trim())) hist.add(`${hist.cur}:${line.trim()}`);
+  }
+  for (const h of hist) found.push(`${h}  the denylist is in git history - anyone with the repository can read it. Tell your AI helper: it needs removing from history.`);
+  if (git('check-ignore', '-q', '.personal-denylist') === null) { /* ignored: fine */ }
+} catch (e) {
+  // Not a git folder, or git not installed: nothing to check. A non-ignored denylist is caught below.
+  if (e.status === 1 && /check-ignore/.test(String(e.cmd || e.message))) found.push('.personal-denylist is not in .gitignore - add the line  .personal-denylist*  to .gitignore');
+}
+
 if (!words.length) console.log('Tip: list your own names, domains and IPs in .personal-denylist (one per line) so they are checked too.');
 if (found.length) {
   console.error(`\nFound ${found.length} possible personal detail(s) or secret(s):\n`);

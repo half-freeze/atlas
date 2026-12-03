@@ -56,7 +56,7 @@ async function requestOnce(url, { method = 'GET', headers = {}, body, json, time
   } catch (e) {
     if (e instanceof HttpError) throw e;
     const cause = e.cause?.code || e.cause?.message || e.code || '';
-    const msg = e.name === 'AbortError' ? `Timed out after ${Math.round(timeout / 1000)} s (${safeHost(url)})` : `${e.message}${cause ? ` (${cause})` : ''} — ${safeHost(url)}`;
+    const msg = e.name === 'AbortError' ? `Timed out after ${Math.round(timeout / 1000)} s (${safeHost(url)})` : `${e.message}${cause ? ` (${cause})` : ''} - ${safeHost(url)}`;
     throw new HttpError(msg, 0);
   } finally { clearTimeout(timer); }
 }

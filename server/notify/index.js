@@ -44,7 +44,7 @@ export const CHANNEL_KINDS = [
     howto: ['Atlas sends a POST with JSON: {event, title, message, severity, at}.'] },
   { kind: 'apprise', name: 'Apprise API (100+ services)', fields: [
     { key: 'server', label: 'Apprise API address', type: 'text', required: true, placeholder: 'http://192.0.2.30:8000' },
-    { key: 'config_key', label: 'Config key (stateful) — or leave empty and use URLs', type: 'text' },
+    { key: 'config_key', label: 'Config key (stateful) - or leave empty and use URLs', type: 'text' },
     { key: 'urls', label: 'Apprise URLs (stateless)', type: 'secret' }],
     howto: ['Run the "apprise-api" container, then either save your services under a config key, or paste Apprise URLs here (e.g. mailto://..., matrix://..., signal://...).'] },
 ];
@@ -77,7 +77,7 @@ export async function deliver(ch, entry) {
       return;
     case 'email': {
       const t = nodemailer.createTransport({ host: ch.host, port: Number(ch.port || 587), secure: !!ch.secure, auth: ch.user ? { user: ch.user, pass: sec(ch, 'password') } : undefined, connectionTimeout: 15000 });
-      await t.sendMail({ from: ch.from, to: ch.to, subject: `[Atlas] ${title}`, text: `${title}\n\n${text}\n\n— Homelab Atlas` });
+      await t.sendMail({ from: ch.from, to: ch.to, subject: `[Atlas] ${title}`, text: `${title}\n\n${text}\n\n- Homelab Atlas` });
       return;
     }
     case 'webhook': {

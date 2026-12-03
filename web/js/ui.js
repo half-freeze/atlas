@@ -14,7 +14,7 @@ export function toast(msg, err = false) {
 }
 
 export function showError(e) {
-  toast(`${e.message}${e.hint ? ' — ' + e.hint : ''}`, true);
+  toast(`${e.message}${e.hint ? ' - ' + e.hint : ''}`, true);
 }
 
 /** Open a dialog. `body` is HTML. Returns { el, close }. */
@@ -66,7 +66,7 @@ export function fieldsHtml(fields, values = {}, secrets = {}) {
     const v = values[f.key] ?? f.default ?? '';
     const help = f.help ? `<span class="h">${esc(f.help)}</span>` : '';
     if (f.type === 'bool') return `<label class="tog"><input type="checkbox" name="${f.key}" ${v ? 'checked' : ''}> ${esc(f.label)}</label>${f.help ? `<div class="mut" style="font-size:12px;margin:2px 0 0 26px">${esc(f.help)}</div>` : ''}`;
-    if (f.type === 'secret') return `<label class="f">${esc(f.label)}${f.required ? ' *' : ''}${help}<input class="in" type="password" autocomplete="new-password" name="${f.key}" placeholder="${secrets[f.key] ? '•••• saved — type to replace' : esc(f.placeholder || '')}"></label>`;
+    if (f.type === 'secret') return `<label class="f">${esc(f.label)}${f.required ? ' *' : ''}${help}<input class="in" type="password" autocomplete="new-password" name="${f.key}" placeholder="${secrets[f.key] ? '•••• saved - type to replace' : esc(f.placeholder || '')}"></label>`;
     if (f.type === 'select') return `<label class="f">${esc(f.label)}${help}<select class="in" name="${f.key}">${(f.options || []).map(o => `<option value="${esc(o.value)}" ${String(o.value) === String(v) ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select></label>`;
     if (f.type === 'textarea') return `<label class="f">${esc(f.label)}${help}<textarea class="in" name="${f.key}" placeholder="${esc(f.placeholder || '')}">${esc(v)}</textarea></label>`;
     // f.list: suggestions to pick from while typing (a searchable drop-down that still allows any value)
@@ -89,16 +89,16 @@ export function readForm(root, fields) {
 
 // ---------- formatting ----------
 export function ago(iso) {
-  if (!iso) return '—';
+  if (!iso) return '-';
   const s = Math.round((Date.now() - Date.parse(iso)) / 1000);
   if (s < 60) return 'just now';
   if (s < 3600) return `${Math.round(s / 60)} min ago`;
   if (s < 86400) return `${Math.round(s / 3600)} h ago`;
   return `${Math.round(s / 86400)} d ago`;
 }
-export function when(iso) { return iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—'; }
+export function when(iso) { return iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '-'; }
 export function bytes(n) {
-  if (n == null) return '—';
+  if (n == null) return '-';
   const u = ['B', 'KB', 'MB', 'GB', 'TB', 'PB']; let i = 0; let v = n;
   while (v >= 1000 && i < u.length - 1) { v /= 1024; i++; }
   return `${v.toFixed(v < 10 && i > 0 ? 1 : 0)} ${u[i]}`;
@@ -107,10 +107,14 @@ export const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 export const STATUS_LABEL = { up: 'Running', degraded: 'Needs a look', down: 'Down', unreachable: 'Unreachable', stopped: 'Stopped on purpose', missing: 'Missing', unknown: 'Unknown' };
 export function statusDot(st, pulse = false) { return `<span class="dot ${esc(st || 'unknown')}${pulse && st === 'up' ? ' pulse' : ''}" title="${esc(STATUS_LABEL[st] || st)}"></span>`; }
 export function actorLabel(a) {
-  if (!a) return '—';
-  const [kind, ...rest] = a.split(':');
-  const ic = { user: 'user', system: 'settings', ai: 'spark', agent: 'cpu', token: 'key' }[kind] || 'info';
-  return `<span class="row" style="gap:5px;display:inline-flex">${icon(ic, 14)}<span class="mono">${esc(a)}</span></span>`;
+  if (!a) return '-';
+  const [kind, ...rest] = String(a).split(':');
+  const who = rest.join(':');
+  const ic = { user: 'user', system: 'settings', ai: 'spark', agent: 'cpu', token: 'key', setup: 'settings' }[kind] || 'info';
+  // Plain words instead of the raw "system:discovery"; the raw name stays in the tooltip.
+  const SYS = { discovery: 'Atlas (found it)', demo: 'Atlas', upgrade: 'Atlas (update)', import: 'import', setup: 'one-command setup', truenas: 'TrueNAS setup', proxmox: 'Proxmox setup' };
+  const txt = kind === 'user' ? who : kind === 'system' ? (SYS[who] || 'Atlas') : kind === 'ai' ? `AI${who ? ` (${who})` : ''}` : kind === 'agent' ? `agent ${who}` : kind === 'token' ? `${who} (key)` : kind === 'setup' ? (SYS[who] || 'one-command setup') : a;
+  return `<span class="actor" title="${esc(a)}">${icon(ic, 13)}<span>${esc(txt)}</span></span>`;
 }
 /** Copy text. The modern clipboard only works on https or localhost, so on a plain http://192.168.x.x
  *  address fall back to the old way (a hidden text box + the browser's copy command). */

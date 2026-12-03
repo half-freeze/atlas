@@ -1,5 +1,5 @@
 // Tasks: a numbered to-do list that lives next to the map. Each task can point at the items it is
-// about. Tasks keep their place in the list — done tasks stay where they are, and adding a task at
+// about. Tasks keep their place in the list - done tasks stay where they are, and adding a task at
 // a number pushes the ones below it down by one.
 import * as store from './store.js';
 import { now, newId } from './util.js';

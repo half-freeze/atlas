@@ -1,6 +1,6 @@
 # Writing a new source (collector)
 
-A **collector** teaches Atlas to read one more kind of system — Home Assistant, UniFi, OPNsense,
+A **collector** teaches Atlas to read one more kind of system - Home Assistant, UniFi, OPNsense,
 Proxmox Backup Server, Kubernetes… This guide shows the whole shape with a small example. Look at
 `server/collectors/coolify.js` (short) and `server/collectors/proxmox.js` (complete) for real ones.
 
@@ -33,9 +33,9 @@ export default {
     { key: 'parent_node_id', label: 'It runs inside', type: 'node' },  // optional: put it inside a VM
     { key: 'every_minutes', label: 'Scan every (minutes)', type: 'number', default: 10 },
   ],
-  howto: [                               // "How to make a read-only key" — click by click
+  howto: [                               // "How to make a read-only key" - click by click
     'In Example NAS click Settings → Users → Add: user "atlas", role "Read only" → Save.',
-    'Log in as atlas → Profile → API keys → New. Copy it — it is shown once.',
+    'Log in as atlas → Profile → API keys → New. Copy it - it is shown once.',
     'Paste the address and the key here and click Test connection.',
   ],
 
@@ -50,7 +50,7 @@ export default {
     const opts = { headers: { 'X-Api-Key': ctx.secret('api_key') }, verifyTls: !!ctx.source.verify_tls };
     const info = await getJson(`${base}/api/info`, opts);
     const items = [{
-      ref: 'system',                       // stable ID inside this source — never changes between scans
+      ref: 'system',                       // stable ID inside this source - never changes between scans
       type: 'hardware', name: info.hostname,
       parent_id: ctx.source.parent_node_id || null,
       status: 'running',                   // running | stopped | idle (idle = "comes and goes", not down)
@@ -87,7 +87,7 @@ export const COLLECTORS = { proxmox, truenas, docker, portainer, coolify, pihole
 | You return | Atlas does |
 |---|---|
 | a new `ref` | adds an item as an **AI guess** (`confirmed: false`), sends one "new items" alert |
-| a known `ref` | updates name, description, tags, fields, endpoints — **except fields a person locked** by editing them |
+| a known `ref` | updates name, description, tags, fields, endpoints - **except fields a person locked** by editing them |
 | a `ref` missing from this scan | marks the item `missing_since` (never deletes it) |
 | `parent_ref` / `parent_id` | puts it inside that item |
 | `tags` like `cat-media`, `public`, `vpn` | category and "who can reach it" |

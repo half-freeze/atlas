@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Homelab Atlas — make a new Proxmox LXC container and install Atlas in it, in one go.
+# Homelab Atlas - make a new Proxmox LXC container and install Atlas in it, in one go.
 #
 # Run as root in the Proxmox HOST shell (Proxmox web page → click your node → >_ Shell),
 # from inside the unzipped / cloned atlas folder:
@@ -76,7 +76,7 @@ fi
 
 cat <<EOF
 
-  Homelab Atlas — new LXC container
+  Homelab Atlas - new LXC container
   ---------------------------------
   ID ........ $CTID          Name ..... $CT_NAME
   Disk ...... ${DISK_GB} GB on $STORAGE
@@ -116,7 +116,7 @@ pct create "$CTID" "$TEMPLATE" \
   --unprivileged 1 --features nesting=1 \
   --onboot 1 \
   --password "$ROOT_PASS" \
-  --description "Homelab Atlas — live map of this homelab. Port $ATLAS_PORT." \
+  --description "Homelab Atlas - live map of this homelab. Port $ATLAS_PORT." \
   --tags atlas >/dev/null
 pct start "$CTID"
 ok "created and started"
@@ -165,6 +165,6 @@ $ROOT_PASS_LINE
 
   Update later:  Settings → System → Update now in Atlas. The first time, tell it where your
                  copy of Atlas lives (GitHub / Gitea), from this Proxmox Shell:
-                 pct exec $CTID -- atlas-update https://github.com/OWNER/REPO
+                 pct exec $CTID -- /usr/local/bin/atlas-update https://github.com/OWNER/REPO
 
 EOF

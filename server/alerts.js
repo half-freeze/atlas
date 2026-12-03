@@ -34,11 +34,13 @@ export const EVENTS = [
   { id: 'workflow_failed', label: 'A workflow failed', severity: 'critical' },
   { id: 'new_port', label: 'New open port on a machine (agent)', severity: 'warning' },
   { id: 'new_login', label: 'Atlas login from a new address', severity: 'info' },
+  { id: 'disk_reconnected', label: 'A disk dropped and came back (USB / cable)', severity: 'warning' },
+  { id: 'disk_gone', label: 'A disk is gone', severity: 'critical' },
   { id: 'attack_blocked', label: 'CrowdSec blocked new addresses (one summary a day)', severity: 'info' },
   { id: 'test', label: 'Test message', severity: 'info' },
 ];
 const SEV = { info: 1, warning: 2, critical: 3 };
-const PERSISTENT = new Set(['node_down', 'source_error', 'item_missing', 'login_failed', 'disk_full', 'cert_expiring', 'backup_old', 'backup_failed', 'check_failed', 'workflow_failed']);
+const PERSISTENT = new Set(['disk_gone', 'node_down', 'source_error', 'item_missing', 'login_failed', 'disk_full', 'cert_expiring', 'backup_old', 'backup_failed', 'check_failed', 'workflow_failed']);
 
 export function initAlerts() {
   for (const a of readJson(file(), [])) active.set(a.key, a);
@@ -78,7 +80,7 @@ export function emitEvent(event, { key, title, message = '', severity, node_id, 
   }
   try { ensureDir(config.configDir); fs.appendFileSync(histFile(), JSON.stringify(entry) + '\n'); } catch { /* ignore */ }
   broadcast('alerts', activeAlerts());
-  log[severity === 'critical' ? 'warn' : 'info'](`${title}${message ? ` — ${message.split('\n')[0]}` : ''}`);
+  log[severity === 'critical' ? 'warn' : 'info'](`${title}${message ? ` - ${message.split('\n')[0]}` : ''}`);
   notify(event, entry);
 }
 
@@ -90,6 +92,16 @@ export function resolveAlert(key) {
 }
 
 export function isActive(key) { return active.has(key); }
+
+/** Add what was learned later (e.g. the host's kernel errors) to an open alert. Sends nothing. */
+export function addEvidence(key, text) {
+  const a = active.get(key);
+  if (!a || !text || String(a.message || '').includes(text)) return false;
+  const base = String(a.message || '').split('\n\nOn ')[0];
+  a.message = `${base}\n\n${text}`;
+  save(); broadcast('alerts', activeAlerts());
+  return true;
+}
 
 function matches(rule, event, severity) {
   if (rule.enabled === false) return false;

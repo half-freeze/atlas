@@ -1,5 +1,5 @@
 // Cloudflare collector (read-only): Cloudflare Tunnels, their health, and every public hostname
-// they publish — matched to the app on your map it points at, which is then marked "public".
+// they publish - matched to the app on your map it points at, which is then marked "public".
 // Also notes whether Cloudflare Access puts a login page in front of each hostname, and reads DNS
 // records that point straight at your home (a port forward on the router instead of a tunnel).
 import { getJson } from '../http-client.js';
@@ -39,8 +39,8 @@ export default {
   ],
   howto: [
     'Log in at dash.cloudflare.com, click the person icon (top-right) → My Profile → API Tokens (left) → Create Token → Create Custom Token (Get started).',
-    'Name: atlas-readonly. Permissions — add these rows, all set to Read: Account → Cloudflare Tunnel; Account → Access: Apps and Policies; Zone → Zone; Zone → DNS.',
-    'Account Resources: Include → your account. Zone Resources: Include → All zones (or the zones you use) → Continue to summary → Create Token. Copy it — it is shown only once.',
+    'Name: atlas-readonly. Permissions - add these rows, all set to Read: Account → Cloudflare Tunnel; Account → Access: Apps and Policies; Zone → Zone; Zone → DNS.',
+    'Account Resources: Include → your account. Zone Resources: Include → All zones (or the zones you use) → Continue to summary → Create Token. Copy it - it is shown only once.',
     'Paste the token here and click Test connection.',
     'Only tunnels managed from the Cloudflare dashboard show their hostnames. A tunnel run from a local config file shows up, but its hostnames must be added by hand.',
   ],
@@ -63,13 +63,13 @@ export default {
         const ref = `tunnel/${t.id}`;
         const st = String(t.status || '').toLowerCase();
         const checks = [];
-        if (st === 'down') checks.push({ id: 'tunnel', label: 'Tunnel', ok: false, severity: 'critical', detail: 'down — no connector is running', help: 'Check the cloudflared container or service on the machine that runs it.' });
-        else if (st === 'degraded') checks.push({ id: 'tunnel', label: 'Tunnel', ok: false, severity: 'warning', detail: 'degraded — fewer connections than usual' });
+        if (st === 'down') checks.push({ id: 'tunnel', label: 'Tunnel', ok: false, severity: 'critical', detail: 'down - no connector is running', help: 'Check the cloudflared container or service on the machine that runs it.' });
+        else if (st === 'degraded') checks.push({ id: 'tunnel', label: 'Tunnel', ok: false, severity: 'warning', detail: 'degraded - fewer connections than usual' });
         else if (st === 'healthy') checks.push({ id: 'tunnel', label: 'Tunnel', ok: true, detail: `healthy · ${(t.connections || []).length} connection(s)` });
         items.push({
           ref, type: 'cloud', name: t.name, enrich: { names: [t.name] },
           status: st === 'inactive' ? 'idle' : 'running',
-          description: 'Cloudflare Tunnel — lets the internet reach chosen apps without opening ports on the router.',
+          description: 'Cloudflare Tunnel - lets the internet reach chosen apps without opening ports on the router.',
           fields: { tunnel_status: st, account: acc.name || acc.id },
           checks,
         });
@@ -94,7 +94,7 @@ export default {
       }
     }
     // DNS records: a name that points straight at an address (A / AAAA) is a door into wherever that
-    // address is — usually your router's port forward. Tunnel names (CNAME to cfargotunnel.com) are above.
+    // address is - usually your router's port forward. Tunnel names (CNAME to cfargotunnel.com) are above.
     let dnsN = 0;
     if (ctx.source.dns !== false) {
       const tunnelHosts = new Set(items.filter(i => i.ref.startsWith('host/')).map(i => i.name.toLowerCase()));
@@ -115,7 +115,7 @@ export default {
             endpoints: [{ kind: 'public', url }],
             fields: { public_url: url, dns_target: r.content, proxied: r.proxied ? 'yes' : 'no', zone: z.name, login_wall: app ? `Cloudflare Access (${app.name || 'app'})` : 'none' },
             checks: r.proxied ? [{ id: 'dns-proxy', label: 'Home address hidden', ok: true, detail: 'proxied by Cloudflare' }]
-              : [{ id: 'dns-proxy', label: 'Home address hidden', ok: false, severity: home ? 'warning' : 'info', detail: `no — anyone can look up ${r.content}`, help: 'In Cloudflare → DNS, click the record and turn on "Proxy status" (orange cloud), unless the app needs a direct connection (games, VPN).' }],
+              : [{ id: 'dns-proxy', label: 'Home address hidden', ok: false, severity: home ? 'warning' : 'info', detail: `no - anyone can look up ${r.content}`, help: 'In Cloudflare → DNS, click the record and turn on "Proxy status" (orange cloud), unless the app needs a direct connection (games, VPN).' }],
           });
         }
       }

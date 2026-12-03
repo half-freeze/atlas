@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Homelab Atlas — put the atlas-agent in MANY containers at once, from the Proxmox host Shell.
+# Homelab Atlas - put the atlas-agent in MANY containers at once, from the Proxmox host Shell.
 # Atlas shows you this command (Settings → Agents → "All containers on a Proxmox host"):
 #
 #   curl -fsSL http://<atlas>:8080/setup/lxcs.sh | bash -s -- http://<atlas>:8080 agt_xxxxxxxx
