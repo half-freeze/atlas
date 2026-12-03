@@ -26,14 +26,19 @@ export async function checkForUpdate({ force = false } = {}) {
   const [, host, owner, repo] = m;
   const api = /github\.com$/.test(host) ? `https://api.github.com/repos/${owner}/${repo}` : `${host}/api/v1/repos/${owner}/${repo}`;
   try {
+    // Both the newest release and the newest version tag count: a tag pushed without a release
+    // page (or before one is written) is still a newer version.
     let rel = null;
     try { rel = (await request(`${api}/releases/latest`, { timeout: 10000, follow: true })).data; } catch (e) { if (e.status !== 404) throw e; }
-    if (rel?.tag_name) last = { latest: rel.tag_name.replace(/^v/, ''), url: rel.html_url || `${src}/releases`, notes: String(rel.body || '').slice(0, 2000), checked_at: new Date().toISOString() };
-    else {
-      const tags = (await request(`${api}/tags`, { timeout: 10000, follow: true })).data || [];
-      const best = tags.map(t => t.name).filter(n => /^v?\d+\.\d+\.\d+$/.test(n)).sort((a, b) => (newer(a, b) ? -1 : 1))[0];
-      last = { latest: best ? best.replace(/^v/, '') : null, url: `${src}/tags`, checked_at: new Date().toISOString(), ...(best ? {} : { error: 'No version tags (like v0.7.0) in that repository yet.' }) };
-    }
+    let tags = [];
+    try { tags = (await request(`${api}/tags`, { timeout: 10000, follow: true })).data || []; } catch (e) { if (!rel?.tag_name) throw e; }
+    const bestTag = (Array.isArray(tags) ? tags : []).map(t => t.name).filter(n => /^v?\d+\.\d+\.\d+$/.test(n)).sort((a, b) => (newer(a, b) ? -1 : 1))[0];
+    const relV = rel?.tag_name ? rel.tag_name.replace(/^v/, '') : null;
+    const tagV = bestTag ? bestTag.replace(/^v/, '') : null;
+    const at = new Date().toISOString();
+    if (relV && (!tagV || !newer(tagV, relV))) last = { latest: relV, url: rel.html_url || `${src}/releases`, notes: String(rel.body || '').slice(0, 2000), checked_at: at };
+    else if (tagV) last = { latest: tagV, url: `${src}/releases/tag/${bestTag}`, checked_at: at };
+    else last = { latest: null, url: `${src}/tags`, checked_at: at, error: 'No version tags (like v0.8.0) in that repository yet.' };
     if (last.latest && newer(last.latest, config.version)) log.info(`Atlas ${last.latest} is available (you have ${config.version})`);
   } catch (e) {
     last = { checked_at: new Date().toISOString(), error: `Could not ask ${host}: ${e.message}` };

@@ -21,7 +21,7 @@ import { logger } from '../log.js';
 import { getSecret } from '../secrets.js';
 import { setLive, getLive, setSourceState, getSourceState } from '../state.js';
 import { now, newId, slug, same } from '../util.js';
-import { emitEvent } from '../alerts.js';
+import { emitEvent, resolveAlert } from '../alerts.js';
 import { enqueueDescribe } from '../ai/index.js';
 import { knownCategory } from '../known-apps.js';
 import { recompute } from '../health.js';
@@ -187,6 +187,8 @@ export function mergeResult(source, items) {
         if (!same(eps, node.endpoints)) patch.endpoints = eps;
       }
       if (node.missing_since) patch.missing_since = null;
+      // Found again: its "no longer found" alert is over.
+      resolveAlert(`missing:${node.id}`);
       if (Object.keys(patch).length) node = store.update('nodes', node.id, patch, actor, `changed in ${source.name}`);
     }
     setLive(node.id, {

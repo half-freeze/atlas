@@ -132,12 +132,16 @@ export default {
     });
 
     for (const s of storages || []) {
-      if (!s.maxdisk) continue;
+      const up = s.status === 'available';
+      // A storage that is offline (e.g. a NAS share while the NAS is down) reports no size. It is
+      // still configured in Proxmox, so it stays on the map as "down" (and "is back" when it
+      // answers again) — not "no longer found".
+      if (up && !s.maxdisk) continue;
       items.push({
         ref: `storage/${s.node}/${s.storage}`, parent_ref: `node/${s.node}`, type: 'storage', name: s.storage,
-        status: s.status === 'available' ? 'running' : 'stopped',
-        fields: { size: `${(s.maxdisk / 1e12).toFixed(2)} TB`, kind: s.plugintype },
-        metrics: { disk: s.disk, disk_max: s.maxdisk },
+        status: up ? 'running' : 'stopped',
+        fields: { ...(s.maxdisk ? { size: `${(s.maxdisk / 1e12).toFixed(2)} TB` } : {}), kind: s.plugintype },
+        ...(s.maxdisk ? { metrics: { disk: s.disk, disk_max: s.maxdisk } } : {}),
       });
     }
 

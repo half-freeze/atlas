@@ -35,6 +35,10 @@ const apps = await listen((req, res) => {
 // fake Gitea for the update check
 const gitea = await listen((req, res) => {
   if (req.url === '/api/v1/repos/me/atlas/releases/latest') return json(res, 200, { tag_name: 'v9.9.9', html_url: 'http://x/rel', body: 'New things' });
+  if (req.url === '/api/v1/repos/me/atlas/tags') return json(res, 200, [{ name: 'v9.9.8' }, { name: 'v1.0.0' }]);
+  // a repo whose newest tag has no release page yet
+  if (req.url === '/api/v1/repos/me/atlas2/releases/latest') return json(res, 200, { tag_name: 'v0.7.0', html_url: 'http://x/rel7' });
+  if (req.url === '/api/v1/repos/me/atlas2/tags') return json(res, 200, [{ name: 'v0.7.0' }, { name: 'v0.8.0' }]);
   json(res, 404, {});
 });
 
@@ -204,6 +208,9 @@ try {
   // 10. update check + system
   await api('/api/settings', { method: 'PUT', body: { system: { update_source: `${gitea.url}/me/atlas` } } });
   r = await api('/api/system/update?check=force'); ok('update check finds newer version', r.data.available === true && r.data.latest === '9.9.9', JSON.stringify(r.data).slice(0, 160));
+  await api('/api/settings', { method: 'PUT', body: { system: { update_source: `${gitea.url}/me/atlas2` } } });
+  r = await api('/api/system/update?check=force'); ok('update check sees a newer tag without a release', r.data.latest === '0.8.0', JSON.stringify(r.data).slice(0, 160));
+  await api('/api/settings', { method: 'PUT', body: { system: { update_source: `${gitea.url}/me/atlas` } } });
   r = await api('/api/system'); ok('system info', r.status === 200 && r.data.version);
   r = await api('/api/logs?level=error'); ok('no errors in the system log', r.status === 200 && !(r.data.entries || r.data).some(e => e.level === 'error' && !/proxmox|guest|refused|401|nas2/i.test(e.msg || e.message || '')), JSON.stringify((r.data.entries || r.data).filter(e => e.level === 'error').map(e => e.msg || e.message)).slice(0, 400));
   for (const f of ['/', '/agent/install.sh', '/agent/atlas-agent.ps1', '/LICENSE', '/sw.js', '/manifest.webmanifest']) { const x = await fetch(BASE + f); ok(`serves ${f}`, x.status === 200); }

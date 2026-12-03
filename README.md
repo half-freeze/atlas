@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 0.8.0" src="https://img.shields.io/badge/version-0.8.0-0F5560">
+  <img alt="Version 0.8.1" src="https://img.shields.io/badge/version-0.8.1-0F5560">
   <img alt="Licence AGPL-3.0" src="https://img.shields.io/badge/licence-AGPL--3.0-0F5560">
   <img alt="Node 22" src="https://img.shields.io/badge/node-%E2%89%A522.19-0F5560">
   <img alt="Docker" src="https://img.shields.io/badge/docker-compose-0F5560">

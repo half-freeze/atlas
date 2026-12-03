@@ -6,7 +6,7 @@
 import tls from 'node:tls';
 import * as store from './store.js';
 import { getLive, setLive } from './state.js';
-import { emitEvent, resolveAlert, isActive } from './alerts.js';
+import { emitEvent, resolveAlert, isActive, activeAlerts } from './alerts.js';
 import { logger } from './log.js';
 import { same } from './util.js';
 
@@ -94,6 +94,13 @@ export function evaluate(node) {
         if (!isActive(key)) emitEvent(c.event, { key, title: `${node.name} — ${c.label}: ${c.detail}`, message: c.help || '', severity: sev, node_id: node.id });
       } else resolveAlert(key);
     }
+  }
+  // A check that is gone altogether (e.g. a source no longer reports it) is not failing any more.
+  const now = new Set(checks.map(c => `check:${c.id}:${node.id}:`));
+  for (const a of activeAlerts()) {
+    if (a.node_id !== node.id || !String(a.key).startsWith('check:')) continue;
+    const base = String(a.key).replace(/(warning|critical)$/, '');
+    if (!now.has(base)) resolveAlert(a.key);
   }
   return checks;
 }

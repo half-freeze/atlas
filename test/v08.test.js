@@ -202,3 +202,27 @@ test('Cloudflare DNS: names pointing at an address become public doors; tunnel, 
   assert.deepEqual(dns(), ['games.example.com', 'photos.example.com']);
   assert.match(st.summary, /2 DNS name\(s\) pointing at your home/);
 });
+
+test('an item found again clears its "no longer found" alert; an offline storage is down, not missing', () => {
+  const src = store.create('sources', { id: 'pvx', kind: 'proxmox', name: 'PVX', url: 'https://127.0.0.1:9' }, A);
+  const share = { ref: 'storage/pve/share', type: 'storage', name: 'share_folder', status: 'running', fields: { kind: 'nfs' } };
+  collectors.mergeResult(src, [share]);
+  const n = store.find('nodes', x => x.source_id === 'pvx' && x.source_ref === 'storage/pve/share');
+  collectors.mergeResult(src, []); // the NAS was down and the old collector dropped the share
+  assert.ok(store.get('nodes', n.id).missing_since);
+  assert.ok(alerts.isActive(`missing:${n.id}`));
+  collectors.mergeResult(src, [share]); // back
+  assert.equal(store.get('nodes', n.id).missing_since, null);
+  assert.equal(alerts.isActive(`missing:${n.id}`), false, 'alert cleared');
+});
+
+test('a failing check that disappears (its source stops reporting it) clears its alert', async () => {
+  const checks = await import('../server/checks.js');
+  const n = store.create('nodes', { id: 'chk-node', name: 'chk-node', type_id: 'app', fields: {}, tags: [], endpoints: [] }, A);
+  state.setLive(n.id, { checks_src: [{ id: 'pool', label: 'Pool', ok: false, severity: 'warning', detail: 'degraded', source_id: 'x' }] });
+  checks.evaluate(store.get('nodes', n.id));
+  assert.ok(alerts.isActive(`check:pool:${n.id}:warning`));
+  state.setLive(n.id, { checks_src: [] });
+  checks.evaluate(store.get('nodes', n.id));
+  assert.equal(alerts.isActive(`check:pool:${n.id}:warning`), false);
+});

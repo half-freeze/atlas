@@ -114,6 +114,10 @@ function newDashboard() {
   };
 }
 
+// Widgets that make sense more than once on a dashboard (each shows something different).
+// Every other widget — app tiles, clock, storage… — can be added once per dashboard.
+const MULTI = new Set(['note', 'links', 'workflow', 'services', 'load', 'custom', 'minimap']);
+
 function gallery(d) {
   const groups = [...new Set(WIDGETS.map(w => w.group))];
   const m = modal(`<h2>Add a widget</h2><label class="search" style="margin-top:8px">${icon('search', 15)}<input id="gq" placeholder="Search widgets (e.g. clock, storage)"></label>
@@ -125,7 +129,15 @@ function gallery(d) {
     const q = m.el.querySelector('#gq').value.toLowerCase();
     m.el.querySelector('#gl').innerHTML = groups.map(g => {
       const ws = WIDGETS.filter(w => w.group === g && `${w.name} ${w.desc}`.toLowerCase().includes(q));
-      return ws.length ? `<div class="sec-h">${esc(g)}</div><div class="gallery">${ws.map(w => `<div class="gi"><b>${esc(w.name)}</b><span>${esc(w.desc)}</span><div class="row" style="margin-top:auto;justify-content:space-between"><span class="badge-ok">${icon('check', 13)} Ready</span><button class="btn pri sm" data-add="${w.kind}">Add</button></div></div>`).join('')}</div>` : '';
+      const dash = currentDash?.id === d.id ? currentDash : d;
+      return ws.length ? `<div class="sec-h">${esc(g)}</div><div class="gallery">${ws.map(w => {
+        const n = (dash.widgets || []).filter(x => x.kind === w.kind).length;
+        const multi = MULTI.has(w.kind);
+        const foot = n && !multi
+          ? `<span class="badge-ok">${icon('check', 13)} Added</span><button class="btn sm" disabled title="Each dashboard shows this once">On this dashboard</button>`
+          : `<span class="badge-ok">${icon('check', 13)} ${n ? `${n} added` : 'Ready'}</span><button class="btn pri sm" data-add="${w.kind}" title="${n ? 'Add one more' : 'Add'}">Add</button>`;
+        return `<div class="gi${n && !multi ? ' added' : ''}"><b>${esc(w.name)}</b><span>${esc(w.desc)}</span><div class="row" style="margin-top:auto;justify-content:space-between">${foot}</div></div>`;
+      }).join('')}</div>` : '';
     }).join('');
   };
   render();
@@ -137,8 +149,12 @@ function gallery(d) {
     for (const f of def.fields || []) if (f.default !== undefined) w[f.key] = f.default;
     if (def.kind === 'workflow') w.flow_id = S.data.flows[0]?.id;
     if (def.kind === 'load') w.node_id = S.data.nodes.find(n => n.type_id === 'host')?.id;
-    await save(d, [...(d.widgets || []), w]);
-    b.textContent = 'Added ✓';
+    const dash = currentDash?.id === d.id ? currentDash : d;
+    if (!MULTI.has(def.kind) && (dash.widgets || []).some(x => x.kind === def.kind)) return;
+    b.disabled = true;
+    await save(dash, [...(dash.widgets || []), w]);
+    if (currentDash?.id !== d.id) d.widgets = [...(d.widgets || []), w];
+    render();
     if ((def.fields || []).some(f => f.required)) { m.close(); widgetSettings(currentDash || d, w); }
   };
 }

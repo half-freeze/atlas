@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.8.1 — fixes from real use
+
+- **Alerts clear themselves when the problem is gone:** an item found again closes its
+  "no longer found" alert, and a failing check that a source stops reporting closes its alert.
+- **A Proxmox storage that goes offline** (e.g. NFS/SMB shares while the NAS is down) now shows as
+  *down* and then *is back* — it is no longer marked "no longer found".
+- **Update check** looks at both the newest release and the newest version tag, so a new tag
+  without a release page is still found.
+- **Add a widget:** widgets that only make sense once (app tiles, clock, storage…) show *Added* and
+  cannot be added twice to the same dashboard; notes, links, workflows, category lists, server load
+  and custom tiles can still be added more than once. The window's scroll bar stays clear of its
+  rounded corners.
+- Network & security: the "Reachable from the internet" card links to Sources and Help, and Help
+  explains click by click how to add Cloudflare or mark an item Public.
+
 ## 0.8.0 — learns by itself
 
 - **TrueNAS with one command** (SCALE 24.10+): Settings → Sources → *Connect TrueNAS with one
