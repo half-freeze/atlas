@@ -6,9 +6,9 @@ import { esc, modal, toast, showError, confirmBox, fieldsHtml, readForm, ago, wh
 import { categoryForm } from './items.js';
 
 export const SECTIONS = [
-  ['general', 'General', 'settings'], ['sources', 'Sources', 'plug'], ['agents', 'Agents', 'cpu'], ['health', 'Health checks', 'gauge'], ['notifications', 'Notifications', 'bell'],
-  ['ai', 'AI providers & models', 'spark'], ['guesses', 'AI guess policy', 'star'], ['categories', 'Categories & types', 'layers'], ['dashboards', 'Dashboards & widgets', 'grid'],
-  ['data', 'Data & git', 'save'], ['users', 'Users & access', 'user'], ['logs', 'System log', 'list'], ['backup', 'Backup & restore', 'download'], ['system', 'System', 'cpu'],
+  ['general', 'General', 'settings'], ['sources', 'Sources', 'plug'], ['agents', 'Agents', 'cpu'], ['health', 'Health Checks', 'gauge'], ['notifications', 'Notifications', 'bell'],
+  ['ai', 'AI Providers & Models', 'spark'], ['guesses', 'AI Guess Policy', 'star'], ['categories', 'Categories & Types', 'layers'], ['dashboards', 'Dashboards & Widgets', 'grid'],
+  ['data', 'Data & Git', 'save'], ['users', 'Users & Access', 'user'], ['logs', 'System Log', 'list'], ['backup', 'Backup & Restore', 'download'], ['system', 'System', 'cpu'],
 ];
 
 const ok = (t = 'Healthy') => `<span class="badge-ok">${icon('check', 13)} ${t}</span>`;
@@ -235,7 +235,7 @@ function health(v) {
   const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   let wins = [...(h.windows || [])];
   const drawWins = () => v.querySelector('#wins').innerHTML = wins.map((w, i) => `<div class="card" style="padding:10px;margin-top:8px" data-w="${i}"><div class="row"><input class="in grow" data-k="name" value="${esc(w.name || '')}" placeholder="e.g. Weekly updates"><input class="in" style="width:110px" type="time" data-k="from" value="${esc(w.from || '05:00')}"><span>to</span><input class="in" style="width:110px" type="time" data-k="to" value="${esc(w.to || '06:00')}"><button type="button" class="iconbtn" data-rm>${icon('trash', 15)}</button></div><div class="chips" style="margin-top:8px">${days.map((d, j) => `<label class="chip"><input type="checkbox" data-day="${j}" ${(w.days || []).includes(j) ? 'checked' : ''}> ${d}</label>`).join('')}</div></div>`).join('') || '<div class="mut">No quiet windows.</div>';
-  v.innerHTML = `${title('Health checks', 'Atlas checks every address with a TCP or web request (no install needed). These settings decide when something counts as a problem.')}
+  v.innerHTML = `${title('Health Checks', 'Atlas checks every address with a TCP or web request (no install needed). These settings decide when something counts as a problem.')}
     <form class="card" id="hf" style="max-width:720px">
       <div class="row"><label class="f grow">Check every (seconds)<input class="in" type="number" min="15" name="interval_seconds" value="${h.interval_seconds ?? 60}"></label><label class="f grow">Failed checks before an alert<input class="in" type="number" min="1" name="failures_before_alert" value="${h.failures_before_alert ?? 3}"></label></div>
       <div class="row"><label class="f grow">"Slow" above (ms)<input class="in" type="number" name="slow_ms" value="${h.slow_ms ?? 2000}"></label></div>
@@ -314,7 +314,7 @@ function notifications(v) {
 // ---------- AI ----------
 function ai(v) {
   const a = set().ai || {}, ps = S.data.ai_providers || [], kinds = S.data.lookups.provider_kinds;
-  v.innerHTML = `${title('AI providers & models', 'Optional. With AI, Atlas describes new things, suggests categories and links, and answers "Ask Atlas". It can only suggest changes to the map — never act on your servers.')}
+  v.innerHTML = `${title('AI Providers & Models', 'Optional. With AI, Atlas describes new things, suggests categories and links, and answers "Ask Atlas". It can only suggest changes to the map — never act on your servers.')}
     <form class="card" id="af" style="max-width:720px"><label class="tog"><input type="checkbox" name="enabled" ${a.enabled ? 'checked' : ''}> Use AI</label>
       <label class="tog" style="display:flex"><input type="checkbox" name="local_only" ${a.local_only !== false ? 'checked' : ''}> Local only — never send map data to a cloud AI (only Ollama or other AI on your own network)</label>
       <div class="row"><label class="f grow">Model for Ask Atlas<select class="in" name="chat"><option value="">First available</option>${ps.map(p => `<option value="${p.id}" ${a.task_models?.chat === p.id ? 'selected' : ''}>${esc(p.name)} · ${esc(p.model)}</option>`).join('')}</select></label>
@@ -352,7 +352,7 @@ function ai(v) {
 function guesses(v) {
   const g = set().guess_policy || {};
   const may = g.ai_may_propose || [];
-  v.innerHTML = `${title('AI guess policy', 'What happens to new things that a scan finds, or the AI suggests.')}
+  v.innerHTML = `${title('AI Guess Policy', 'What happens to new things that a scan finds, or the AI suggests.')}
     <form class="card set-card" id="gpf">
       <p style="margin-top:0">New things are added to the map straight away with an <span class="pill guess">AI GUESS</span> badge. You confirm, edit or reject them.</p>
       <div class="row"><label class="f grow">Confirm automatically after (days, 0 = never)<input class="in" type="number" min="0" name="days" value="${g.auto_confirm_days ?? 14}"></label><label class="f grow">Send a reminder on day<input class="in" type="number" min="0" name="remind" value="${g.reminder_day ?? 7}"></label></div>
@@ -361,11 +361,11 @@ function guesses(v) {
   v.querySelector('#gpf').onsubmit = (e) => { e.preventDefault(); const f = e.target; saveSettings({ guess_policy: { mode: 'add', auto_confirm_days: Number(f.days.value), reminder_day: Number(f.remind.value), ai_may_propose: [...f.querySelectorAll('[name=may]:checked')].map(x => x.value) } }); };
 }
 
-// ---------- Categories & types ----------
+// ---------- Categories & Types ----------
 function categories(v) {
   const cats = [...S.data.categories].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
   const used = (id) => S.data.nodes.filter(n => n.category_id === id).length;
-  v.innerHTML = `${title('Categories & types', 'Categories are the groups on the map. Types are kinds of things, each with its own extra fields. Add as many as you like — no code needed.')}
+  v.innerHTML = `${title('Categories & Types', 'Categories are the groups on the map. Types are kinds of things, each with its own extra fields. Add as many as you like — no code needed.')}
     <div class="section-h" style="margin-top:0"><h2>Categories</h2><span class="grow"></span><button class="btn pri" id="catadd">${icon('plus', 15)} New category</button></div>
     <div class="card" style="padding:0"><table class="tbl"><tbody>${cats.map(c => `<tr><td style="width:36px">${icon(c.icon || 'box', 18)}</td><td><b>${esc(c.name)}</b> ${c.confirmed === false ? '<span class="pill guess">AI GUESS</span>' : ''}<div class="mut" style="font-size:12px">${used(c.id)} items · added by ${actorLabel(c.created_by)}</div></td><td style="text-align:right"><button class="btn sm" data-ce="${esc(c.id)}">Edit</button> <button class="btn sm danger" data-cd="${esc(c.id)}" ${used(c.id) ? 'disabled title="Move its items out first"' : ''}>${icon('trash', 13)}</button></td></tr>`).join('')}</tbody></table></div>
     <div class="section-h"><h2>Types</h2><span class="grow"></span><button class="btn pri" id="tadd">${icon('plus', 15)} New type</button></div>
@@ -399,7 +399,7 @@ async function dashboards(v) {
   const ds = S.data.dashboards;
   let tokens = [];
   try { tokens = (await api('/api/users')).tokens.filter(t => t.role === 'kiosk'); } catch { /* ignore */ }
-  v.innerHTML = `${title('Dashboards & widgets', 'Arrange widgets on the Dashboard page with Edit dashboard. Here you set rotation, night mode and kiosk links for wall tablets.')}
+  v.innerHTML = `${title('Dashboards & Widgets', 'Arrange widgets on the Dashboard page with Edit dashboard. Here you set rotation, night mode and kiosk links for wall tablets.')}
     ${ds.map(d => { const others = ds.filter(x => x.id !== d.id); return `<form class="card set-card" data-d="${esc(d.id)}">
       <div class="form-row"><label class="f grow">Dashboard name<input class="in" name="name" value="${esc(d.name)}" style="font-weight:600"></label><a class="btn" href="#/dashboard/${esc(d.id)}">${icon('eye', 15)} Open</a><button type="button" class="btn danger" data-del="${esc(d.id)}" aria-label="Delete dashboard">${icon('trash', 15)}</button></div>
       <div class="form-grid">
@@ -426,11 +426,11 @@ async function dashboards(v) {
   };
 }
 
-// ---------- Data & git ----------
+// ---------- Data & Git ----------
 async function data(v) {
   const g = set().data?.git || {};
   let sys = {}; try { sys = await api('/api/system'); } catch { /* ignore */ }
-  v.innerHTML = `${title('Data & git', 'Your map is plain YAML files in the data folder — no database server. Keys and passwords are never in it.')}
+  v.innerHTML = `${title('Data & Git', 'Your map is plain YAML files in the data folder — no database server. Keys and passwords are never in it.')}
     <div class="card set-card"><div class="kv"><div class="kvc wide"><div class="k">Data folder (your map)</div><div class="v">${esc(sys.data_dir || '')}</div></div><div class="kvc wide"><div class="k">Config folder (keys, logs, users — never share)</div><div class="v">${esc(sys.config_dir || '')}</div></div></div></div>
     <form class="card set-card" id="gitf"><h3>Keep the map in git</h3><p class="mut" style="margin:2px 0 0">Every change becomes a commit that names who made it. Push to a private repository on Gitea or GitHub if you like.</p>
       <label class="tog"><input type="checkbox" name="enabled" ${g.enabled ? 'checked' : ''}> Commit every change</label>
@@ -455,7 +455,7 @@ async function data(v) {
 // ---------- Users ----------
 async function users(v) {
   const r = await api('/api/users');
-  v.innerHTML = `${title('Users & access', 'Who can log in, and tokens for scripts, agents and tablets. Atlas has no public sign-up.')}
+  v.innerHTML = `${title('Users & Access', 'Who can log in, and tokens for scripts, agents and tablets. Atlas has no public sign-up.')}
     <div class="section-h" style="margin-top:0"><h2>People</h2><span class="grow"></span><button class="btn pri" id="uadd">${icon('plus', 15)} Add person</button></div>
     <div class="card" style="padding:0"><table class="tbl"><tbody>${r.users.map(u => `<tr><td><b>${esc(u.name)}</b><div class="mut" style="font-size:12px">${esc(u.role)} · since ${when(u.created_at)}</div></td><td class="tacts"><button class="btn sm" data-pw="${esc(u.id)}">${icon('key', 13)} Change password</button><button class="btn sm danger" data-udel="${esc(u.id)}">${icon('trash', 13)} Remove</button></td></tr>`).join('') || '<tr><td class="mut">Demo mode has no accounts.</td></tr>'}</tbody></table></div>
     <p class="mut" style="font-size:12.5px">Roles: <b>owner</b> — everything incl. settings · <b>editor</b> — change the map · <b>viewer</b> — look only.</p>
@@ -463,7 +463,7 @@ async function users(v) {
     <div class="card" style="padding:0"><table class="tbl"><tbody>${r.tokens.map(t => `<tr><td><b>${esc(t.name)}</b><div class="mut" style="font-size:12px">${esc(t.role)}${t.dashboard_id ? ` · dashboard ${esc(t.dashboard_id)}` : ''} · last used ${t.last_used ? ago(t.last_used) : 'never'}</div></td><td class="tacts"><button class="btn sm danger" data-trev="${esc(t.id)}">${icon('trash', 13)} Revoke</button></td></tr>`).join('') || '<tr><td class="mut">No tokens.</td></tr>'}</tbody></table></div>
     <p class="mut" style="font-size:12.5px">Token roles: <b>read</b> — look, and report workflow steps · <b>propose</b> — read + suggest new items that wait as AI guesses (good for AI agents) · <b>write</b> — change the map.</p>
     <div class="section-h"><h2>Connect an AI agent (MCP)</h2></div>
-    <div class="card"><p style="margin-top:0">AI agents that speak <b>MCP</b> (Claude Code, Claude Desktop, Open WebUI, your own agent) can read the live map: search items, see what is down, list alerts and workflows, report workflow steps. With a <b>propose</b> token they can also suggest new items — they wait on the AI guesses page until you confirm them.</p>
+    <div class="card"><p style="margin-top:0">AI agents that speak <b>MCP</b> (Claude Code, Claude Desktop, Open WebUI, your own agent) can read the live map: search items, see what is down, list alerts and workflows, report workflow steps. With a <b>propose</b> token they can also suggest new items — they wait on the AI Guesses page until you confirm them.</p>
       <ol style="line-height:1.7;margin:0 0 10px;padding-left:20px"><li>Click <b>New token</b> above → name it after the agent → role <b>propose</b> (or <b>read</b>) → copy the token.</li><li>In the agent, add an MCP server of type <b>Streamable HTTP</b> with this address, and send the token as a Bearer header.</li></ol>
       <div class="kv"><div class="kvc wide"><div class="k">MCP address</div><div class="v row" style="gap:6px"><span class="mono">${esc(location.origin)}/api/mcp</span>${copyBtn(`${location.origin}/api/mcp`)}</div></div>
       <div class="kvc wide"><div class="k">Claude Code (one command)</div><div class="v row" style="gap:6px"><span class="mono" style="font-size:12px">claude mcp add --transport http atlas ${esc(location.origin)}/api/mcp --header "Authorization: Bearer atl_…"</span></div></div></div>
@@ -490,7 +490,7 @@ async function users(v) {
 let logStream = null;
 async function logs(v, params = {}) {
   const L = set().logs || {};
-  v.innerHTML = `${title('System log', 'What Atlas did and what went wrong. Click a line for details and a plain-language hint. Keys and passwords are always hidden as ••••.')}
+  v.innerHTML = `${title('System Log', 'What Atlas did and what went wrong. Click a line for details and a plain-language hint. Keys and passwords are always hidden as ••••.')}
     <div class="mapbar"><div class="seg" id="lv">${[['', 'All'], ['info', 'Info+'], ['warn', 'Warnings+'], ['error', 'Errors']].map(([k, l]) => `<button data-l="${k}" class="${(params.level || '') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <select class="in" id="lc" style="width:auto;margin:0"><option value="">Every part</option></select>
       <label class="search">${icon('search', 15)}<input id="lq" placeholder="Search the log" value="${esc(params.q || '')}"></label>
@@ -547,7 +547,7 @@ function audit(v) { v.innerHTML = `${title('Audit log', 'Every change to the map
 
 // ---------- Backup ----------
 function backup(v) {
-  v.innerHTML = `${title('Backup & restore', 'A backup holds your whole map and settings. Keys are only included if you give a passphrase (then they are encrypted with it).')}
+  v.innerHTML = `${title('Backup & Restore', 'A backup holds your whole map and settings. Keys are only included if you give a passphrase (then they are encrypted with it).')}
     <form class="card set-card" id="bf"><h3>Download a backup</h3><label class="f">Passphrase to include keys (optional)<input class="in" type="password" name="p" placeholder="leave empty to leave keys out"></label><div class="acts" style="justify-content:flex-start"><button class="btn pri">${icon('download', 15)} Download backup</button></div></form>
     <form class="card set-card" id="rf"><h3>Restore</h3><p class="mut" style="margin:2px 0 0">The current data is kept in a folder next to it before anything is replaced.</p><label class="f">Backup file (.tar.gz)<input class="in" type="file" name="file" accept=".gz,.tgz,application/gzip" required></label><label class="f">Passphrase (if the backup has keys)<input class="in" type="password" name="p"></label><div class="acts" style="justify-content:flex-start"><button class="btn">${icon('upload', 15)} Restore</button></div></form>`;
   v.querySelector('#bf').onsubmit = async (e) => {
@@ -562,6 +562,51 @@ function backup(v) {
 }
 
 // ---------- System ----------
+const cmdRow = (cmd) => `<div class="kvc wide cmdrow"><div class="v row" style="gap:6px;align-items:flex-start"><span class="mono" style="font-size:12px;word-break:break-all;flex:1">${esc(cmd)}</span>${copyBtn(cmd)}</div></div>`;
+
+function updateBlock(u) {
+  const i = u.install || { kind: 'other', commands: {} };
+  const c = i.commands || {};
+  if (i.kind === 'docker') return `<div class="sec-h">How to update</div>
+    <p class="mut" style="margin:0 0 6px">Atlas runs in <b>Docker</b>. In the folder with your <span class="mono">docker-compose.yml</span>:</p>${cmdRow(c.docker)}
+    <p class="mut" style="margin:8px 0 0">Or let Watchtower do it. Your map, keys and settings stay in the volumes.</p>`;
+  if (i.button) return `<div class="sec-h">Update</div>
+    <div class="row" style="gap:10px;align-items:center;flex-wrap:wrap">
+      <button class="btn pri" id="unow" ${u.available ? '' : 'disabled'}>${icon('download', 15)} ${u.available ? `Update now to ${esc(u.latest)}` : 'Up to date'}</button>
+      <span class="mut" style="font-size:12.5px">From ${esc(i.locked_source)}. Your map, keys, users and settings are kept.</span>
+    </div>
+    <div id="uprog"></div>
+    <details style="margin-top:10px"><summary class="mut" style="font-size:13px">Update from a terminal instead</summary>
+      <p class="mut" style="margin:8px 0 6px">Inside the Atlas machine (Proxmox: click the container → <b>Console</b>), as root:</p>${cmdRow(c.inside)}
+      <p class="mut" style="margin:8px 0 6px">Or from the Proxmox host <b>Shell</b>${i.ctid ? '' : ' (put your container number in place of &lt;CT number&gt;)'}:</p>${cmdRow(c.host)}
+    </details>`;
+  if (!c.inside) return `<div class="sec-h">How to update</div>
+    <div class="hint">${icon('info')}<div>Fill in <b>Where Atlas is installed from</b> above (for example <span class="mono">https://github.com/OWNER/atlas</span>) and click <b>Save</b>. Atlas then shows the update command for you to copy.</div></div>`;
+  return `<div class="sec-h">How to update</div>
+    <p class="mut" style="margin:0 0 6px">Run this <b>once</b>; after that the <b>Update now</b> button appears here. It downloads the newest version from your repository and keeps your map, keys, users and settings.</p>
+    <p class="mut" style="margin:0 0 6px"><b>From the Proxmox host Shell</b> (Proxmox → click your node → <b>&gt;_ Shell</b>)${i.ctid ? `, for this Atlas container <b>${esc(i.ctid)}</b>` : ' — put your Atlas container number in place of <b>&lt;CT number&gt;</b>'}:</p>${cmdRow(c.host)}
+    <p class="mut" style="margin:10px 0 6px"><b>Or inside the Atlas machine</b> as root (Proxmox: click the container → <b>Console</b>; a VM: SSH):</p>${cmdRow(c.inside)}
+    <p class="mut" style="margin:10px 0 0">Docker instead? <span class="mono">${esc(c.docker)}</span>. Then press <b>Ctrl+F5</b> in the browser.</p>`;
+}
+
+function watchUpdate(v, u) {
+  const box = v.querySelector('#uprog'); const btn = v.querySelector('#unow');
+  if (btn) btn.disabled = true;
+  let gone = 0;
+  const tick = async () => {
+    let p;
+    try { p = await api('/api/system/update/progress'); gone = 0; } catch { gone++; }
+    if (p && p.version && p.version !== u.current && (p.state === 'ok' || p.state === 'running')) { box.innerHTML = `<div class="hint ok-h">${icon('check')}<div><b>Atlas ${esc(p.version)} is running.</b> Reloading the page…</div></div>`; setTimeout(() => location.reload(), 1500); return; }
+    if (p?.state === 'failed') { box.innerHTML = `<div class="hint">${icon('info')}<div><b>The update failed.</b> Atlas ${esc(u.current)} keeps running. What it said:</div></div><pre class="mono uplog">${esc(p.log)}</pre>`; if (btn) btn.disabled = false; return; }
+    if (p?.state === 'ok' && p.version === u.current && /already/.test(p.result || '')) { box.innerHTML = `<div class="hint">${icon('info')}<div>${esc(p.result)}</div></div>`; return; }
+    box.innerHTML = `<div class="hint">${icon('refresh')}<div><b>${p?.state === 'waiting' ? 'Starting the update…' : gone ? 'Atlas is restarting…' : 'Updating…'}</b> This page reloads by itself when the new version answers.</div></div>${p?.log ? `<pre class="mono uplog">${esc(p.log.split('\n').slice(-12).join('\n'))}</pre>` : ''}`;
+    if (p?.state === 'waiting' && Date.now() - started > 60000) { box.innerHTML += `<div class="hint">${icon('info')}<div>Nothing picked up the request. Run <span class="mono">atlas-update</span> once by hand in the Atlas machine (it sets up the button again).</div></div>`; if (btn) btn.disabled = false; return; }
+    setTimeout(tick, 2500);
+  };
+  const started = Date.now();
+  tick();
+}
+
 async function system(v) {
   const s = await api('/api/system');
   let u = await api('/api/system/update?check=1').catch(() => ({ current: s.version }));
@@ -582,20 +627,21 @@ async function system(v) {
         <button class="btn">${icon('save', 15)} Save</button>
         <button type="button" class="btn" id="uchk">${icon('refresh', 15)} Check now</button>
       </form>
-      <div class="sec-h">How to update</div>
-      <p class="mut" style="margin:0 0 6px"><b>Proxmox LXC:</b> copy the new zip to the Proxmox host, then in its Shell (use your container number):</p>
-      <div class="kvc wide"><div class="v row" style="gap:6px"><span class="mono" style="font-size:12px;word-break:break-all">cd /root && rm -rf atlas && unzip -oq homelab-atlas-X.Y.Z.zip && cd atlas && CTID=112 bash scripts/proxmox-lxc.sh update</span></div></div>
-      <p class="mut" style="margin:8px 0 6px"><b>Docker:</b> <span class="mono">docker compose pull && docker compose up -d</span> (or let Watchtower do it).</p>
-      <p class="mut" style="margin:0">Then press <b>Ctrl+F5</b> in the browser. Your map, keys and settings are kept.</p>
+      ${updateBlock(u)}
     </div>
     <div class="card set-card">
       <h3>Atlas itself</h3>
-      <div class="kv">${[['Running for', `${Math.round(s.uptime_s / 3600)} h`], ['Memory used', `${s.memory_mb} MB`], ['Node.js', s.node], ['Items on the map', s.items], ['Mode', s.demo ? 'Demo' : 'Normal'], ['Map folder', s.data_dir], ['Keys & logs folder', s.config_dir]].map(([k, val]) => `<div class="kvc"><div class="k">${k}</div><div class="v mono" style="font-size:12.5px;word-break:break-all">${esc(val)}</div></div>`).join('')}</div>
+      <div class="kv">${[['Running for', `${Math.round(s.uptime_s / 3600)} h`], ['Memory used', `${s.memory_mb} MB`], ['Node.js', s.node], ['Items on the map', s.items], ['Mode', s.demo ? 'Demo' : 'Normal'], ['Map folder', s.data_dir], ['Keys & Logs folder', s.config_dir]].map(([k, val]) => `<div class="kvc"><div class="k">${k}</div><div class="v mono" style="font-size:12.5px;word-break:break-all">${esc(val)}</div></div>`).join('')}</div>
       <div class="sec-h">Last scans</div>${s.sources.map(x => `<div class="wrow">${x.status === 'ok' ? ok('OK') : x.status === 'error' ? bad() : '<span class="mut">—</span>'} ${esc(x.name)}<span class="r">${x.last_run ? ago(x.last_run) : 'never'}</span></div>`).join('') || '<p class="mut">No sources yet.</p>'}
       <div class="form-row" style="margin-top:14px"><button class="btn danger" id="rst">${icon('refresh', 15)} Restart Atlas</button></div>
     </div>`;
     v.querySelector('#usf').onsubmit = async (e) => { e.preventDefault(); try { await api('/api/settings', { method: 'PUT', body: { system: { update_source: e.target.src.value.trim() } } }); await loadState(); u = await api('/api/system/update?check=force'); toast('Saved'); draw(); } catch (err) { showError(err); } };
     v.querySelector('#uchk').onclick = async () => { try { u = await api('/api/system/update?check=force'); draw(); } catch (err) { showError(err); } };
+    const upd = v.querySelector('#unow');
+    if (upd) upd.onclick = async () => {
+      if (!await confirmBox(`Update Atlas from ${u.current} to ${u.latest} now? It downloads the new version from ${u.install.locked_source}, keeps your map, keys and users, and restarts (about 1–3 minutes).`, { ok: 'Update now' })) return;
+      try { await api('/api/system/update', { method: 'POST', body: { version: u.latest } }); watchUpdate(v, u); } catch (err) { showError(err); }
+    };
     v.querySelector('#rst').onclick = async () => { if (!await confirmBox('Restart Atlas now? The page reconnects by itself.', { ok: 'Restart' })) return; try { const r = await api('/api/system/restart', { method: 'POST' }); toast(r.message); } catch (err) { showError(err); } };
   };
   draw();

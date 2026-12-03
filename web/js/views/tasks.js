@@ -21,11 +21,12 @@ export function renderTasks(root, params = {}) {
     .sort((a, b) => groups.length ? ((a.group || '\uffff').localeCompare(b.group || '\uffff') || a.number - b.number) : a.number - b.number);
   const w = can('write');
   const open = all.filter(t => t.status !== 'done').length;
+  const cnt = (st) => all.filter(t => t.status === st).length;
   const seg = (k, l) => `<a class="btn sm ${show === k ? 'on' : 'ghost'}" href="#/tasks?show=${k}${item ? `&item=${encodeURIComponent(item)}` : ''}">${l}</a>`;
-  root.innerHTML = `<div class="mapbar"><div class="seg">${seg('all', `All (${all.length})`)}${seg('open', `Open (${open})`)}${seg('doing', 'Doing')}${seg('done', 'Done')}</div>
+  root.innerHTML = `<div class="mapbar"><div class="seg">${seg('all', `All (${all.length})`)}${seg('open', `Open (${open})`)}${seg('doing', `Doing (${cnt('doing')})`)}${cnt('blocked') || show === 'blocked' ? seg('blocked', `Blocked (${cnt('blocked')})`) : ''}${seg('done', `Done (${cnt('done')})`)}</div>
     ${groups.length ? `<select class="in sm" id="tgrp" style="width:auto;margin:0"><option value="">All groups</option>${groups.map(g => `<option ${g === group ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select>` : ''}
     ${item ? `<span class="chip">${esc(node(item)?.name || item)} <a href="#/tasks?show=${show}" aria-label="Clear">${icon('x', 12)}</a></span>` : ''}
-    <span class="grow"></span>${w && (groups.length || owners.length) ? `<button class="btn" id="tman">${icon('settings', 15)} Groups & people</button>` : ''}${w ? `<button class="btn" id="timp">${icon('upload', 15)} Import CSV</button><button class="btn pri" id="tnew">${icon('plus', 15)} New task</button>` : ''}</div>
+    <span class="grow"></span>${w && (groups.length || owners.length) ? `<button class="btn" id="tman">${icon('settings', 15)} Groups & People</button>` : ''}${w ? `<button class="btn" id="timp">${icon('upload', 15)} Import CSV</button><button class="btn pri" id="tnew">${icon('plus', 15)} New task</button>` : ''}</div>
   ${list.length ? `<div class="card" style="padding:0;overflow:auto"><table class="tbl tasks"><thead><tr><th style="width:44px">#</th><th style="width:30px"></th><th>Task</th><th>Status</th><th>Who</th><th>Due</th><th>About</th><th></th></tr></thead><tbody>
     ${list.map((t, i) => {
       const grp = t.group || '';
@@ -127,7 +128,7 @@ export function importDialog(kind) {
 function manageDialog(all, done) {
   const list = (field) => [...new Set(all.map(t => t[field] || '').filter(Boolean))].sort().map(v => ({ v, n: all.filter(t => t[field] === v).length }));
   const block = (field, label, none) => `<div class="sec-h">${label}</div>${list(field).length ? `<div class="card" style="padding:0"><table class="tbl">${list(field).map(({ v, n }) => `<tr><td><b>${esc(v)}</b> <span class="mut">· ${n} task${n > 1 ? 's' : ''}</span></td><td class="tacts"><button class="btn sm" data-ren="${field}" data-v="${esc(v)}">${icon('edit', 13)} Rename</button><button class="btn sm danger" data-rm="${field}" data-v="${esc(v)}">${icon('trash', 13)} Remove</button></td></tr>`).join('')}</table></div>` : `<p class="mut">${none}</p>`}`;
-  const m = modal(`<h2>Groups & people</h2><p class="mut" style="margin-top:0">Renaming changes every task that has it. Removing only takes it off the tasks — the tasks stay.</p>
+  const m = modal(`<h2>Groups & People</h2><p class="mut" style="margin-top:0">Renaming changes every task that has it. Removing only takes it off the tasks — the tasks stay.</p>
     <div id="mg">${block('group', 'Groups', 'No groups yet.')}${block('owner', 'People (Who)', 'Nobody named yet.')}</div>
     <div class="acts" style="justify-content:flex-end"><button class="btn pri" data-close>Done</button></div>`, { wide: true, onClose: done });
   m.el.onclick = async (e) => {

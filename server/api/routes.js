@@ -27,7 +27,7 @@ import { handleMcp } from '../mcp.js';
 import { ingestReport, agentMachines, rejectedAgents, forgetRejected, AGENT_LATEST, ownSchedules } from '../agent.js';
 import { listTasks, createTask, updateTask, removeTask, renameTaskField } from '../tasks.js';
 import { importTasks, importItems } from '../importer.js';
-import { checkForUpdate, updateInfo } from '../updates.js';
+import { checkForUpdate, updateInfo, requestUpdate, updateProgress } from '../updates.js';
 import { createSetupCode, getSetupCode, listSetupCodes, registerWithCode, finishCode } from '../setup.js';
 
 const log = logger('api');
@@ -104,7 +104,7 @@ function cookie(name, val, maxAge = 30 * 86400) {
 
 route('POST', '/api/login', 'public', (req, res) => {
   const tok = auth.login(req.body.name, req.body.password, req.ip, {
-    onNewIp: (name, ip) => emitEvent('new_login', { title: `${name} logged in to Atlas from a new address`, message: `${ip}. If this was not you, change your password in Settings → Users & access.`, severity: 'info' }),
+    onNewIp: (name, ip) => emitEvent('new_login', { title: `${name} logged in to Atlas from a new address`, message: `${ip}. If this was not you, change your password in Settings → Users & Access.`, severity: 'info' }),
   });
   if (!tok) {
     if (auth.tooManyFails(req.ip)) emitEvent('login_failed', { key: `login:${req.ip}`, title: 'Repeated failed logins to Atlas', message: `5 or more failed logins from ${req.ip} in 10 minutes.`, severity: 'warning' });
@@ -289,7 +289,7 @@ route('GET', '/api/setup/codes/:id', 'settings', (req) => getSetupCode(req.param
 route('POST', '/api/setup/register', 'public', (req) => registerWithCode(req.body, req.ip));
 route('POST', '/api/setup/finish', 'public', (req) => finishCode(req.body));
 
-// ---------- Network & security ----------
+// ---------- Network & Security ----------
 route('GET', '/api/network', 'read', () => {
   const nodes = store.all('nodes');
   const pub = nodes.filter(n => n.type_id !== 'internet' && (n.access === 'public' || (n.endpoints || []).some(e => e.kind === 'public'))).map(n => {
@@ -535,6 +535,8 @@ route('GET', '/api/system', 'settings', () => {
   return { version: config.version, node: process.version, uptime_s: Math.round(process.uptime()), memory_mb: Math.round(mu.rss / 1048576), data_dir: config.dataDir, config_dir: config.configDir, demo: config.demo, items: store.all('nodes').length, sources: store.all('sources').map(s => ({ id: s.id, name: s.name, ...getSourceState(s.id) })), live: Object.keys(allLive()).length };
 });
 route('GET', '/api/system/update', 'settings', async (req) => (req.query.check ? checkForUpdate({ force: req.query.check === 'force' }) : updateInfo()));
+route('POST', '/api/system/update', 'settings', (req) => requestUpdate((req.body || {}).version));
+route('GET', '/api/system/update/progress', 'settings', () => updateProgress());
 route('POST', '/api/system/restart', 'settings', () => { log.warn('Restart requested from the web page'); setTimeout(() => process.exit(0), 500); return { ok: true, message: 'Atlas is restarting. It comes back by itself in a few seconds (Docker and the LXC install both restart it).' }; });
 route('POST', '/api/widget-secret', 'write', (req) => { need(req.body.dashboard_id && req.body.widget_id, 'Missing widget'); setSecret(`widget:${req.body.dashboard_id}:${req.body.widget_id}`, req.body.value || null); return { ok: true }; });
 route('GET', '/api/widget-secret', 'read', (req) => ({ set: hasSecret(`widget:${req.query.dashboard_id}:${req.query.widget_id}`) }));

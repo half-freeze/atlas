@@ -58,8 +58,8 @@ function frame() {
         ${navA('#/tasks', 'list', 'Tasks', (S.data.tasks || []).filter(t => t.status !== 'done').length, 'tasks', true)}
         ${navA('#/alerts', 'bell', 'Alerts', alerts, 'alerts')}
         ${navA('#/changes', 'history', 'Changes', 0, 'changes')}
-        ${navA('#/guesses', 'star', 'AI guesses', c.guesses, 'guesses')}
-        ${navA('#/network', 'shield', 'Network & security', 0, 'network')}
+        ${navA('#/guesses', 'star', 'AI Guesses', c.guesses, 'guesses')}
+        ${navA('#/network', 'shield', 'Network & Security', 0, 'network')}
         ${S.data.devices_unknown !== undefined && (S.data.sources || []).some(x => x.kind === 'pihole') ? navA('#/devices', 'wifi', 'Devices', S.data.devices_unknown, 'devices') : ''}
         ${dash.length > 1 ? `<div class="navsec">Dashboards</div>${dash.map(d => navA(`#/dashboard/${d.id}`, 'grid', esc(d.name), 0, `d:${d.id}`)).join('')}` : ''}
         ${can('settings') ? `<div class="navsec">Setup</div>${navA('#/settings', 'settings', 'Settings', S.data.errors_last_hour, 'settings')}` : ''}
@@ -86,7 +86,7 @@ function frame() {
   mountAsk();
 }
 
-const TITLES = { map: 'Map', dashboard: 'Dashboard', flows: 'Workflows', alerts: 'Alerts', changes: 'Changes', guesses: 'AI guesses', devices: 'Devices', tasks: 'Tasks', network: 'Network & security', settings: 'Settings', more: 'More', help: 'Help' };
+const TITLES = { map: 'Map', dashboard: 'Dashboard', flows: 'Workflows', alerts: 'Alerts', changes: 'Changes', guesses: 'AI Guesses', devices: 'Devices', tasks: 'Tasks', network: 'Network & Security', settings: 'Settings', more: 'More', help: 'Help' };
 
 let lastHash;
 let lastMapSig = '';
@@ -158,7 +158,7 @@ async function boot() {
               if (sig !== lastMapSig) { lastMapSig = sig; const sc = [document.scrollingElement.scrollTop, document.getElementById('page')?.scrollTop || 0]; show(); requestAnimationFrame(() => { document.scrollingElement.scrollTop = sc[0]; const pg = document.getElementById('page'); if (pg) pg.scrollTop = sc[1]; }); }
               updateBadges(); return;
             }
-            if (route.name === 'map' || route.name === 'devices' || route.name === 'network' || route.name === 'tasks' || document.querySelector('.modal-wrap') || (route.name === 'settings' && ['logs', 'general', 'health', 'notifications', 'ai', 'data', 'guesses'].includes(route.a))) { updateBadges(); return; }
+            if (['map', 'devices', 'network', 'tasks', 'help'].includes(route.name) || document.querySelector('.modal-wrap') || (route.name === 'settings' && ['logs', 'general', 'health', 'notifications', 'ai', 'data', 'guesses', 'system', 'users', 'backup', 'categories', 'dashboards'].includes(route.a))) { updateBadges(); return; }
             if (route.name === 'dashboard' && isEditing()) return;
             if (route.name === 'kiosk') return renderKiosk.redraw?.();
             updateBadges(); show();

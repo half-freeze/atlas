@@ -41,12 +41,12 @@ export const DEFAULT_TYPES = [
 ];
 
 export const DEFAULT_CATEGORIES = [
-  { id: 'edge-network', name: 'Edge & network', icon: 'router', colour: '#0F5560', sort_order: 10 },
+  { id: 'edge-network', name: 'Edge & Network', icon: 'router', colour: '#0F5560', sort_order: 10 },
   { id: 'media', name: 'Media', icon: 'film', colour: '#0F5560', sort_order: 20 },
-  { id: 'storage-photos', name: 'Storage & photos', icon: 'disk', colour: '#0F5560', sort_order: 30 },
-  { id: 'ai-agents', name: 'AI & agents', icon: 'spark', colour: '#0F5560', sort_order: 40 },
-  { id: 'home', name: 'Home & other', icon: 'home', colour: '#0F5560', sort_order: 50 },
-  { id: 'build-deploy', name: 'Build & deploy', icon: 'rocket', colour: '#0F5560', sort_order: 60 },
+  { id: 'storage-photos', name: 'Storage & Photos', icon: 'disk', colour: '#0F5560', sort_order: 30 },
+  { id: 'ai-agents', name: 'AI & Agents', icon: 'spark', colour: '#0F5560', sort_order: 40 },
+  { id: 'home', name: 'Home & Other', icon: 'home', colour: '#0F5560', sort_order: 50 },
+  { id: 'build-deploy', name: 'Build & Deploy', icon: 'rocket', colour: '#0F5560', sort_order: 60 },
   { id: 'unsorted', name: 'New / unsorted', icon: 'inbox', colour: '#0F5560', sort_order: 99 },
 ];
 

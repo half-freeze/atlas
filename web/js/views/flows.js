@@ -21,7 +21,7 @@ export function renderFlows(root) {
       <div class="mut" style="font-size:11.5px;margin-top:10px">Changed ${ago(f.updated_at)} by ${actorLabel(f.updated_by)}</div></div>`;
   }).join('')}</div>` : `<div class="empty"><b>No workflows yet</b>Make one with New workflow: pick the boxes on the map in the order the work happens.</div>`}
   <div id="learnbox"></div>
-  <div class="card" style="margin-top:18px"><h3>Report live steps from a script</h3><p class="mut" style="margin:4px 0 8px">Make an API token with the "read" role in Settings → Users & access, then call this at each step. The workflow lights up live on the map and dashboards.</p>
+  <div class="card" style="margin-top:18px"><h3>Report live steps from a script</h3><p class="mut" style="margin:4px 0 8px">Make an API token with the "read" role in Settings → Users & Access, then call this at each step. The workflow lights up live on the map and dashboards.</p>
   <pre class="mono" style="background:var(--main);padding:10px;border-radius:10px;overflow:auto;margin:0">curl -X POST -H "Authorization: Bearer atl_..." -H "content-type: application/json" \\
   -d '{"step": 0, "status": "running", "message": "Backup started"}' \\
   ${esc(location.origin)}/api/flows/&lt;workflow-id&gt;/event</pre>

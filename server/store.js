@@ -82,6 +82,10 @@ export function loadStore() {
     }
   }
   if (fresh && !config.demo) seedDefaults();
+  // 0.8.1: the built-in category names are written in title case ("Edge & Network"). Rename the
+  // ones still called by their old built-in name; names you changed yourself are left alone.
+  const OLD = { 'Edge & network': 'Edge & Network', 'Storage & photos': 'Storage & Photos', 'AI & agents': 'AI & Agents', 'Home & other': 'Home & Other', 'Build & deploy': 'Build & Deploy' };
+  for (const c of all('categories')) if (OLD[c.name]) { try { update('categories', c.id, { name: OLD[c.name] }, 'system:upgrade', 'built-in name in title case'); } catch { /* ignore */ } }
   log.info(`Loaded map data: ${db.nodes.size} items, ${db.links.size} links, ${db.flows.size} workflows`);
 }
 

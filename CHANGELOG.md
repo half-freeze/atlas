@@ -1,6 +1,20 @@
 # Changelog
 
-## 0.8.1 — fixes from real use
+## 0.8.1 — fixes from real use, and Update now
+
+- **Update now** (Settings → System): installs the newest version from your repository with one
+  click and reloads the page. The first time, one command (shown with a copy button, already filled
+  in for your repository and, when Atlas finds itself in Proxmox, your container number) sets it up
+  and installs `atlas-update`. Atlas only asks for a version; a root service downloads it from the
+  repository root chose (`/etc/atlas/update-source`). New `scripts/update.sh`. The old zip/unzip
+  instructions are gone.
+- **Tasks:** the tabs count every status (Doing, Blocked, Done); tabs, the group drop-down and the
+  buttons are the same height.
+- **Help** has pictures of the screens it talks about, a topic for adding widgets, and the update
+  steps; it no longer jumps back while you read. Settings → System no longer redraws during an update.
+- **Names in title case:** Network & Security, Data & Git, Users & Access, Backup & Restore,
+  Categories & Types, Dashboards & Widgets, AI Providers & Models, AI Guesses, Health Checks, System
+  Log… The built-in category names too (an existing "Edge & network" is renamed; your own names stay).
 
 - **Alerts clear themselves when the problem is gone:** an item found again closes its
   "no longer found" alert, and a failing check that a source stops reporting closes its alert.

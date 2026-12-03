@@ -1,4 +1,4 @@
-// Alerts, Changes (audit log) and AI guesses pages, plus the phone "More" page and Help.
+// Alerts, Changes (audit log) and AI Guesses pages, plus the phone "More" page and Help.
 import { S, node, cat, can, loadState } from '../state.js';
 import { api } from '../api.js';
 import { icon } from '../icons.js';
@@ -95,8 +95,8 @@ export function renderGuesses(root) {
 export function renderMore(root) {
   const L = (h, ic, t, d) => `<a class="card row" href="${h}" style="text-decoration:none;gap:12px">${icon(ic, 22)}<div><b>${t}</b><div class="mut" style="font-size:12.5px">${d}</div></div></a>`;
   root.innerHTML = `<div class="cards">${[
-    L('#/guesses', 'star', 'AI guesses', 'New things to confirm'), L('#/tasks', 'list', 'Tasks', 'Your numbered to-do list'), L('#/network', 'shield', 'Network & security', 'Public apps, open ports, logins'), L('#/devices', 'wifi', 'Devices', 'Everything seen on your network'), L('#/changes', 'history', 'Changes', 'Who changed what'), L('#/settings', 'settings', 'Settings', 'Sources, alerts, AI, users, logs'),
-    L('#/settings/logs', 'list', 'System log', 'Trace errors'), L('#/help', 'info', 'Help', 'How to use Atlas'),
+    L('#/guesses', 'star', 'AI Guesses', 'New things to confirm'), L('#/tasks', 'list', 'Tasks', 'Your numbered to-do list'), L('#/network', 'shield', 'Network & Security', 'Public apps, open ports, logins'), L('#/devices', 'wifi', 'Devices', 'Everything seen on your network'), L('#/changes', 'history', 'Changes', 'Who changed what'), L('#/settings', 'settings', 'Settings', 'Sources, alerts, AI, users, logs'),
+    L('#/settings/logs', 'list', 'System Log', 'Trace errors'), L('#/help', 'info', 'Help', 'How to use Atlas'),
   ].join('')}</div>`;
 }
 
@@ -138,7 +138,7 @@ export async function renderDevices(root, params = {}) {
   };
 }
 
-// ---------- Network & security ----------
+// ---------- Network & Security ----------
 const leftTxt = (t) => { const ms = Date.parse(t) - Date.now(); if (!(ms > 0)) return 'ending'; const h = ms / 3600000; return h < 1 ? `${Math.max(1, Math.round(ms / 60000))} min more` : h < 48 ? `${Math.round(h)} h more` : `${Math.round(h / 24)} days more`; };
 export async function renderNetwork(root) {
   const r = await api('/api/network');

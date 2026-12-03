@@ -1,4 +1,4 @@
-// System log: what Atlas did and what went wrong, so any error can be traced from Settings → System log.
+// System log: what Atlas did and what went wrong, so any error can be traced from Settings → System Log.
 // Lines are JSON, one file per day in <config>/logs, kept for `retentionDays`. Secrets are always masked.
 import fs from 'node:fs';
 import path from 'node:path';

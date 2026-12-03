@@ -148,7 +148,7 @@ Only include the json block when proposing changes.`;
 export async function ask(messages, focusId) {
   const p = providerFor('chat');
   if (!p && config.demo) return demoAsk(messages);
-  if (!p) return { reply: 'AI is turned off. Turn it on in Settings → AI providers & models, or use the + Add button to add things by hand.', proposals: [], off: true };
+  if (!p) return { reply: 'AI is turned off. Turn it on in Settings → AI Providers & Models, or use the + Add button to add things by hand.', proposals: [], off: true };
   const sys = `${ASK_SYSTEM}\n\nMAP DATA:\n${mapContext(focusId)}`;
   const text = await chat(p, messages.slice(-12), { system: sys });
   const proposals = parseProposals(text);
@@ -164,7 +164,7 @@ function demoAsk(messages) {
   const ct = q.match(/\b(CT|VM)\s*(\d+)/i);
   const name = (q.match(/add (?:my |the |a )?([\w-]+(?: [\w-]+)?)/i)?.[1] || 'new thing').replace(/ server$/i, '');
   const cat = q.match(/categor(?:y|ies) (?:called |named )?["“]?([\w &-]+?)["”]?(?:[.,]|$)/i)?.[1]?.trim();
-  if (!/\b(add|put|create)\b/i.test(q)) return { reply: 'Demo mode: there is no AI here, so this is a made-up answer. With an AI provider set up (Settings → AI providers & models), Ask Atlas answers questions about your map and proposes changes you can apply.', proposals: [], provider: 'demo', model: 'demo' };
+  if (!/\b(add|put|create)\b/i.test(q)) return { reply: 'Demo mode: there is no AI here, so this is a made-up answer. With an AI provider set up (Settings → AI Providers & Models), Ask Atlas answers questions about your map and proposes changes you can apply.', proposals: [], provider: 'demo', model: 'demo' };
   const catId = cat ? (store.all('categories').find(c => c.name.toLowerCase() === cat.toLowerCase())?.id || slug(cat)) : 'unsorted';
   const actions = [...(cat && !store.get('categories', catId) ? [{ op: 'add_category', name: cat, icon: 'box' }] : []),
     { op: 'add_node', name, type_id: ct ? ct[1].toLowerCase() === 'vm' ? 'vm' : 'lxc' : 'app', category_id: catId, host: ip, port, access: 'lan', description: ct ? `${ct[1].toUpperCase()} ${ct[2]}` : '' }];

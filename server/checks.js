@@ -57,7 +57,7 @@ export function nodeChecks(node, live = getLive(node.id) || {}) {
 
   // Backup age (only for things a backup job covers, so nothing nags about guests you never back up)
   if (live.backup_covered && s.backupHours > 0 && node.expected_state !== 'stopped') {
-    if (!live.last_backup && live.backup_note) out.push({ id: 'backup', label: 'Last backup', ok: true, detail: live.backup_note, help: 'Atlas could not list the backup files, so it cannot tell how old the last backup is. See Settings → System log (collector:proxmox).' });
+    if (!live.last_backup && live.backup_note) out.push({ id: 'backup', label: 'Last backup', ok: true, detail: live.backup_note, help: 'Atlas could not list the backup files, so it cannot tell how old the last backup is. See Settings → System Log (collector:proxmox).' });
     else if (!live.last_backup) out.push({ id: 'backup', label: 'Last backup', ok: false, severity: 'warning', detail: 'No backup found yet', event: 'backup_old' });
     else {
       const age = Date.now() - Date.parse(live.last_backup);

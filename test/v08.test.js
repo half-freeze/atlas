@@ -226,3 +226,35 @@ test('a failing check that disappears (its source stops reporting it) clears its
   checks.evaluate(store.get('nodes', n.id));
   assert.equal(alerts.isActive(`check:pool:${n.id}:warning`), false);
 });
+
+test('update: copyable commands for the repository; Update now only after root chose the source', async () => {
+  const up = await import('../server/updates.js');
+  const etc = path.join(tmp, 'etc'), units = path.join(tmp, 'units');
+  fs.mkdirSync(etc, { recursive: true }); fs.mkdirSync(units, { recursive: true });
+  process.env.ATLAS_ETC_DIR = etc; process.env.ATLAS_UNIT_DIR = units;
+  assert.equal(up.rawScriptUrl('https://github.com/someone/atlas'), 'https://raw.githubusercontent.com/someone/atlas/main/scripts/update.sh');
+  assert.equal(up.rawScriptUrl('https://git.example.com/me/atlas.git'), 'https://git.example.com/me/atlas/raw/branch/main/scripts/update.sh');
+  store.saveSettings({ system: { update_source: 'https://github.com/someone/atlas' } }, A);
+  fs.writeFileSync(path.join(units, 'atlas.service'), '');
+  let i = up.installInfo();
+  assert.equal(i.kind, 'systemd');
+  assert.equal(i.button, false);
+  assert.match(i.commands.host, /^pct exec <CT number> -- bash -c "curl -fsSL https:\/\/raw\.githubusercontent\.com\/someone\/atlas\/main\/scripts\/update\.sh \| bash -s -- https:\/\/github\.com\/someone\/atlas"$/);
+  assert.throws(() => up.requestUpdate('0.9.0'), /once by hand/);
+  fs.writeFileSync(path.join(etc, 'update-source'), 'https://github.com/someone/atlas\n');
+  fs.writeFileSync(path.join(units, 'atlas-update.path'), '');
+  i = up.installInfo();
+  assert.equal(i.button, true);
+  assert.equal(i.commands.inside, 'atlas-update');
+  assert.throws(() => up.requestUpdate('../../x'), /Check for a newer version/);
+  const r = up.requestUpdate('v0.9.0');
+  assert.equal(r.version, '0.9.0');
+  assert.equal(fs.readFileSync(path.join(process.env.ATLAS_CONFIG_DIR, 'update-request'), 'utf8'), 'version=0.9.0\n');
+  assert.equal(up.updateProgress().state, 'waiting');
+  fs.rmSync(path.join(process.env.ATLAS_CONFIG_DIR, 'update-request'));
+  fs.appendFileSync(path.join(process.env.ATLAS_CONFIG_DIR, 'update.log'), 'STARTED\n\x1b[1;31mERROR: boom\x1b[0m\nRESULT: failed\n');
+  const p = up.updateProgress();
+  assert.equal(p.state, 'failed');
+  assert.ok(p.log.includes('ERROR: boom') && !p.log.includes('\x1b'));
+  delete process.env.ATLAS_ETC_DIR; delete process.env.ATLAS_UNIT_DIR;
+});

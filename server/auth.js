@@ -138,7 +138,7 @@ export function identify(req) {
   return null;
 }
 
-/** Who is logged in to Atlas (for the Network & security page). */
+/** Who is logged in to Atlas (for the Network & Security page). */
 export function listSessions() {
   const t = Date.now();
   return Object.values(sessions).filter(s => Date.parse(s.expires) > t).map(s => ({

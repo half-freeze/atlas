@@ -1,5 +1,5 @@
 - id: edge-network
-  name: Edge & network
+  name: Edge & Network
   icon: router
   colour: "#0F5560"
   sort_order: 10
@@ -17,7 +17,7 @@
   updated_at: 2026-01-01T09:00:00.000Z
   updated_by: system:setup
 - id: storage-photos
-  name: Storage & photos
+  name: Storage & Photos
   icon: disk
   colour: "#0F5560"
   sort_order: 30
@@ -26,7 +26,7 @@
   updated_at: 2026-01-01T09:00:00.000Z
   updated_by: system:setup
 - id: ai-agents
-  name: AI & agents
+  name: AI & Agents
   icon: spark
   colour: "#0F5560"
   sort_order: 40
@@ -35,7 +35,7 @@
   updated_at: 2026-01-01T09:00:00.000Z
   updated_by: system:setup
 - id: home
-  name: Home & other
+  name: Home & Other
   icon: home
   colour: "#0F5560"
   sort_order: 50
@@ -44,7 +44,7 @@
   updated_at: 2026-01-01T09:00:00.000Z
   updated_by: system:setup
 - id: build-deploy
-  name: Build & deploy
+  name: Build & Deploy
   icon: rocket
   colour: "#0F5560"
   sort_order: 60

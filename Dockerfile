@@ -21,7 +21,8 @@ ENV NODE_ENV=production \
     ATLAS_HOST=0.0.0.0 \
     ATLAS_PORT=8080 \
     ATLAS_DATA_DIR=/data \
-    ATLAS_CONFIG_DIR=/config
+    ATLAS_CONFIG_DIR=/config \
+    ATLAS_IN_DOCKER=1
 
 USER node
 EXPOSE 8080

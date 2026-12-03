@@ -163,7 +163,8 @@ $(printf '\033[1;32m')All done.$(printf '\033[0m')
   Container:            $CTID ($CT_NAME)
 $ROOT_PASS_LINE
 
-  Update later:  from a newer atlas folder on this host run
-                 CTID=$CTID bash scripts/proxmox-lxc.sh update
+  Update later:  Settings → System → Update now in Atlas. The first time, tell it where your
+                 copy of Atlas lives (GitHub / Gitea), from this Proxmox Shell:
+                 pct exec $CTID -- atlas-update https://github.com/OWNER/REPO
 
 EOF

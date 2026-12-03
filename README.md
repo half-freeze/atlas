@@ -39,7 +39,7 @@
 8. [Tasks](#tasks)
 9. [Import what you already have](#import-what-you-already-have)
 10. [Machines with no API (atlas-agent)](#machines-with-no-api-atlas-agent)
-11. [Network & security](#network--security)
+11. [Network & Security](#network--security)
 12. [Connect an AI agent (MCP)](#connect-an-ai-agent-mcp)
 13. [Workflow runs](#workflow-runs)
 14. [Wall tablet, iPad and phone](#wall-tablet-ipad-and-phone)
@@ -60,11 +60,11 @@
 | 🗺️ **Map that draws itself** | Reads **Proxmox VE, TrueNAS, Docker, Portainer, Coolify, Tailscale, Cloudflare (tunnels and DNS), Pi-hole and CrowdSec** with **read-only** keys and places every host, VM, LXC container, Docker container, app, pool and share on the map. The same thing seen by two systems (a Proxmox guest that is also in Tailscale) stays **one** item with both sets of details. Well-known apps (Jellyfin, the *arr apps, Pi-hole, Immich, Ollama, Coolify…) **sort themselves** into the right group. Two views: **Groups** (by category; long container lists fold away) and **Topology** (lines for public paths, inside-the-server traffic, storage each guest uses, VPN and GPU passthrough). |
 | ⚡ **One-command setup** | Like Pulse: Atlas gives you **one command** to paste in the Proxmox or TrueNAS Shell. It makes a **read-only** user and key there and sends them back — no copying token IDs. Another command puts the atlas-agent in **one machine** or in **every container on a Proxmox host** at once. |
 | ✅ **You stay in charge** | Anything found automatically shows an **AI GUESS** badge until you confirm, edit or reject it. Do nothing and it is confirmed after 14 days (reminder on day 7). Fields you edit by hand are never overwritten by a later scan. |
-| 💓 **Health checks** | Checks every app every minute (HTTP or TCP). Shows **up / slow / down / unreachable / stopped on purpose**. If a host is down, the things inside it show "unreachable" instead of flooding you with alerts. Planned downtime windows stay quiet. |
+| 💓 **Health Checks** | Checks every app every minute (HTTP or TCP). Shows **up / slow / down / unreachable / stopped on purpose**. If a host is down, the things inside it show "unreachable" instead of flooding you with alerts. Planned downtime windows stay quiet. |
 | 🩺 **Deeper checks** | **Disks and pools** almost full, **HTTPS certificates** about to expire, **backups** that are too old or failed, ZFS **pool health**, TrueNAS sync jobs, Cloudflare **tunnel** health, Tailscale **key expiry**. Each item shows its checks in a simple list. |
 | 📶 **Devices on your network** | From Pi-hole: every phone, TV and plug on your network, with a message when a device Atlas has never seen shows up. Add the ones that matter to the map with one click. |
 | 🖥️ **atlas-agent** | A small script for machines with no API — a VM, an LXC, a Windows PC, a Raspberry Pi. Every minute it reports CPU, memory, disks, failed services, updates, who is logged in and which ports are open — and each **Docker container becomes its own item** on the map with its port. It also lists the machine's **scheduled jobs** (systemd timers, cron, Windows Task Scheduler) and warns when one failed. It only reports. Agents can **update themselves** when you allow it (checked against a checksum), and Atlas lists machines that still use an old key after a reinstall. |
-| 🛡️ **Network & security** | One page with everything reachable from the internet — tunnels and DNS names pointing at your home — (and whether a login page is in front), open ports on your machines, who is logged in to Atlas and to your machines, devices on the network, addresses **CrowdSec** blocks, and security events. |
+| 🛡️ **Network & Security** | One page with everything reachable from the internet — tunnels and DNS names pointing at your home — (and whether a login page is in front), open ports on your machines, who is logged in to Atlas and to your machines, devices on the network, addresses **CrowdSec** blocks, and security events. |
 | ✔️ **Tasks** | A numbered to-do list next to the map, with **groups** and people. Tasks point at the items they are about, done tasks stay in their place, and adding one at a number pushes the rest down. Rename or remove a group on every task at once. AI agents can read and update it over MCP. |
 | 📥 **Bring what you have** | Import your inventory sheet (items) and your to-do sheet (tasks) from CSV — with a preview first. Check hand-edited YAML files with `npm run validate`. |
 | 🔔 **Alerts anywhere** | ntfy, Telegram, Discord, Slack, Gotify, Pushover, email, any webhook, or Apprise (100+ services). Rules for what goes where, quiet hours, and no repeats. |
@@ -73,7 +73,7 @@
 | 🤖 **MCP for AI agents** | Claude, Open WebUI or your own agent can read the live map over **MCP** — search items, see what is down, list alerts and workflows, report workflow steps. With a *propose* token an agent can suggest new items, which wait as AI guesses until you confirm them. |
 | 📊 **Dashboards** | PC and wall-tablet dashboards with widgets: homelab status, services, clock & weather, prayer times, storage, server load, uptime bars, AI guesses, recent changes, notes, app links, ready-made **app tiles** (Jellyfin now playing, Immich library, Home Assistant sensors, Mealie meals, Grocy shopping list, Sonarr/Radarr downloads) and a **custom API tile** for any other app. Widgets of an app that is down stay in place and say so. |
 | 📱 **Installs like an app** | A PWA: add it to the home screen on PC, iPad, Android or iPhone. Kiosk mode for wall tablets with page rotation, night dimming and a lite mode for older tablets. |
-| ⚙️ **Everything in Settings** | Sources, agents, alerts, AI, health checks, users and tokens, data and git, backup and restore, a **System log** with plain-language hints, and **Settings → System** with your version and whether a newer one is out. **Changes** lists who changed what. A searchable **Help** page answers by problem ("widget wants a key", "backup alert"…). No config files to edit. |
+| ⚙️ **Everything in Settings** | Sources, agents, alerts, AI, health checks, users and tokens, data and git, backup and restore, a **System Log** with plain-language hints, and **Settings → System** with your version and whether a newer one is out. **Changes** lists who changed what. A searchable **Help** page answers by problem ("widget wants a key", "backup alert"…), with pictures of the screen it talks about. **Update now** installs a new version with one click. No config files to edit. |
 | 🗂️ **Plain files** | Your map is plain YAML files (no database server). Optional: every change saved as a git commit to your own private repo. Export to Markdown or CSV any time. |
 
 **Atlas only looks.** It never starts, stops, updates or deletes anything in your homelab.
@@ -96,17 +96,17 @@ All screenshots use the built-in **demo** — a made-up homelab with made-up add
 | ![Dashboard](docs/screenshots/desktop-dashboard.png) | ![Map grouped by category](docs/screenshots/desktop-map-groups.png) |
 | **Map — Topology** (hover shows details and connections) | **Workflow player** (step 3 of "Family streams a movie") |
 | ![Topology view](docs/screenshots/desktop-topology.png) | ![Workflow playing on the map](docs/screenshots/desktop-workflow.png) |
-| **AI guesses** waiting to be confirmed | **Ask Atlas** |
-| ![AI guesses page](docs/screenshots/desktop-ai-guesses.png) | ![Ask Atlas chat](docs/screenshots/desktop-ask-atlas.png) |
+| **AI Guesses** waiting to be confirmed | **Ask Atlas** |
+| ![AI Guesses page](docs/screenshots/desktop-ai-guesses.png) | ![Ask Atlas chat](docs/screenshots/desktop-ask-atlas.png) |
 | **Checks** of an item (certificate expiring) | **Devices** on your network (from Pi-hole) |
 | ![Item with its checks](docs/screenshots/desktop-item-checks.png) | ![Devices page](docs/screenshots/desktop-devices.png) |
 | **Workflow runs** (one failed, then fixed) | **Connect an AI agent** over MCP |
 | ![Workflow runs](docs/screenshots/desktop-workflow-runs.png) | ![MCP settings](docs/screenshots/settings-mcp.png) |
-| **Network & security** | **Agents** (machines with no API) |
+| **Network & Security** | **Agents** (machines with no API) |
 | ![Network and security page](docs/screenshots/desktop-network.png) | ![Agents settings](docs/screenshots/settings-agents.png) |
 | **Tasks** (numbered to-do list) | **Import** from a spreadsheet (preview first) |
 | ![Tasks page](docs/screenshots/desktop-tasks.png) | ![CSV import preview](docs/screenshots/desktop-import.png) |
-| **Help** — search by your problem | **Connect Proxmox with one command** |
+| **Help** — search by your problem, with pictures | **Connect Proxmox with one command** |
 | ![Help page](docs/screenshots/desktop-help.png) | ![One-command Proxmox setup](docs/screenshots/settings-setup-proxmox.png) |
 | **Scheduled jobs** the agent found on a machine | **Blocked by CrowdSec** |
 | ![Scheduled jobs on an item](docs/screenshots/desktop-scheduled-jobs.png) | ![CrowdSec on the Network page](docs/screenshots/desktop-crowdsec.png) |
@@ -118,9 +118,9 @@ All screenshots use the built-in **demo** — a made-up homelab with made-up add
 | Sources | Notifications |
 |---|---|
 | ![Sources](docs/screenshots/settings-sources.png) | ![Notifications](docs/screenshots/settings-notifications.png) |
-| **AI providers & models** | **System log** |
+| **AI Providers & Models** | **System Log** |
 | ![AI providers](docs/screenshots/settings-ai.png) | ![System log](docs/screenshots/settings-logs.png) |
-| **Health checks** (disks, certificates, backups) | **Add a source** (steps for a read-only key) |
+| **Health Checks** (disks, certificates, backups) | **Add a source** (steps for a read-only key) |
 | ![Health check settings](docs/screenshots/settings-health.png) | ![Add a source](docs/screenshots/settings-add-source.png) |
 | **System** (version and updates) | |
 | ![System settings](docs/screenshots/settings-system.png) | |
@@ -219,13 +219,8 @@ CTID=150 IP=192.0.2.50/24 GW=192.0.2.1 RAM_MB=2048 bash scripts/proxmox-lxc.sh
 
 The container is **unprivileged**, **starts at boot**, and gets the tag `atlas`.
 
-**Update later** (keeps your map, keys and users):
-
-```bash
-cd /root/atlas
-git pull
-CTID=150 bash scripts/proxmox-lxc.sh update      # use your container's ID
-```
+**Update later** (keeps your map, keys and users): **Settings → System → Update now** — after one
+first command, see [Update Atlas](#update-atlas).
 
 ---
 
@@ -300,7 +295,7 @@ Run it again any time to update. Your data is never touched.
 | Is it running? | `systemctl status atlas` |
 | Restart | `systemctl restart atlas` |
 | Stop / start | `systemctl stop atlas` / `systemctl start atlas` |
-| Last 50 log lines | `journalctl -u atlas -n 50` (also in the web page: Settings → System log) |
+| Last 50 log lines | `journalctl -u atlas -n 50` (also in the web page: Settings → System Log) |
 | Change port, demo mode, etc. | `nano /etc/atlas/atlas.env` then `systemctl restart atlas` |
 | Back up everything | `tar czf /root/atlas-backup.tgz /var/lib/atlas /etc/atlas` |
 
@@ -390,22 +385,48 @@ Open **http://127.0.0.1:8080**. You are logged in automatically. Press **Ctrl+C*
 
 ### Update Atlas
 
-Your map, keys, users and settings are kept. **Settings → System** shows which version you have and
-whether a newer one is out (fill in the repository you install from and click **Check now**). The
-version is also shown under the name at the top-left.
+Your map, keys, users and settings are always kept. **Settings → System** shows which version you
+have and whether a newer one is out — fill in **Where Atlas is installed from** (your GitHub or Gitea
+repository, e.g. `https://github.com/OWNER/atlas`) → **Save** → **Check now**. When a newer version
+exists, the top-left says **… available** in orange.
 
-| Installed with | Update with |
+**The easy way: the Update now button** (installs A, B and D — anything set up with `install.sh`).
+**Settings → System → Update now**. Atlas downloads the new version from your repository, installs it,
+restarts, and the page reloads by itself (1–3 minutes).
+
+![Update now in Settings → System](docs/screenshots/settings-system.png)
+
+**The first time, run one command** (the button appears after it). Settings → System shows it
+already filled in for your repository, with a **copy button**. It looks like this:
+
+```bash
+# From the Proxmox host Shell (Proxmox → click your node → >_ Shell), for container 112:
+pct exec 112 -- bash -c "curl -fsSL https://raw.githubusercontent.com/OWNER/atlas/main/scripts/update.sh | bash -s -- https://github.com/OWNER/atlas"
+
+# Or inside the Atlas machine as root (Proxmox: click the container → Console; a VM: SSH):
+curl -fsSL https://raw.githubusercontent.com/OWNER/atlas/main/scripts/update.sh | bash -s -- https://github.com/OWNER/atlas
+```
+
+It needs the repository to be **public** (GitHub, Gitea or Forgejo) and to have version tags
+(`v0.8.1`…). It also installs the command `atlas-update`: type it in the Atlas machine any time
+(`atlas-update 0.8.1` for a chosen version, `pct exec 112 -- atlas-update` from the Proxmox host).
+
+How it stays safe: Atlas runs as a normal user and cannot install anything itself. The button only
+leaves a small request with the **version**; a root service (`atlas-update.path`) picks it up and
+downloads from the repository that **you** chose with the first command (kept in
+`/etc/atlas/update-source`, which only root can change).
+
+| Installed with | Other ways to update |
 |---|---|
-| A (its own container) | In the Proxmox **Shell**: `cd /root/atlas && git pull && CTID=150 bash scripts/proxmox-lxc.sh update` (your container's ID) |
-| A, without git (a downloaded zip) | Copy the zip to the Proxmox host, then: `cd /root && rm -rf atlas && unzip -oq homelab-atlas-X.Y.Z.zip && cd atlas && CTID=150 bash scripts/proxmox-lxc.sh update` |
-| B / D (`install.sh`) | In the machine: `cd /root/atlas && git pull && bash scripts/install.sh` |
+| A (its own container), from a folder | In the Proxmox **Shell**, inside the newer atlas folder: `CTID=150 bash scripts/proxmox-lxc.sh update` |
+| B / D (`install.sh`), from a folder | In the machine, inside the newer atlas folder: `bash scripts/install.sh` |
 | C (Docker) | `docker compose pull && docker compose up -d` — or `git pull && docker compose up -d --build` if you build it yourself |
 
 Then press **Ctrl+F5** in the browser once. Agents are updated separately, see
 [Update the agent](#update-the-agent).
 
 **Reinstalling from scratch?** A new Atlas does not know the old keys. Before removing it, make a
-backup **with a passphrase** (Settings → Backup & restore) and restore it in the new Atlas — then
+backup **with a passphrase** (Settings → Backup & Restore) and restore it in the new Atlas — then
 sources, agents and tokens keep working. Without a backup: run the one-command setups again
 (Proxmox, and the agents); they replace the old keys and the old agent by themselves.
 
@@ -470,7 +491,7 @@ appears and you create the owner again. Your map, sources and keys are kept.
 2. **Name your homelab.** Click **Settings** (left menu) → **General** → type a name, pick a theme,
    and type your city under *Location for the weather widget* (pick it from the list) → **Save**.
 3. **Add your first source** (next section). Within a minute your map fills in.
-4. **Check the AI guesses.** Click **AI guesses** in the left menu. For each new item click
+4. **Check the AI guesses.** Click **AI Guesses** in the left menu. For each new item click
    **Confirm**, **Edit** or **Reject** — or **Confirm all** if everything looks right.
 5. **Add an alert channel** so you hear about problems ([Alerts](#alerts-on-your-phone)).
 6. **Add anything Atlas cannot find** (your router, a NAS, a cloud service): **Map** →
@@ -690,7 +711,7 @@ device**.
 3. In Atlas: address `http://<crowdsec-ip>:8080`, paste the key. Pick **CrowdSec runs inside** if
    you like.
 
-A bouncer key can only **read** decisions. **Network & security** then lists the addresses CrowdSec
+A bouncer key can only **read** decisions. **Network & Security** then lists the addresses CrowdSec
 blocks right now and why (`ssh-bf`, `http-probing`…). The big community blocklist is only counted,
 not listed. Instead of a message per attacker you get **one summary a day**.
 
@@ -703,7 +724,7 @@ default; change *Scan every (minutes)* in the source's **Edit**.
 
 Open any item on the map: its **Checks** list shows what is fine (✓) and what needs a look (⚠).
 
-| Check | Comes from | Warning / critical (change in **Settings → Health checks**) |
+| Check | Comes from | Warning / critical (change in **Settings → Health Checks**) |
 |---|---|---|
 | Answering, slow, down | Every address, every minute (HTTP or TCP) | slow above 2000 ms; down after 3 failed checks |
 | Disk / pool space | Proxmox storage and containers, TrueNAS pools | 85% / 95% full |
@@ -758,7 +779,7 @@ Atlas works fully without AI. With AI it can:
   **Edit first** / **Cancel**,
 - write short descriptions for new items it found.
 
-**Settings → AI providers & models → + Add provider:**
+**Settings → AI Providers & Models → + Add provider:**
 
 | Provider | Address | Key |
 |---|---|---|
@@ -810,7 +831,7 @@ What it reports every minute, and the checks it adds:
 
 | Reported | Check |
 |---|---|
-| CPU, memory, every disk | disk warning / critical (same levels as Settings → Health checks) |
+| CPU, memory, every disk | disk warning / critical (same levels as Settings → Health Checks) |
 | Failed services (systemd; Windows automatic services that are stopped) | any failed |
 | Docker containers — each becomes **its own item** under the machine, with its published port | unhealthy or restarting |
 | Pending updates (checked hourly) | security updates waiting; restart needed |
@@ -854,9 +875,9 @@ Run **One Linux machine** (or **All containers**) again on them.
 
 ---
 
-## Network & security
+## Network & Security
 
-**Network & security** (left menu) brings together:
+**Network & Security** (left menu) brings together:
 
 - **Reachable from the internet** — every public item (tunnel hostnames, and DNS names pointing at
   your home), its public address, whether a login page (e.g. Cloudflare Access) is in front, its
@@ -884,8 +905,10 @@ Run **One Linux machine** (or **All containers**) again on them.
   and when, tick the items it is about, and choose **Put it at number** to slot it in — the tasks
   below move down by one. Leave the number empty to add it at the end.
 - With groups, the list shows each group under its own heading; pick a group at the top to see only
-  that one. **Groups & people** renames or removes a group or a person on every task at once.
+  that one. **Groups & People** renames or removes a group or a person on every task at once.
 - Tick the box (or pick **Done**) when it's finished. Done tasks **stay in their place**.
+- The tabs at the top count each status — **All**, **Open**, **Doing**, **Blocked** (when there are
+  any) and **Done** — click one to see only those.
 - ↑ / ↓ move a task; ✎ edits it (including **Move to number**).
 - Each item's panel on the map shows its open tasks and an **Add task** button.
 - AI agents can use `list_tasks`, `add_task` and `update_task` over [MCP](#connect-an-ai-agent-mcp)
@@ -899,9 +922,9 @@ Run **One Linux machine** (or **All containers**) again on them.
 Already keep an inventory or a to-do list in a spreadsheet? Save it as CSV (Excel: **File → Save
 As → CSV**; Google Sheets: **File → Download → Comma-separated values**), then:
 
-- **Settings → Data & git → Import items (CSV)** — columns named like *Name, Type, ID/VMID, IP,
+- **Settings → Data & Git → Import items (CSV)** — columns named like *Name, Type, ID/VMID, IP,
   Port, URL, Category, Inside (parent), Access, Description*.
-- **Tasks → Import CSV** (or Settings → Data & git → Import tasks) — columns named like *#, Task
+- **Tasks → Import CSV** (or Settings → Data & Git → Import tasks) — columns named like *#, Task
   (or Title), Status (or Done), Owner, Due, Notes*.
 
 Atlas shows which columns it understood and what it will add **before** anything changes. Rows
@@ -914,7 +937,7 @@ items are marked as added by you.
 
 Atlas has an **MCP endpoint**, so AI agents can use your live map as a tool.
 
-1. **Settings → Users & access → New token.** Name it after the agent (e.g. `claude`), role
+1. **Settings → Users & Access → New token.** Name it after the agent (e.g. `claude`), role
    **propose** (can read and suggest) or **read** (can only read) → **Create** → copy the token.
 2. Add Atlas to the agent as an MCP server of type **Streamable HTTP**:
    - Address: `http://<atlas-address>:8080/api/mcp`
@@ -956,7 +979,7 @@ Atlas also **suggests workflows** from what it finds — a Proxmox backup job an
 saves, a **timer or cron job** on a machine with the agent (and the items its command talks to, by
 address or name), a Coolify app and the git server it builds from, Watchtower and the containers it
 updates. A workflow from a scheduled job shows its **next run** and whether the last run failed.
-They wait on the **AI guesses** page: **Keep**, **Play** or **Remove**.
+They wait on the **AI Guesses** page: **Keep**, **Play** or **Remove**.
 
 ### Let Atlas learn a workflow
 
@@ -1000,8 +1023,10 @@ works with touch: tap for details, pinch to zoom the map, drag to move it.
 ### Wall tablet (kiosk)
 
 1. Make a dashboard for the tablet: **Dashboard** → **+ New** → pick **Kitchen** → **Create**.
-   Click **Add widget** to add more, **Edit dashboard** to drag them around.
-2. **Settings → Dashboards & widgets.** On that dashboard set:
+   Click **Add widget** to add more, **Edit dashboard** to drag them around. Tiles that only make
+   sense once (app tiles, clock, storage…) show **Added** when they are already on that dashboard;
+   notes, links, workflows, category lists, server load and custom tiles can be added again.
+2. **Settings → Dashboards & Widgets.** On that dashboard set:
    - **Rotate** — swap to other dashboards every N seconds,
    - **Night mode** — dark between two times (for example 22:00 to 06:30),
    then click **Save**.
@@ -1009,7 +1034,7 @@ works with touch: tap for details, pinch to zoom the map, drag to move it.
 4. Open the link on the tablet → add it to the home screen → open it from there (full screen).
 
 A kiosk link can only **look** — it cannot change anything, and you can revoke it in
-**Settings → Users & access**. Older tablets: tap **Lite mode** at the bottom to turn off
+**Settings → Users & Access**. Older tablets: tap **Lite mode** at the bottom to turn off
 animations.
 
 ---
@@ -1060,7 +1085,7 @@ Every item records **who** made and last changed it (`created_by`, `updated_by`)
 
 ### Git history of every change (optional)
 
-**Settings → Data & git** → tick **Commit every change**. To copy it to another server too, tick
+**Settings → Data & Git** → tick **Commit every change**. To copy it to another server too, tick
 **Push to a remote repository** and fill in the address (for example a **private** repo on your
 own Gitea), user name and access token. Every change becomes a commit
 within a few seconds, with the person or system that made it in the commit message.
@@ -1069,11 +1094,11 @@ within a few seconds, with the person or system that made it in the commit messa
 
 ### Backups
 
-**Settings → Backup & restore → Download backup.** Leave the passphrase empty to leave keys out,
+**Settings → Backup & Restore → Download backup.** Leave the passphrase empty to leave keys out,
 or type one to include all keys (encrypted with it). **Restore** keeps a copy of the current data
 next to it before replacing anything.
 
-Also: **Settings → Data & git → Export** gives a Markdown page of your whole homelab
+Also: **Settings → Data & Git → Export** gives a Markdown page of your whole homelab
 (`homelab-map.md`) and a CSV inventory that opens in Excel or Google Sheets.
 
 ---
@@ -1090,7 +1115,7 @@ Also: **Settings → Data & git → Export** gives a Markdown page of your whole
   If you put it behind a reverse proxy, set `ATLAS_TRUST_PROXY=1`.
 - **Accounts:** owner, editor (can change the map) and viewer (look only). Passwords are hashed
   with scrypt; 5 wrong tries in 10 minutes blocks that address for a while.
-- **API tokens** (Settings → Users & access) can be *read*, *propose* (suggestions only, shown as
+- **API tokens** (Settings → Users & Access) can be *read*, *propose* (suggestions only, shown as
   AI guesses), *write* or *kiosk*.
 
 Found a security problem? See [SECURITY.md](SECURITY.md).
@@ -1099,7 +1124,7 @@ Found a security problem? See [SECURITY.md](SECURITY.md).
 
 ## Troubleshooting
 
-Start with **Settings → System log**. Red lines are errors — click one for details and a
+Start with **Settings → System Log**. Red lines are errors — click one for details and a
 plain-language hint. Every red **Error** badge in Atlas has a **View log** button that opens the
 log already filtered. Need more detail for one part? **Log settings and debug** → turn on debug
 for that part (it switches itself off after an hour).
@@ -1115,7 +1140,7 @@ for that part (it switches itself off after an hour).
 | Map empty after adding a source | Scan not run yet | Click **Scan now** on the source |
 | The page still shows the old version after an update | The browser kept the old files | **Ctrl+F5**; if needed **F12** → **Application** → **Storage** → **Clear site data** |
 | A setup command says *SSL certificate problem* | The command has the Proxmox address (`https://…:8006`) instead of Atlas's | Make a new command with Atlas's address (`http://…:8080`) |
-| An app tile says it **wants a key** | The app answered but Atlas has no key for it | Click **Add the key** on the tile and paste the app's API key (see Help → Dashboards & app tiles) |
+| An app tile says it **wants a key** | The app answered but Atlas has no key for it | Click **Add the key** on the tile and paste the app's API key (see Help → Dashboards & App Tiles) |
 | An app tile says **Nothing answers** | Wrong address or port | Use `http://IP:port` with the app's port, nothing after it |
 | AI preflight: `UND_ERR_HEADERS_TIMEOUT` | The model is still loading or too slow | Run preflight again in a minute, or pick a smaller model |
 | An agent machine says **No report** after reinstalling Atlas | The new Atlas does not know its key | Run **Settings → Agents → One Linux machine** on it again |
@@ -1155,7 +1180,7 @@ settings. Put them in **`/etc/atlas/atlas.env`** (installed with A, B or D — t
 ### API
 
 Everything the web page does goes through a JSON API under `/api`. Make a token in
-**Settings → Users & access → API tokens** and send it as `Authorization: Bearer atl_…`.
+**Settings → Users & Access → API tokens** and send it as `Authorization: Bearer atl_…`.
 
 ```bash
 curl -H "Authorization: Bearer $ATLAS_TOKEN" http://localhost:8080/api/state

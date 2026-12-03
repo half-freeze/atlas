@@ -2,7 +2,7 @@
 // Lets AI agents — Claude, Open WebUI, your own agent — read the live map and, with a "propose"
 // token, suggest new items that wait as "AI guess" until a person confirms them.
 //
-// Auth: an Atlas API token (Settings → Users & access → API tokens) sent as "Authorization: Bearer atl_…".
+// Auth: an Atlas API token (Settings → Users & Access → API tokens) sent as "Authorization: Bearer atl_…".
 import * as store from './store.js';
 import { config } from './config.js';
 import { getLive } from './state.js';
@@ -114,7 +114,7 @@ const TOOLS = [
         endpoints: a.host || a.url ? [{ id: newId('ep-'), kind: a.access === 'public' ? 'public' : 'local', host: a.host || null, port: a.port ? Number(a.port) : null, url: a.url || null, probe: true, manual: true }] : [],
         fields: {}, source_id: null, source_ref: null, confirmed: false, added_on: t, first_seen: t, locked_fields: [],
       }, user.actor, 'proposed over MCP');
-      return { added_as_guess: view(n), note: 'A person must confirm it on the AI guesses page.' };
+      return { added_as_guess: view(n), note: 'A person must confirm it on the AI Guesses page.' };
     } },
   { name: 'propose_link', perm: 'propose', description: 'Suggest a line between two items (kind: public, local, storage, vpn, gpu).',
     inputSchema: { type: 'object', properties: { from: { type: 'string' }, to: { type: 'string' }, kind: { type: 'string', enum: ['public', 'local', 'storage', 'vpn', 'gpu'] }, label: { type: 'string' } }, required: ['from', 'to'] },

@@ -156,7 +156,7 @@ function suggest(id, name, trigger, icon, steps, why, extra = {}) {
 /** A workflow learned from repeated runs (see activity.js). */
 export function suggestLearned(id, name, steps, why, extra) {
   const f = suggest(id, name, 'learned from your scripts', 'spark', steps, why, extra);
-  if (f) emitEvent('new_item', { title: `Workflow learned: ${name}`, message: `${why}. Check it on the AI guesses page.`, severity: 'info' });
+  if (f) emitEvent('new_item', { title: `Workflow learned: ${name}`, message: `${why}. Check it on the AI Guesses page.`, severity: 'info' });
   return f;
 }
 
@@ -256,7 +256,7 @@ export function discoverFlows() {
     }
   }
   if (made.length) {
-    emitEvent('new_item', { title: `${made.length} workflow${made.length > 1 ? 's' : ''} found`, message: `${made.map(f => f.name).join(', ')}. Check them on the AI guesses page.`, severity: 'info' });
+    emitEvent('new_item', { title: `${made.length} workflow${made.length > 1 ? 's' : ''} found`, message: `${made.map(f => f.name).join(', ')}. Check them on the AI Guesses page.`, severity: 'info' });
     log.info(`Suggested ${made.length} workflow(s): ${made.map(f => f.name).join(', ')}`);
   }
   return made;

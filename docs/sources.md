@@ -16,7 +16,7 @@ Add one: **Settings → Sources → Add source by hand** (or **Connect Proxmox /
 | Tailscale | devices, 100.x addresses, connected or not, key expiry | OAuth client with only Devices: Core — Read |
 | Cloudflare | tunnels and their health, public hostnames → which app, DNS names pointing at your home, Cloudflare Access login | API token with Read permissions |
 | Pi-hole 6 | devices on your network (IP, name, maker, last seen) → Devices page | app password |
-| CrowdSec | addresses blocked right now and why → Network & security | bouncer key (read-only) |
+| CrowdSec | addresses blocked right now and why → Network & Security | bouncer key (read-only) |
 
 Sources that describe something already on the map **add details to it** instead of making a copy:
 a Tailscale device with the same name or IP as a Proxmox guest, a Cloudflare hostname pointing at
@@ -199,15 +199,15 @@ device**.
 3. In Atlas: address `http://<crowdsec-ip>:8080`, paste the key.
 
 Atlas reads only the decisions made on your machines (the community blocklist is counted, not
-listed), shows them on **Network & security**, and sends one summary a day of new blocks.
+listed), shows them on **Network & Security**, and sends one summary a day of new blocks.
 
 ---
 
 ## What happens after a scan
 
 - **New** things are added with an **AI GUESS** badge. Confirm, edit or reject them on the
-  **AI guesses** page. They are confirmed automatically after 14 days (change it in
-  **Settings → AI guess policy**).
+  **AI Guesses** page. They are confirmed automatically after 14 days (change it in
+  **Settings → AI Guess Policy**).
 - **Changed** things are updated — except fields you edited by hand, which are locked.
 - Things that **disappear** are marked *missing* (not deleted), and you get an alert if you want one.
 - **Rejected** things go to an ignore list so the next scan does not add them again.

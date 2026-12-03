@@ -3,7 +3,8 @@
 #
 # Run as root from inside the unzipped / cloned atlas folder:
 #     bash scripts/install.sh
-# Run it again any time to update: your map, keys and users are kept.
+# Run it again any time to update: your map, keys and users are kept. Easier: atlas-update
+# (installed by this script, see scripts/update.sh), or Update now in Settings → System.
 #
 # Optional settings (put them in front of the command, e.g.  ATLAS_PORT=8090 bash scripts/install.sh):
 #     ATLAS_PORT=8080          port to listen on
@@ -163,10 +164,40 @@ NoNewPrivileges=true
 [Install]
 WantedBy=multi-user.target
 EOF
+# The "Update now" button: Atlas (which runs as the user atlas, not root) only leaves a small
+# request file with the version; this root service notices it and runs atlas-update.
+install -m 0755 "$APP_DIR/scripts/update.sh" /usr/local/bin/atlas-update
+# shellcheck disable=SC1090
+CONF_DIR="$(. "$ENV_FILE"; echo "${ATLAS_CONFIG_DIR:-$STATE_DIR/config}")"
+cat > /etc/systemd/system/atlas-update.path <<EOF
+[Unit]
+Description=Homelab Atlas: notice the Update now button
+
+[Path]
+PathExists=$CONF_DIR/update-request
+
+[Install]
+WantedBy=multi-user.target
+EOF
+cat > /etc/systemd/system/atlas-update.service <<EOF
+[Unit]
+Description=Homelab Atlas: update (started by the Update now button)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/atlas-update --from-request
+TimeoutStartSec=900
+EOF
+if [ -n "${ATLAS_UPDATE_SOURCE:-}" ]; then
+  printf '%s\n' "$ATLAS_UPDATE_SOURCE" > "$ENV_DIR/update-source"; chmod 0644 "$ENV_DIR/update-source"
+fi
 systemctl daemon-reload
 systemctl enable atlas >/dev/null 2>&1
+systemctl enable --now atlas-update.path >/dev/null 2>&1 || true
 systemctl restart atlas
 ok "service enabled (starts by itself after a reboot)"
+if [ -f "$ENV_DIR/update-source" ]; then ok "updates come from $(cat "$ENV_DIR/update-source"): Update now in Settings → System, or atlas-update"
+else ok "to update later: atlas-update https://github.com/OWNER/REPO  (after that, Update now works in Settings → System)"; fi
 
 # ---------- 7. check ----------
 say "Waiting for Atlas to answer"
@@ -178,9 +209,9 @@ for _ in $(seq 1 30); do
     printf '\n\033[1;32mHomelab Atlas %s is running.\033[0m\n\n' "$VERSION"
     printf '  Open:      http://%s:%s\n' "${IP:-<this-machine-ip>}" "$PORT"
     printf '  Status:    systemctl status atlas\n'
-    printf '  Log:       journalctl -u atlas -n 50     (or Settings → System log in the web page)\n'
+    printf '  Log:       journalctl -u atlas -n 50     (or Settings → System Log in the web page)\n'
     printf '  Settings:  %s  (then: systemctl restart atlas)\n' "$ENV_FILE"
-    printf '  Update:    run this script again from a newer atlas folder\n\n'
+    printf '  Update:    Settings → System → Update now   (or: atlas-update)\n\n'
     # shellcheck disable=SC1090
     if [ "$(. "$ENV_FILE"; echo "${ATLAS_DEMO:-0}")" = 1 ]; then
       printf '  Demo mode: made-up homelab, you are logged in automatically.\n'

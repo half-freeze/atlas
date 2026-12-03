@@ -178,7 +178,7 @@ export function startDemo() {
   for (const n of store.all('nodes')) evaluate(n); // the example warnings also show on the Alerts page
   emitEvent('new_port', { key: 'demo:port', title: 'New open port on code-server: 5000', message: 'python3 now listens on 0.0.0.0:5000. If you did not expect this, check what started it.', severity: 'warning', node_id: 'code-server' });
   emitEvent('attack_blocked', { key: 'demo:crowdsec', title: 'CrowdSec (demo): 37 new address(es) blocked yesterday', message: 'Most for: ssh-bf (21), http-probing (12), http-crawl-non_statics (4). Nothing to do — CrowdSec blocked them.', severity: 'info' });
-  emitEvent('new_login', { title: 'demo logged in to Atlas from a new address', message: '192.0.2.5. If this was not you, change your password in Settings → Users & access.', severity: 'info' });
+  emitEvent('new_login', { title: 'demo logged in to Atlas from a new address', message: '192.0.2.5. If this was not you, change your password in Settings → Users & Access.', severity: 'info' });
   for (const s of store.all('sources')) setSourceState(s.id, { status: 'ok', last_run: now(), duration_ms: 640, summary: DEMO_SUMMARY[s.kind] || '12 containers', error: null });
   emitEvent('item_missing', { key: 'demo:attention', title: 'dns is slow', message: 'Answers take about 800 ms — usually under 100 ms.', severity: 'warning', node_id: 'dns' });
   setInterval(tick, 5000);
