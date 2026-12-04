@@ -139,7 +139,8 @@ export function scheduleList() {
     if (!mine.length) noJobs.push({ id: n.id, name: n.name });
     for (const j of mine) {
       const when = j.kind === 'cron' ? cronText(j.schedule) : j.kind === 'timer' ? calendarText(j.schedule) : j.schedule;
-      const flow = flows.find(f => f.job?.node_id === n.id && f.job.name === j.name);
+      // every line of one crontab has the same name ("crontab of root"), so cron jobs also match on the command
+      const flow = flows.find(f => f.job?.node_id === n.id && f.job.name === j.name && (j.kind !== 'cron' || !f.job.command || f.job.command === j.command));
       jobs.push({
         node_id: n.id, node_name: n.name, kind: j.kind, name: j.name, title: prettyJob(j), user: j.user, command: j.command,
         schedule: j.schedule, when: when || j.schedule || '', next: j.next && j.next !== 'n/a' ? j.next : null, last: j.last && j.last !== 'n/a' ? j.last : null,
@@ -320,7 +321,7 @@ export function discoverFlows() {
       const f = suggest(`auto-job-${slug(n.id)}-${slug(j.name + (j.kind === 'cron' ? `-${j.command}` : '')).slice(0, 60)}`, name, `${what} · ${when}`, 'clock', [
         { node_id: n.id, title: `${n.name} runs ${j.kind === 'cron' ? `"${j.command.split(' ')[0].split('/').pop()}"` : `"${j.name}"`}`, caption: j.command.slice(0, 120) },
         ...targets.map(t => ({ node_id: t.id, title: `It reaches ${t.name}`, caption: '' })),
-      ], `found from a ${what} on ${n.name}`, { min_steps: 1, job: { node_id: n.id, kind: j.kind, name: j.name } });
+      ], `found from a ${what} on ${n.name}`, { min_steps: 1, job: { node_id: n.id, kind: j.kind, name: j.name, ...(j.kind === 'cron' ? { command: j.command } : {}) } });
       if (f) made.push(f);
     }
   }

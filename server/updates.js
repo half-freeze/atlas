@@ -27,6 +27,15 @@ const reqFile = () => path.join(config.configDir, 'update-request');
 const logFile = () => path.join(config.configDir, 'update.log');
 
 /** How this Atlas was installed, and the update command that fits it. */
+/** On start: if the installer locked an update source and Settings has none yet, show it in Settings
+ *  too (Settings → System, and the setup guide's "Easy updates" step then counts as done). */
+export function adoptLockedSource() {
+  try {
+    const locked = fs.readFileSync(path.join(ETC(), 'update-source'), 'utf8').trim();
+    if (locked && !store.settings().system?.update_source) store.saveSettings({ system: { update_source: locked } }, 'system:install');
+  } catch { /* no locked source */ }
+}
+
 export function installInfo() {
   const read = (f) => { try { return fs.readFileSync(f, 'utf8').trim(); } catch { return ''; } };
   const docker = fs.existsSync('/.dockerenv') || !!process.env.ATLAS_IN_DOCKER;

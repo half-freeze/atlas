@@ -1,5 +1,5 @@
 // Homelab Atlas - start here.
-import { checkForUpdate } from './updates.js';
+import { checkForUpdate, adoptLockedSource } from './updates.js';
 import { compactRuns } from './flows.js';
 import { compactActivity } from './activity.js';
 import { config } from './config.js';
@@ -45,7 +45,7 @@ if (config.demo) {
 }
 
 const hourly = setInterval(() => { runGuessPolicy(); cleanupLogs(); releaseHeld(); compactRuns(); compactActivity(); if (!config.demo) checkForUpdate().catch(() => {}); }, 3600000);
-if (!config.demo) setTimeout(() => checkForUpdate().catch(() => {}), 60000).unref();
+if (!config.demo) { adoptLockedSource(); setTimeout(() => checkForUpdate().catch(() => {}), 60000).unref(); }
 setTimeout(() => { runGuessPolicy(); cleanupLogs(); }, 10000);
 const saver = setInterval(() => saveState(store.settings().metrics?.retention_days), 5 * 60000);
 const quiet = setInterval(releaseHeld, 5 * 60000);

@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.9.1 - install commands that work as written
+
+- README: the install commands now have the real address (`https://github.com/half-freeze/atlas.git`)
+  instead of a placeholder in angle brackets, which bash read as a file and failed on.
+- Proxmox LXC script: sets where updates come from by itself (the address it was cloned from, or the
+  public GitHub repository), so **Update now** works straight after installing. No extra command.
+- Atlas shows that address in **Settings → System** on its own, and the setup guide's update step counts it.
+- `npm run check:package` works on Windows.
+- README brought up to date throughout (version badge, Contents, What it does, Update Atlas,
+  Configuration reference, API, Roadmap, Troubleshooting).
+- Scheduled Jobs: every line of one crontab is linked to its own workflow (they all share the name
+  "crontab of root", so each one used to point at the first one's workflow).
+- The Scheduled Jobs page now opens in the installed app when offline (it was missing from the
+  offline file list).
+- For contributors: **docs/where-is-what.md** (what every file is for, and which to open for a
+  change), **docs/RELEASING.md** (what to update for every version) and `npm run check:release`
+  (version, badge, CHANGELOG, Roadmap, offline files and pictures must match - the release stops if not).
+
 ## 0.9.0 - a setup guide, Tasks that remember why, and ready-made packages
 
 - **Setup guide for a fresh install.** After the owner account is made, a small guide opens the

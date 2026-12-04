@@ -33,5 +33,5 @@ export const config = {
   // The address other machines use to reach Atlas (used in setup commands). Empty = the address in your browser.
   publicUrl: (env.ATLAS_PUBLIC_URL || '').replace(/\/$/, ''),
   // AGPL-3.0: people who use your Atlas over the network may ask for its source. Point this at your copy.
-  sourceUrl: env.ATLAS_SOURCE_URL || 'https://github.com/',
+  sourceUrl: env.ATLAS_SOURCE_URL || 'https://github.com/half-freeze/atlas',
 };

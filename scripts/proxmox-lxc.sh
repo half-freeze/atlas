@@ -141,7 +141,7 @@ fi
 say "Copying Atlas into the container"
 TMP_TAR="$(mktemp /tmp/atlas-XXXXXX.tgz)"
 tar -C "$SRC_DIR" --exclude=node_modules --exclude=.demo --exclude=data --exclude=config \
-    --exclude=.git --exclude=.personal-denylist --exclude=.env -czf "$TMP_TAR" .
+    --exclude=.git --exclude='.personal-denylist*' --exclude=.env -czf "$TMP_TAR" .
 pct exec "$CTID" -- rm -rf /root/atlas-src
 pct exec "$CTID" -- mkdir -p /root/atlas-src
 pct push "$CTID" "$TMP_TAR" /root/atlas-src.tgz
@@ -150,8 +150,17 @@ pct exec "$CTID" -- tar -xzf /root/atlas-src.tgz -C /root/atlas-src
 pct exec "$CTID" -- rm -f /root/atlas-src.tgz
 ok "copied"
 
+# Where updates come from: the address this copy was cloned from (if it is a plain https address),
+# otherwise the public GitHub repository. ATLAS_UPDATE_SOURCE=... before the command changes it.
+UPDATE_SRC="${ATLAS_UPDATE_SOURCE:-}"
+if [ -z "$UPDATE_SRC" ]; then
+  ORIGIN="$(git -C "$SRC_DIR" remote get-url origin 2>/dev/null || true)"
+  case "$ORIGIN" in https://*@*) ORIGIN="" ;; esac   # never pass on a password inside the address
+  case "$ORIGIN" in https://*) UPDATE_SRC="${ORIGIN%.git}" ;; *) UPDATE_SRC="https://github.com/half-freeze/atlas" ;; esac
+fi
+
 say "Installing Atlas inside the container (takes a few minutes)"
-pct exec "$CTID" -- env ATLAS_PORT="$ATLAS_PORT" ATLAS_DEMO="$ATLAS_DEMO" bash /root/atlas-src/scripts/install.sh
+pct exec "$CTID" -- env ATLAS_PORT="$ATLAS_PORT" ATLAS_DEMO="$ATLAS_DEMO" ATLAS_UPDATE_SOURCE="$UPDATE_SRC" bash /root/atlas-src/scripts/install.sh
 
 CT_IP="$(pct exec "$CTID" -- hostname -I 2>/dev/null | awk '{print $1}')"
 ATLAS_PORT="$(pct exec "$CTID" -- sh -c '. /etc/atlas/atlas.env; echo "${ATLAS_PORT:-8080}"' 2>/dev/null || echo "$ATLAS_PORT")"
@@ -163,8 +172,7 @@ $(printf '\033[1;32m')All done.$(printf '\033[0m')
   Container:            $CTID ($CT_NAME)
 $ROOT_PASS_LINE
 
-  Update later:  Settings → System → Update now in Atlas. The first time, tell it where your
-                 copy of Atlas lives (GitHub / Gitea), from this Proxmox Shell:
-                 pct exec $CTID -- /usr/local/bin/atlas-update https://github.com/OWNER/REPO
+  Updates:       come from $UPDATE_SRC
+                 Use Settings → System → Update now in Atlas.
 
 EOF

@@ -2,7 +2,7 @@
 // Atlas puts its version number in VERSION when it serves this file, so every update gets a fresh cache.
 const VERSION = 'atlas-__ATLAS_VERSION__';
 const SHELL = ['/', '/index.html', '/css/app.css', '/js/app.js', '/js/api.js', '/js/ui.js', '/js/icons.js', '/js/state.js',
-  '/js/views/map.js', '/js/views/dashboard.js', '/js/views/items.js', '/js/views/flows.js', '/js/views/pages.js', '/js/views/settings.js', '/js/views/ask.js', '/js/views/help.js', '/js/views/tasks.js', '/js/guide.js',
+  '/js/views/map.js', '/js/views/dashboard.js', '/js/views/items.js', '/js/views/flows.js', '/js/views/pages.js', '/js/views/settings.js', '/js/views/ask.js', '/js/views/help.js', '/js/views/tasks.js', '/js/views/jobs.js', '/js/guide.js',
   '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png', '/fonts/inter-latin-400-normal.woff2', '/fonts/inter-latin-600-normal.woff2', '/fonts/marcellus-latin-400-normal.woff2'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });

@@ -1,6 +1,6 @@
 # Publishes a release when a version tag (v0.9.0, v0.9.1-rc.1 …) arrives - usually through the
 # Gitea → GitHub push mirror. Nothing is uploaded by hand:
-#   1. tests + privacy check + package check
+#   1. tests + privacy check + package check + release check (version, badge, CHANGELOG, Roadmap…)
 #   2. npm package "homelab-atlas"        (npm trusted publishing - no npm token stored here)
 #   3. container image ghcr.io/<owner>/atlas for amd64 + arm64 (uses the built-in GITHUB_TOKEN)
 #   4. a GitHub Release with this version's part of CHANGELOG.md
@@ -34,6 +34,7 @@ jobs:
       - run: npm test
       - run: node scripts/check-personal-data.mjs --history
       - run: node scripts/check-package.mjs
+      - run: node scripts/check-release.mjs
 
   npm:
     needs: check

@@ -12,65 +12,12 @@ A short tour for contributors.
 4. **Secrets live in one place** - `config/secrets.enc`, encrypted - and nowhere else.
 5. **Everything is configurable from the web page**, and every failure explains itself in the
    System log.
-6. **No build step** (v0.1). Node.js ES modules on the server; native ES modules in the browser.
+6. **No build step.** Node.js ES modules on the server; native ES modules in the browser.
 
 ## Layout
 
-```
-server/
-  index.js          start-up order, schedulers, graceful shutdown
-  config.js         environment variables
-  http.js           tiny router, permissions, static files, SSE helper, security headers
-  api/routes.js     every /api endpoint
-  store.js          YAML collections: create / update / remove, audit, git commit, live events
-  state.js          live status and uptime history (kept in memory, saved to config/metrics.json)
-  collectors/       proxmox.js, truenas.js, docker.js (Docker + Portainer), coolify.js, tailscale.js,
-                    cloudflare.js (tunnels + DNS), pihole.js, crowdsec.js, index.js (scheduling, merging, enriching, links)
-  health.js         HTTP/TCP probes, status rules, parent → child "unreachable"
-  checks.js         disk / certificate / backup checks + checks reported by collectors → alerts
-  devices.js        devices seen on the network (Pi-hole), new-device alerts
-  flows.js          workflow runs (reported steps, history, failure alerts) and workflow discovery
-  mcp.js            MCP endpoint (JSON-RPC over HTTP POST) for AI agents
-  agent.js          atlas-agent reports → item, live facts, checks, new-port alerts
-  tasks.js          numbered to-do list (pos-based ordering, insert/move)
-  importer.js       CSV import of items and tasks (preview / apply)
-schemas/            JSON Schema for every data file (npm run validate)
-agent/              atlas-agent.sh + install.sh (Linux), atlas-agent.ps1 + install.ps1 (Windows),
-                    served by Atlas at /agent/… so machines download them from your own server
-  alerts.js         events → rules → channels, quiet hours, repeat limits
-  notify/           ntfy, Telegram, Discord, Slack, Gotify, Pushover, email, webhook, Apprise
-  ai/               providers (Ollama, OpenAI-compatible, Anthropic, Gemini), Ask Atlas, describe queue
-  policy.js         AI-guess reminders and auto-confirm
-  auth.js           users, sessions, roles, API and kiosk tokens
-  secrets.js        AES-256-GCM secret store, passphrase export/import
-  log.js            System log with plain-language hints and secret redaction
-  audit.js          Changes (who changed what), paged
-  git.js            optional commit + push of the data folder
-  widgets.js        weather, prayer times, custom API tile (server-side, so keys stay private)
-  backup.js         backup / restore, Markdown and CSV export
-  demo.js           moving numbers for demo mode
-  agent.js          atlas-agent reports → machines, checks, Docker containers and scheduled jobs, old-key
-                    detection, self-update offer (version + SHA-256 of the served script)
-  activity.js       job steps from scripts (POST /api/activity) → runs → workflows learned from 3 matching runs
-  security.js       what CrowdSec blocks (in memory) + one daily summary event
-  setup.js          one-command setup codes (Proxmox, TrueNAS, one machine, all containers on a host)
-  tasks.js          numbered task list with groups; importer.js reads CSV for items and tasks
-  checks.js         disk, certificate, backup and agent-heartbeat checks
-  flows.js          workflow runs and workflows found automatically (backup jobs, timers/cron, app chains)
-  known-apps.js     well-known self-hosted apps → default category
-  mcp.js            MCP endpoint for AI agents
-  updates.js        "is there a newer Atlas?" (GitHub / Gitea releases)
-  devices.js        devices on the network (from Pi-hole)
-web/
-  index.html, sw.js, manifest.webmanifest
-  css/app.css       themes (fog, cream, lavender, dark) and components
-  js/app.js         login/setup, frame, hash router, live updates
-  js/views/         map, dashboard (+ kiosk), flows, pages, settings, ask, items, tasks, help
-agent/              atlas-agent (bash + PowerShell), install scripts, setup-proxmox / setup-truenas / setup-agent / setup-lxcs
-examples/demo-data/ the made-up "Demo Lab" (made by scripts/make-demo-data.mjs)
-test/               node:test suite with fake Proxmox, Portainer, TrueNAS, Tailscale, Cloudflare, Coolify,
-                    Pi-hole, CrowdSec and app servers; e2e.mjs drives a real Atlas over HTTP (npm run test:e2e)
-```
+What every folder and file is for, and which files to open for a given change:
+**[where-is-what.md](where-is-what.md)**.
 
 ## Data model
 
@@ -99,8 +46,11 @@ Main collections (all in `data/`):
 - **sources**, **notify-channels**, **notify-rules**, **ai-providers** - settings only; their keys
   are referenced as `source:<id>:<key>` etc. in the secret store.
 - **ignored** - rejected findings.
-- **tasks** - the to-do list: `title`, `status` (todo / doing / blocked / done), `owner`, `due`,
-  `node_ids`, `notes`, `pos` (order; the shown number is the position in the sorted list).
+- **tasks** - the to-do list: `title`, `status` (todo / doing / blocked / done), `group`, `owner`,
+  `due`, `node_ids`, `notes`, `source`, `blocked_by` (task IDs, never a loop), `checked_at`, `pos`
+  (order; the shown number is the position in the sorted list and is the only priority). The list
+  also works out `waiting_for`, `ready` and `stale` (an item it is about changed after the task was
+  last touched) - these are not stored.
 
 ## Merge rules for scans
 
@@ -154,5 +104,5 @@ transport without server-sent events). It supports `initialize`, `ping`, `tools/
 
 ## Why no framework (yet)
 
-v0.1 is deliberately small so anyone can read it in an afternoon and run it with only Node.js.
+Atlas is deliberately small so anyone can read it in an afternoon and run it with only Node.js.
 If the web app grows, moving the views to a component framework with a build step is on the table.

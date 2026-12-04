@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 0.8.2" src="https://img.shields.io/badge/version-0.8.2-0F5560">
+  <img alt="Version 0.9.1" src="https://img.shields.io/badge/version-0.9.1-0F5560">
   <img alt="Licence AGPL-3.0" src="https://img.shields.io/badge/licence-AGPL--3.0-0F5560">
   <img alt="Node 22" src="https://img.shields.io/badge/node-%E2%89%A522.19-0F5560">
   <img alt="Docker" src="https://img.shields.io/badge/docker-compose-0F5560">
@@ -30,6 +30,7 @@
    - [C. Docker Compose](#c-docker-compose)
    - [D. Any Debian / Ubuntu machine](#d-any-debian--ubuntu-machine-no-docker)
    - [E. Just try it on your PC](#e-just-try-it-on-your-pc-demo)
+   - [F. npm](#f-npm-npx-homelab-atlas)
    - [Update Atlas](#update-atlas) · [Remove Atlas](#remove-atlas) · [Reach Atlas from anywhere (Tailscale)](#reach-atlas-from-anywhere-tailscale) · [Forgot the owner password?](#forgot-the-owner-password)
 3. [First setup](#first-setup)
 4. [Connect your systems](#connect-your-systems)
@@ -58,6 +59,7 @@
 | | |
 |---|---|
 | 🗺️ **Map that draws itself** | Reads **Proxmox VE, TrueNAS, Docker, Portainer, Coolify, Tailscale, Cloudflare (tunnels and DNS), Pi-hole and CrowdSec** with **read-only** keys and places every host, VM, LXC container, Docker container, app, pool and share on the map. The same thing seen by two systems (a Proxmox guest that is also in Tailscale) stays **one** item with both sets of details. Well-known apps (Jellyfin, the *arr apps, Pi-hole, Immich, Ollama, Coolify…) **sort themselves** into the right group. Two views: **Groups** (by category; long container lists fold away) and **Topology** (lines for public paths, inside-the-server traffic, storage each guest uses, VPN and GPU passthrough). |
+| 🚀 **Setup guide** | On a fresh install a short guide points at each button to click, says what to fill in or where to paste, and moves on by itself when a step is done - 7 steps from an empty map to alerts on your phone. |
 | ⚡ **One-command setup** | Like Pulse: Atlas gives you **one command** to paste in the Proxmox or TrueNAS Shell. It makes a **read-only** user and key there and sends them back - no copying token IDs. Another command puts the atlas-agent in **one machine** or in **every container on a Proxmox host** at once. |
 | ✅ **You stay in charge** | Anything found automatically shows an **AI GUESS** badge until you confirm, edit or reject it. Do nothing and it is confirmed after 14 days (reminder on day 7). Fields you edit by hand are never overwritten by a later scan. |
 | 💓 **Health Checks** | Checks every app every minute (HTTP or TCP). Shows **up / slow / down / unreachable / stopped on purpose**. If a host is down, the things inside it show "unreachable" instead of flooding you with alerts. Planned downtime windows stay quiet. |
@@ -65,13 +67,14 @@
 | 📶 **Devices on your network** | From Pi-hole: every phone, TV and plug on your network, with a message when a device Atlas has never seen shows up. Add the ones that matter to the map with one click. |
 | 🖥️ **atlas-agent** | A small script for machines with no API - a VM, an LXC, a Windows PC, a Raspberry Pi. Every minute it reports CPU, memory, disks, failed services, updates, who is logged in and which ports are open - and each **Docker container becomes its own item** on the map with its port. It also lists the machine's **scheduled jobs** (systemd timers, cron, Windows Task Scheduler) and warns when one failed - the **Scheduled Jobs** page shows them all: what, when (in plain words), where and what they reach. It only reports. Agents can **update themselves** when you allow it (checked against a checksum), and Atlas lists machines that still use an old key after a reinstall. |
 | 🛡️ **Network & Security** | One page with everything reachable from the internet - tunnels and DNS names pointing at your home - (and whether a login page is in front), open ports on your machines, who is logged in to Atlas and to your machines, devices on the network, addresses **CrowdSec** blocks, and security events. |
-| ✔️ **Tasks** | A numbered to-do list next to the map, with **groups** and people. Tasks point at the items they are about, done tasks stay in their place, and adding one at a number pushes the rest down. Rename or remove a group on every task at once. AI agents can read and update it over MCP. |
+| ✔️ **Tasks** | A numbered to-do list next to the map - **the number is the priority**, moved up or down with ↑ ↓, drag and drop or *Move to number*. **Groups**, people, **search** over titles and notes, a **source** link, tasks that **wait for** other tasks, and a **Check this task** note when an item a task is about changed after the task was written. **Export** to Markdown or CSV. AI agents can search, add, move and tick tasks over MCP. |
 | 📥 **Bring what you have** | Import your inventory sheet (items) and your to-do sheet (tasks) from CSV - with a preview first. Check hand-edited YAML files with `npm run validate`. |
 | 🔔 **Alerts anywhere** | ntfy, Telegram, Discord, Slack, Gotify, Pushover, email, any webhook, or Apprise (100+ services). Rules for what goes where, quiet hours, and no repeats. |
 | ▶️ **Workflows** | Draw how work moves through your homelab ("someone streams a movie", "nightly backup") and replay it step by step on the map. Your scripts report each step, so every workflow keeps a **run history** and a failed run sends an alert. Atlas also **suggests workflows** it can see (Proxmox backup jobs, **timers and cron jobs** on your machines, Coolify deploys, Watchtower updates, and common app chains like *Request a movie*: Seerr → Radarr → qBittorrent → Jellyfin) and **learns** new ones: when a script reports the same steps three times, the workflow is suggested already filled in. |
-| 💬 **Ask Atlas** | Optional AI chat that knows your map: *"What is reachable from the internet?"*, *"Add my Minecraft server, CT 150, port 25565"*. Works with Ollama (fully local), any OpenAI-compatible server, Anthropic or Gemini. It only **suggests** - nothing is saved until you press **Apply**. |
+| 💬 **Ask Atlas** | Optional AI chat that knows your map: *"What is reachable from the internet?"*, *"Add my Minecraft server, CT 150, port 25565"*. Works with Ollama (fully local), any OpenAI-compatible server, Anthropic or Gemini. It only **suggests** - nothing is saved until you press **Apply**. Minimize it while it thinks; the button says when the answer is ready. |
 | 🤖 **MCP for AI agents** | Claude, Open WebUI or your own agent can read the live map over **MCP** - search items, see what is down, list alerts and workflows, report workflow steps. With a *propose* token an agent can suggest new items, which wait as AI guesses until you confirm them. |
 | 📊 **Dashboards** | PC and wall-tablet dashboards with widgets: homelab status, services, clock & weather, prayer times, storage, server load, uptime bars, AI guesses, recent changes, notes, app links, ready-made **app tiles** (Jellyfin now playing, Immich library, Home Assistant sensors, Mealie meals, Grocy shopping list, Sonarr/Radarr downloads) and a **custom API tile** for any other app. Widgets of an app that is down stay in place and say so. |
+| 📦 **Install it your way** | One command in Proxmox, a ready-made container image (`ghcr.io/half-freeze/atlas`, PC and ARM), `npx homelab-atlas`, or any Debian / Ubuntu machine. |
 | 📱 **Installs like an app** | A PWA: add it to the home screen on PC, iPad, Android or iPhone. Kiosk mode for wall tablets with page rotation, night dimming and a lite mode for older tablets. |
 | ⚙️ **Everything in Settings** | Sources, agents, alerts, AI, health checks, users and tokens, data and git, backup and restore, a **System Log** with plain-language hints, and **Settings → System** with your version and whether a newer one is out. **Changes** lists who changed what. A searchable **Help** page answers by problem ("widget wants a key", "backup alert"…), with pictures of the screen it talks about. **Update now** installs a new version with one click. No config files to edit. |
 | 🗂️ **Plain files** | Your map is plain YAML files (no database server). Optional: every change saved as a git commit to your own private repo. Export to Markdown or CSV any time. |
@@ -164,8 +167,8 @@ It must be able to reach your Proxmox / Docker / apps over the network.
 **Want to see it first?** Every way can start in **demo mode** - a made-up homelab with moving
 numbers, nothing sent anywhere and nothing saved to your real data. Instructions are in each section.
 
-> Wherever you see `<repo address>`, use the address of this repository
-> (the green **Code** button on GitHub, or the **HTTPS** box on Gitea).
+> The commands below download Atlas from GitHub (`https://github.com/half-freeze/atlas.git`).
+> If you keep your own copy (a fork, or your own Gitea), put its address there instead.
 
 ---
 
@@ -177,11 +180,11 @@ A script makes a new Debian 12 container, installs Atlas inside it as a normal s
 1. Open the Proxmox web page and log in.
 2. In the left tree click your **node** (the computer name, under *Datacenter*).
 3. Click **>_ Shell** (in the middle menu). A black terminal opens.
-4. Copy and paste these lines one at a time (right-click → **Paste**, then **Enter**):
+4. Copy and paste these lines one at a time (click in the black window, **Ctrl+Shift+V**, then **Enter**):
 
    ```bash
    apt update && apt install -y git
-   git clone <repo address> /root/atlas
+   git clone https://github.com/half-freeze/atlas.git /root/atlas
    cd /root/atlas
    bash scripts/proxmox-lxc.sh
    ```
@@ -262,7 +265,7 @@ Same result as A, but you do each step yourself.
 
    ```bash
    apt update && apt install -y git
-   git clone <repo address> /root/atlas
+   git clone https://github.com/half-freeze/atlas.git /root/atlas
    cd /root/atlas
    bash scripts/install.sh
    ```
@@ -327,7 +330,7 @@ Without compose, one line does the same:
 docker run -d --name atlas --restart unless-stopped -p 127.0.0.1:8080:8080 -v ./data:/data -v ./config:/config ghcr.io/half-freeze/atlas:latest
 ```
 
-Want to build it from the code yourself? `git clone <repo address> atlas && cd atlas`, open
+Want to build it from the code yourself? `git clone https://github.com/half-freeze/atlas.git atlas && cd atlas`, open
 `docker-compose.yml`, put a `#` in front of the `image:` line, remove the `#` in front of `build: .`,
 then `docker compose up -d --build`.
 `docker compose ps` should show `Up … (healthy)` after about 30 seconds.
@@ -372,7 +375,7 @@ On a VM, a Raspberry Pi (64-bit OS) or a container you already have, as root:
 
 ```bash
 apt update && apt install -y git
-git clone <repo address> /root/atlas
+git clone https://github.com/half-freeze/atlas.git /root/atlas
 cd /root/atlas
 bash scripts/install.sh
 ```
@@ -387,7 +390,7 @@ run it again to update.
 Needs [Node.js](https://nodejs.org) 22.19 or newer (Windows, macOS or Linux).
 
 ```bash
-git clone <repo address> atlas
+git clone https://github.com/half-freeze/atlas.git atlas
 cd atlas
 npm install
 npm run demo
@@ -420,9 +423,9 @@ This is handy on a PC you already use. For a server that runs day and night, A, 
 ### Update Atlas
 
 Your map, keys, users and settings are always kept. **Settings → System** shows which version you
-have and whether a newer one is out - fill in **Where Atlas is installed from** (your GitHub or Gitea
-repository, e.g. `https://github.com/OWNER/atlas`) → **Save** → **Check now**. When a newer version
-exists, the top-left says **… available** in orange.
+have and whether a newer one is out. **Where Atlas is installed from** is already filled in
+(`https://github.com/half-freeze/atlas`, or the address you cloned from); change it only if you keep
+your own copy. When a newer version exists, the top-left says **… available** in orange.
 
 **The easy way: the Update now button** (installs A, B and D - anything set up with `install.sh`).
 **Settings → System → Update now**. Atlas downloads the new version from your repository, installs it,
@@ -430,24 +433,27 @@ restarts, and the page reloads by itself (1-3 minutes).
 
 ![Update now in Settings → System](docs/screenshots/settings-system.png)
 
-**The first time, run one command** (the button appears after it). Settings → System shows it
-already filled in for your repository, with a **copy button**. It looks like this:
+Installed with the Proxmox script (A) from 0.9.1 on, the button works straight away. **Installed
+earlier, or with `install.sh` (B / D)?** Run one command once (the button appears after it).
+Settings → System shows it already filled in, with a **copy button**. It looks like this:
 
 ```bash
 # From the Proxmox host Shell (Proxmox → click your node → >_ Shell), for container 112:
-pct exec 112 -- bash -c "curl -fsSL https://raw.githubusercontent.com/OWNER/atlas/main/scripts/update.sh | bash -s -- https://github.com/OWNER/atlas"
+pct exec 112 -- bash -c "curl -fsSL https://raw.githubusercontent.com/half-freeze/atlas/main/scripts/update.sh | bash -s -- https://github.com/half-freeze/atlas"
 
 # Or inside the Atlas machine as root (Proxmox: click the container → Console; a VM: SSH):
-curl -fsSL https://raw.githubusercontent.com/OWNER/atlas/main/scripts/update.sh | bash -s -- https://github.com/OWNER/atlas
+curl -fsSL https://raw.githubusercontent.com/half-freeze/atlas/main/scripts/update.sh | bash -s -- https://github.com/half-freeze/atlas
 ```
+
+(Change `112` to your Atlas container's number - Proxmox shows it in the left tree.)
 
 It needs the repository to be **public** (GitHub, Gitea or Forgejo) and to have version tags
 (`v0.8.1`…). It also installs the command `atlas-update`: type it in the Atlas machine any time
-(`atlas-update 0.8.1` for a chosen version, `pct exec 112 -- /usr/local/bin/atlas-update` from the Proxmox host).
+(`atlas-update 0.9.1` for a chosen version, `pct exec 112 -- /usr/local/bin/atlas-update` from the Proxmox host).
 
 How it stays safe: Atlas runs as a normal user and cannot install anything itself. The button only
 leaves a small request with the **version**; a root service (`atlas-update.path`) picks it up and
-downloads from the repository that **you** chose with the first command (kept in
+downloads from the repository chosen when it was installed (kept in
 `/etc/atlas/update-source`, which only root can change).
 
 | Installed with | Other ways to update |
@@ -1220,6 +1226,9 @@ for that part (it switches itself off after an hour).
 | `401` / `403` on a source | Wrong key, or the key has no permission | Make the token again; check the PVEAuditor permission on path `/` |
 | `ECONNREFUSED` | Nothing listening at that address/port | Check the port; is the app running? |
 | `ENOTFOUND` | The name can't be found | Use the IP address instead |
+| **DNS lookup failed** (`EAI_AGAIN`) | The Atlas machine could not look up a name for a moment | Usually clears on the next scan. If it repeats: Proxmox → the Atlas container → **DNS**, and check your DNS server (e.g. Pi-hole) is up |
+| `git clone` says *No such file or directory* | An old copy of these instructions had a placeholder in angle brackets instead of the address | Use `git clone https://github.com/half-freeze/atlas.git /root/atlas` |
+| No **Update now** button in Settings → System | Installed before 0.9.1, or with `install.sh` | Run the one command shown there once (see [Update Atlas](#update-atlas)) |
 | `certificate` error | Self-signed HTTPS certificate | Untick **Verify HTTPS certificate** on that source |
 | `timeout` | Firewall or wrong network | Can the Atlas machine reach that address? |
 | Everything "unreachable" | The host above them is down | Look at the host first |
@@ -1260,8 +1269,10 @@ settings. Put them in **`/etc/atlas/atlas.env`** (installed with A, B or D - the
 | `ATLAS_SECRET_KEY` | *(made for you)* | 64 hex characters; encrypts saved keys |
 | `ATLAS_TRUST_PROXY` | `0` | `1` when behind a reverse proxy |
 | `ATLAS_PUBLIC_URL` | - | The address other machines use to reach Atlas, e.g. `http://192.0.2.20:8080`; fills in the one-command setup |
-| `ATLAS_SOURCE_URL` | - | Your copy of the source code, e.g. `https://github.com/you/atlas` (linked under Help; also where Settings → System looks for new versions unless you set another address there) |
+| `ATLAS_SOURCE_URL` | `https://github.com/half-freeze/atlas` | The source code (linked under Help; also where Settings → System looks for new versions unless you set another address there) |
 | `ATLAS_DEMO_DIR` | `./.demo` | Where demo mode keeps its throw-away data |
+| `ATLAS_HOME` | `~/.homelab-atlas` (npm installs only) | Folder for `data`, `config` and `.demo` when installed with npm |
+| `ATLAS_UPDATE_SOURCE` | the address the code was cloned from | Only for `proxmox-lxc.sh` / `install.sh`: where **Update now** downloads from (locked in `/etc/atlas/update-source`) |
 
 ### API
 
@@ -1271,6 +1282,8 @@ Everything the web page does goes through a JSON API under `/api`. Make a token 
 ```bash
 curl -H "Authorization: Bearer $ATLAS_TOKEN" http://localhost:8080/api/state
 curl -H "Authorization: Bearer $ATLAS_TOKEN" http://localhost:8080/api/export/map.md
+curl -H "Authorization: Bearer $ATLAS_TOKEN" "http://localhost:8080/api/tasks?q=truenas"   # search tasks
+curl -H "Authorization: Bearer $ATLAS_TOKEN" http://localhost:8080/api/tasks/export.md      # or export.csv
 ```
 
 Health check for Docker or monitoring: `GET /healthz` → `{"ok":true}`.
@@ -1306,9 +1319,14 @@ update check, searchable Help, paged Changes and Alerts, clearer app tiles.
 container of a Proxmox host at once, agent updates and clean reinstalls, old-key detection, task
 groups, ports from TrueNAS apps, end-to-end test (`npm run test:e2e`).
 
-**0.8 - learns by itself (this release):** TrueNAS one-command setup, scheduled jobs (timers, cron,
+**0.8 - learns by itself:** TrueNAS one-command setup, scheduled jobs (timers, cron,
 Task Scheduler) as checks and workflows, workflows learned from repeated runs, agents that update
 themselves, CrowdSec, Cloudflare DNS names as public doors.
+
+**0.9 - a setup guide, Tasks that remember why, ready-made packages (this release):** a guide that
+points at each button on a fresh install, task search, *must be done first*, *check this task*,
+source links and export, the npm package and the container image published with every release,
+Ask Atlas that can be minimized, network errors in plain words.
 
 **Next:**
 
@@ -1336,7 +1354,12 @@ npm test              # unit tests, with fake Proxmox, Portainer, TrueNAS, Pi-ho
 npm run test:e2e      # starts Atlas for real next to fake systems and drives it like the web page
 npm run check:privacy # make sure no private IPs, names or keys slipped in
 npm run validate -- examples/demo-data   # check data files against schemas/
+npm run check:release # version, badge, CHANGELOG, Roadmap and pictures all match
 ```
+
+New here? **[docs/where-is-what.md](docs/where-is-what.md)** says what every file is for and which
+ones to open for a given change. **[docs/RELEASING.md](docs/RELEASING.md)** is the checklist of what
+to update for every version - the README, Help, screenshots and CHANGELOG included.
 
 Want Atlas to read another system? **[docs/collectors.md](docs/collectors.md)** shows how to
 write a source (collector) in one small file, with a test.

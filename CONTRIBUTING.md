@@ -19,8 +19,29 @@ npm test            # tests (fake Proxmox and Portainer, no real servers needed)
 npm run check:privacy
 ```
 
-v0.1 has no build step: the server is plain Node.js (ES modules) and the web app is plain
+There is no build step: the server is plain Node.js (ES modules) and the web app is plain
 JavaScript modules in `web/js`. Edit a file and refresh the browser.
+
+## Find your way around
+
+- **[docs/where-is-what.md](docs/where-is-what.md)** - what every folder and file is for, and an
+  *"I want to… → open these files"* table.
+- **[docs/architecture.md](docs/architecture.md)** - how the parts work together.
+- **[docs/collectors.md](docs/collectors.md)** - how to add a new source.
+
+## Before you open a pull request
+
+Go through **[docs/RELEASING.md](docs/RELEASING.md) → section 2**: if your change adds or changes
+something people will see, the README, Help, screenshots and CHANGELOG must say so in the same pull
+request. Then run:
+
+```bash
+npm test
+npm run check:privacy
+npm run check:release
+```
+
+The person who makes the release follows the whole of [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Style
 
