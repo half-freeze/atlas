@@ -4,10 +4,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import os from 'node:os';
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const env = process.env;
+// Installed with npm (npx / npm -g): the program folder is replaced on every update, so the map and
+// keys live in the user's home folder instead (~/.homelab-atlas). ATLAS_HOME changes that folder.
+export const fromNpm = root.split(path.sep).includes('node_modules');
+const home = env.ATLAS_HOME || (fromNpm ? path.join(os.homedir(), '.homelab-atlas') : root);
 const demo = env.ATLAS_DEMO === '1' || env.ATLAS_DEMO === 'true' || process.argv.includes('--demo');
-const demoDir = env.ATLAS_DEMO_DIR || path.join(root, '.demo');
+const demoDir = env.ATLAS_DEMO_DIR || path.join(home, '.demo');
 
 export const config = {
   root,
@@ -18,8 +24,8 @@ export const config = {
   port: Number(env.ATLAS_PORT || 8080),
   // data/: your homelab map (YAML, can be a private git repo). config/: secrets, logs, sessions, metrics.
   // Demo mode always uses its own throw-away folder, so it can never mix with your real data.
-  dataDir: path.resolve(demo ? path.join(demoDir, 'data') : env.ATLAS_DATA_DIR || path.join(root, 'data')),
-  configDir: path.resolve(demo ? path.join(demoDir, 'config') : env.ATLAS_CONFIG_DIR || path.join(root, 'config')),
+  dataDir: path.resolve(demo ? path.join(demoDir, 'data') : env.ATLAS_DATA_DIR || path.join(home, 'data')),
+  configDir: path.resolve(demo ? path.join(demoDir, 'config') : env.ATLAS_CONFIG_DIR || path.join(home, 'config')),
   webDir: path.join(root, 'web'),
   demoDataDir: path.join(root, 'examples', 'demo-data'),
   secretKey: env.ATLAS_SECRET_KEY || '',

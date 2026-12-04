@@ -120,6 +120,9 @@ export function startDemo() {
   for (const n of store.filter('nodes', x => x.confirmed === false)) store.update('nodes', n.id, { added_on: threeDays, reminded: false }, 'system:demo', 'demo reset', { silent: true });
   for (const c of store.filter('categories', x => x.confirmed === false)) store.update('categories', c.id, { added_on: threeDays, reminded: false }, 'system:demo', 'demo reset', { silent: true });
   for (const f of store.filter('flows', x => x.confirmed === false)) store.update('flows', f.id, { added_on: threeDays, reminded: false }, 'system:demo', 'demo reset', { silent: true });
+  // One task flagged "check this task": the Windows VM changed after its task was last touched.
+  const win = store.get('nodes', 'windows-vm');
+  if (win && store.get('tasks', 'task-demo6')) store.update('nodes', win.id, { fields: { ...(win.fields || {}), os_version: 'Windows 11 24H2' } }, 'system:proxmox', 'changed in Proxmox');
   // History for uptime bars and graphs.
   for (const n of store.all('nodes')) {
     const stopped = n.expected_state === 'stopped' || n.access === 'off';

@@ -2,11 +2,13 @@
 # Start:   docker compose up -d
 # Open:    http://localhost:8080  (first visit asks you to create the owner account)
 # Demo:    set ATLAS_DEMO=1 in .env to try it with a made-up homelab (nothing is saved to ./data)
+# Update:  docker compose pull && docker compose up -d   (or let Watchtower do it)
 
 services:
   atlas:
-    build: .
-    image: homelab-atlas:latest
+    image: ghcr.io/half-freeze/atlas:latest
+    # To build from this folder instead of downloading the image, use the next line in place of "image":
+    # build: .
     container_name: atlas
     restart: unless-stopped
     ports:

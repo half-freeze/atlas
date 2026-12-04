@@ -9,7 +9,7 @@ import { getLive } from './state.js';
 import { activeAlerts } from './alerts.js';
 import { listDevices } from './devices.js';
 import { flowRuns, recordFlowEvent } from './flows.js';
-import { listTasks, createTask, updateTask } from './tasks.js';
+import { listTasks, createTask, updateTask, moveTask, resolveTask, searchTasks, exportTasks } from './tasks.js';
 import { newId, now, slug } from './util.js';
 import { logger } from './log.js';
 
@@ -84,25 +84,30 @@ const TOOLS = [
       const f = store.get('flows', a.workflow_id); if (!f) throw new Error(`No workflow "${a.workflow_id}"`);
       return recordFlowEvent(f, { step: a.step, status: a.status, message: a.message }, user.actor);
     } },
-  { name: 'list_tasks', perm: 'read', description: 'The numbered to-do list (Tasks). status: todo, doing, blocked, done. Done tasks stay in their place.',
-    inputSchema: { type: 'object', properties: { status: { type: 'string', description: 'only this status, or "open" for everything not done' }, item: { type: 'string', description: 'only tasks about this item ID' } } },
+  { name: 'list_tasks', perm: 'read', description: 'The numbered to-do list (Tasks). The number IS the priority: 1 = do first. status: todo, doing, blocked, done (done tasks keep their place). Use "query" to SEARCH titles, notes, source, group and who before adding a task, so you do not add a duplicate. Each task shows waiting_for (open tasks it must wait for), ready (everything it waits for is done) and stale (items it is about that changed since the task was last touched - check the task is still right). Notes are given in full.',
+    inputSchema: { type: 'object', properties: { query: { type: 'string', description: 'words to search for; every word must match (any order, any case)' }, status: { type: 'string', description: 'only this status, or "open" for everything not done' }, group: { type: 'string', description: 'only this group' }, item: { type: 'string', description: 'only tasks about this item ID' }, stale_only: { type: 'boolean', description: 'only tasks flagged stale' } } },
     run(a) {
-      const t = listTasks().filter(x => (!a.status || (a.status === 'open' ? x.status !== 'done' : x.status === a.status)) && (!a.item || (x.node_ids || []).includes(a.item)));
-      return { count: t.length, tasks: t.map(x => ({ id: x.id, number: x.number, title: x.title, status: x.status, owner: x.owner || null, due: x.due, items: x.node_ids, notes: x.notes || '' })) };
+      const t = searchTasks(a.query).filter(x => (!a.status || (a.status === 'open' ? x.status !== 'done' : x.status === a.status)) && (!a.item || (x.node_ids || []).includes(a.item)) && (!a.group || (x.group || '').toLowerCase() === String(a.group).toLowerCase()) && (!a.stale_only || x.stale.length));
+      const num = (id) => listTasks().find(y => y.id === id)?.number;
+      return { count: t.length, tasks: t.map(x => ({ id: x.id, number: x.number, title: x.title, status: x.status, group: x.group || null, owner: x.owner || null, due: x.due, items: x.node_ids, source: x.source || null, blocked_by: (x.blocked_by || []).map(num), waiting_for: x.waiting_for.map(w => w.number), ready: x.ready, stale: x.stale, notes: x.notes || '' })) };
     } },
-  { name: 'add_task', perm: 'propose', description: 'Add a task to the to-do list. Use "number" to put it at a position (the tasks below move down by one); leave it out to add at the end.',
-    inputSchema: { type: 'object', properties: { title: { type: 'string' }, group: { type: 'string', description: 'optional group, e.g. Proxmox or Media' }, number: { type: 'number' }, status: { type: 'string', enum: ['todo', 'doing', 'blocked', 'done'] }, owner: { type: 'string' }, due: { type: 'string', description: 'YYYY-MM-DD' }, items: { type: 'array', items: { type: 'string' }, description: 'item IDs it is about' }, notes: { type: 'string' } }, required: ['title'] },
+  { name: 'add_task', perm: 'propose', description: 'Add a task to the to-do list. Search with list_tasks (query) first. Use "number" to put it at a position (the tasks below move down by one); leave it out to add at the end. Put the link or doc path in "source" - point at the document, do not copy it into notes. "blocked_by": numbers of tasks that must be done first.',
+    inputSchema: { type: 'object', properties: { title: { type: 'string' }, group: { type: 'string', description: 'optional group, e.g. Proxmox or Media' }, number: { type: 'number' }, status: { type: 'string', enum: ['todo', 'doing', 'blocked', 'done'] }, owner: { type: 'string' }, due: { type: 'string', description: 'YYYY-MM-DD' }, items: { type: 'array', items: { type: 'string' }, description: 'item IDs it is about' }, source: { type: 'string', description: 'doc path, issue or PR link' }, blocked_by: { type: 'array', items: { type: ['number', 'string'] }, description: 'task numbers (or IDs) that must be done first' }, notes: { type: 'string' } }, required: ['title'] },
     run(a, user) { const t = createTask({ ...a, node_ids: a.items, insert_at: a.number }, user.actor, 'added over MCP'); return listTasks().find(x => x.id === t.id); } },
-  { name: 'update_task', perm: 'propose', description: 'Change a task: tick it done, change its status, title, owner, due date, notes, or move it to another number.',
-    inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'task ID, or its current number' }, title: { type: 'string' }, group: { type: 'string' }, status: { type: 'string', enum: ['todo', 'doing', 'blocked', 'done'] }, owner: { type: 'string' }, due: { type: 'string' }, notes: { type: 'string' }, move_to: { type: 'number' }, items: { type: 'array', items: { type: 'string' } } }, required: ['id'] },
+  { name: 'update_task', perm: 'propose', description: 'Change a task: tick it done, change its status, title, owner, due date, notes, source, blocked_by (replaces the list; [] clears it), items, or move it to another number. "checked": true clears the stale flag after you checked the task is still right.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'task ID, or its current number' }, title: { type: 'string' }, group: { type: 'string' }, status: { type: 'string', enum: ['todo', 'doing', 'blocked', 'done'] }, owner: { type: 'string' }, due: { type: 'string' }, notes: { type: 'string' }, source: { type: 'string' }, blocked_by: { type: 'array', items: { type: ['number', 'string'] } }, move_to: { type: 'number' }, checked: { type: 'boolean' }, items: { type: 'array', items: { type: 'string' } } }, required: ['id'] },
     run(a, user) {
-      const list = listTasks();
-      const t = list.find(x => x.id === a.id) || list.find(x => String(x.number) === String(a.id));
-      if (!t) throw new Error(`No task "${a.id}"`);
+      const id = resolveTask(a.id);
       const { id: _id, items, ...rest } = a;
-      updateTask(t.id, { ...rest, ...(items ? { node_ids: items } : {}) }, user.actor);
-      return listTasks().find(x => x.id === t.id);
+      updateTask(id, { ...rest, ...(items ? { node_ids: items } : {}) }, user.actor);
+      return listTasks().find(x => x.id === id);
     } },
+  { name: 'move_task', perm: 'propose', description: 'Move a task to another number, up or down. The number is the priority (there are no priority levels). The tasks in between shift by one.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'task ID, or its current number' }, to: { type: 'number', description: 'the new number, 1 = top' } }, required: ['id', 'to'] },
+    run(a, user) { const id = resolveTask(a.id); moveTask(id, a.to, user.actor); const t = listTasks().find(x => x.id === id); return { id, number: t.number, title: t.title }; } },
+  { name: 'export_tasks', perm: 'read', description: 'The whole task list as Markdown (to read) or CSV (goes back into Atlas with Import CSV), so it can be kept outside Atlas.',
+    inputSchema: { type: 'object', properties: { format: { type: 'string', enum: ['markdown', 'csv'] } } },
+    run(a) { return { format: a.format || 'markdown', text: exportTasks(a.format === 'csv' ? 'csv' : 'md') }; } },
   { name: 'propose_item', perm: 'propose', description: 'Suggest a new item for the map. It is added as an "AI guess" that a person must confirm. Use search_items first to avoid duplicates.',
     inputSchema: { type: 'object', properties: { name: { type: 'string' }, type: { type: 'string', description: 'e.g. lxc, vm, docker, app, device, storage, game-server' }, inside: { type: 'string', description: 'ID of the item it runs inside' }, category: { type: 'string' }, host: { type: 'string' }, port: { type: 'number' }, url: { type: 'string' }, description: { type: 'string' }, access: { type: 'string', enum: ['public', 'vpn', 'lan', 'off'] } }, required: ['name'] },
     run(a, user) {

@@ -1,10 +1,49 @@
 {
   "name": "homelab-atlas",
-  "version": "0.8.2",
+  "version": "0.9.0",
   "description": "A live, interactive map and dashboard of your homelab: every machine, app, disk, network path and automation, kept up to date automatically.",
+  "keywords": [
+    "homelab",
+    "proxmox",
+    "truenas",
+    "docker",
+    "self-hosted",
+    "dashboard",
+    "monitoring",
+    "network-map",
+    "mcp"
+  ],
+  "homepage": "https://github.com/half-freeze/atlas#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/half-freeze/atlas.git"
+  },
+  "bugs": {
+    "url": "https://github.com/half-freeze/atlas/issues"
+  },
   "license": "AGPL-3.0-only",
   "type": "module",
   "main": "server/index.js",
+  "bin": {
+    "homelab-atlas": "bin/homelab-atlas.js"
+  },
+  "files": [
+    "bin/",
+    "server/",
+    "web/",
+    "agent/",
+    "examples/",
+    "schemas/",
+    "scripts/install.sh",
+    "scripts/update.sh",
+    "scripts/proxmox-lxc.sh",
+    "scripts/reset-password.mjs",
+    "scripts/validate-data.mjs",
+    "LICENSE",
+    "README.md",
+    "CHANGELOG.md",
+    "SECURITY.md"
+  ],
   "engines": {
     "node": ">=22.19"
   },
@@ -14,7 +53,8 @@
     "test": "node --test test/*.test.js",
     "check:privacy": "node scripts/check-personal-data.mjs",
     "validate": "node scripts/validate-data.mjs",
-    "test:e2e": "node test/e2e.mjs"
+    "test:e2e": "node test/e2e.mjs",
+    "check:package": "node scripts/check-package.mjs"
   },
   "dependencies": {
     "nodemailer": "^10.6.2",
@@ -24,5 +64,8 @@
   },
   "devDependencies": {
     "ajv": "^8.20.0"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

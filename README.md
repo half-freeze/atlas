@@ -152,6 +152,11 @@ Pick **one** way. All of them give you the same Atlas.
 | [**C. Docker Compose**](#c-docker-compose) | Any Linux machine or VM that has Docker (also Docker inside an LXC) | Docker | ~5 min |
 | [**D. Any Debian/Ubuntu machine, no Docker**](#d-any-debian--ubuntu-machine-no-docker) | A VM, a Raspberry Pi, an existing LXC | Debian 12 / Ubuntu 22.04+ | ~5 min |
 | [**E. Just try it on your PC**](#e-just-try-it-on-your-pc-demo) | A quick look with made-up data | Node.js 22 | 1 min |
+| [**F. npm**](#f-npm-npx-homelab-atlas) | Running it on a PC or Mac you already use, with one command | Node.js 22 | 1 min |
+
+Ready-made packages (no download of the code needed): the container image
+**`ghcr.io/half-freeze/atlas`** (PC/server and Raspberry Pi / ARM) and the npm package **`homelab-atlas`**.
+Both are published automatically for every release.
 
 **How big?** Atlas is small: **1 CPU core, 512 MB-1 GB RAM, 8 GB disk** is plenty.
 It must be able to reach your Proxmox / Docker / apps over the network.
@@ -308,20 +313,30 @@ Proxmox can also back up the whole container: click it → **Backup** → **Back
 Works on any machine with Docker: a VM, a NAS, or Docker inside an LXC container.
 
 ```bash
-git clone <repo address> atlas
-cd atlas
-cp .env.example .env
-docker compose up -d --build
+mkdir atlas && cd atlas
+curl -fsSLO https://raw.githubusercontent.com/half-freeze/atlas/main/docker-compose.yml
+docker compose up -d
 ```
 
-Open **http://localhost:8080** on that machine. The first start takes a minute or two.
+This downloads the ready-made image (`ghcr.io/half-freeze/atlas`, for normal PCs and ARM boards like
+a Raspberry Pi). Open **http://localhost:8080** on that machine.
+
+Without compose, one line does the same:
+
+```bash
+docker run -d --name atlas --restart unless-stopped -p 127.0.0.1:8080:8080 -v ./data:/data -v ./config:/config ghcr.io/half-freeze/atlas:latest
+```
+
+Want to build it from the code yourself? `git clone <repo address> atlas && cd atlas`, open
+`docker-compose.yml`, put a `#` in front of the `image:` line, remove the `#` in front of `build: .`,
+then `docker compose up -d --build`.
 `docker compose ps` should show `Up … (healthy)` after about 30 seconds.
 
 **Open it from other devices.** By default it only answers on the machine itself. Edit
 `docker-compose.yml`, change `"127.0.0.1:8080:8080"` to `"8080:8080"`, and run
 `docker compose up -d` again. (Read [Security](#security) first.)
 
-**Demo mode:** open `.env`, change `ATLAS_DEMO=0` to `ATLAS_DEMO=1`, run `docker compose up -d`.
+**Demo mode:** make a file `.env` next to `docker-compose.yml` with the line `ATLAS_DEMO=1`, run `docker compose up -d`.
 
 Your map is saved in `./data`, keys, users and logs in `./config`.
 
@@ -330,7 +345,7 @@ Your map is saved in `./data`, keys, users and logs in `./config`.
 | Last 50 log lines | `docker compose logs --tail 50` |
 | Restart | `docker compose restart` |
 | Stop | `docker compose down` |
-| Update | `git pull && docker compose up -d --build` |
+| Update | `docker compose pull && docker compose up -d` (or let Watchtower do it) |
 | Back up | `tar czf ~/atlas-backup.tgz data config .env` |
 
 #### Docker inside a Proxmox LXC container
@@ -383,6 +398,25 @@ Open **http://127.0.0.1:8080**. You are logged in automatically. Press **Ctrl+C*
 
 ---
 
+### F. npm (`npx homelab-atlas`)
+
+Needs [Node.js](https://nodejs.org) 22.19 or newer. No download of the code:
+
+```bash
+npx homelab-atlas --demo     # a look with made-up data (nothing is saved)
+npx homelab-atlas            # your own Atlas on http://127.0.0.1:8080
+```
+
+Or install it once: `npm install -g homelab-atlas`, then start it any time with `homelab-atlas`.
+`homelab-atlas --help` lists the options (`--port 9000`, `--lan` to open it from other devices).
+Your map, keys and settings are kept in **`~/.homelab-atlas`** (`ATLAS_HOME` changes the folder), so
+updating never touches them. Update: `npm install -g homelab-atlas@latest`.
+
+This is handy on a PC you already use. For a server that runs day and night, A, B or C is better
+(Atlas starts by itself after a reboot, and **Update now** works).
+
+---
+
 ### Update Atlas
 
 Your map, keys, users and settings are always kept. **Settings → System** shows which version you
@@ -421,6 +455,7 @@ downloads from the repository that **you** chose with the first command (kept in
 | A (its own container), from a folder | In the Proxmox **Shell**, inside the newer atlas folder: `CTID=150 bash scripts/proxmox-lxc.sh update` |
 | B / D (`install.sh`), from a folder | In the machine, inside the newer atlas folder: `bash scripts/install.sh` |
 | C (Docker) | `docker compose pull && docker compose up -d` - or `git pull && docker compose up -d --build` if you build it yourself |
+| F (npm) | `npm install -g homelab-atlas@latest` (with `npx homelab-atlas` you always get the newest) |
 
 Then press **Ctrl+F5** in the browser once. Agents are updated separately, see
 [Update the agent](#update-the-agent).
@@ -494,6 +529,17 @@ the container's own password (`pct exec <CT number> -- passwd root` sets a new o
 ---
 
 ## First setup
+
+**The setup guide does it with you.** After you create the owner account, a small **Setup guide**
+box appears. It opens the right page, points at the button to click (with an orange ring), tells you
+what to type or where to paste, and moves on **by itself** when it sees a step is done - 7 steps:
+name and city → connect Proxmox → agents → check the AI guesses → alerts on your phone → updates →
+done. Every step can be skipped (*I don't use Proxmox*), the **minimize** button puts it away (a *Continue setup*
+button keeps your place), and **Help → Setup guide** starts it again any time.
+
+![The setup guide pointing at the copy button](docs/screenshots/setup-guide.png)
+
+The same steps by hand:
 
 1. **Create the owner account.** The first visit shows *"Welcome! Let's set up the owner
    account."* Type a name and a password (at least 8 characters) → **Create and start**.
@@ -802,6 +848,13 @@ Then click **Run preflight** - it checks the address, the key, lists the models 
 test message. A big local model (e.g. 27B) can take a few minutes to load the first time; Atlas
 waits up to 4 minutes. Then tick **Use AI** at the top → **Save**.
 
+A slow answer? Click the **minimize** button (top right of the chat) to put it away and keep working. The round button
+says **Thinking…** while it waits, then **Answer ready** with a red dot - click it to read the answer.
+
+**AI Guesses** (bottom of the same page) sets what happens to things Atlas finds by itself: after how
+many days they are confirmed automatically, when you get a reminder, and what the AI may suggest.
+This works even with AI turned off.
+
 The chat lives only in the open browser tab: reloading the page starts a new one, and Atlas does
 not store the conversation. In demo mode Ask Atlas gives made-up answers so you can see how it works.
 
@@ -926,10 +979,26 @@ Run **One Linux machine** (or **All containers**) again on them.
 - Tick the box (or pick **Done**) when it's finished. Done tasks **stay in their place**.
 - The tabs at the top count each status - **All**, **Open**, **Doing**, **Blocked** (when there are
   any) and **Done** - click one to see only those.
-- ↑ / ↓ move a task; ✎ edits it (including **Move to number**).
+- **The number is the priority** - 1 = do first. There are no priority levels on purpose: one
+  order, not two. Move a task **up or down** with ↑ / ↓, by **dragging** the ⠿ handle onto another
+  row (desktop), or with ✎ → **Move to number**.
+- **Search** (box at the top) looks in titles, notes, source, group and who - every word you type
+  must match.
+- **Notes are shown in full** (very long ones fold after 6 lines, with *Show all*).
+- **Source** - a doc path, issue or PR link, kept apart from the notes. Point at the document;
+  don't copy it into the task.
+- **Must be done first** (in ✎ Edit) - the tasks this one waits for. The row then says
+  *"Waiting for #12"* (click it to jump there); when they are all done it says **Ready** and offers
+  **Move to To do**. Atlas refuses loops (a task can never end up waiting for itself).
+- **Check this task** - when an item a task is about changes on the map (a new version, a new
+  setting, it vanished) *after* the task was last touched, the row gets an orange note saying what
+  changed. Look, then click **Still right** (or edit the task). Done tasks are never flagged.
+- **Export** → **Markdown** (to read anywhere, Gitea/GitHub show it nicely) or **CSV** (Excel,
+  Google Sheets - and it goes straight back in with **Import CSV**, links between tasks included).
 - Each item's panel on the map shows its open tasks and an **Add task** button.
-- AI agents can use `list_tasks`, `add_task` and `update_task` over [MCP](#connect-an-ai-agent-mcp)
-  - so an assistant can tick off what was done at the end of a session.
+- AI agents can use `list_tasks` (with `query` to **search before adding**, so they don't add
+  duplicates), `add_task`, `update_task`, `move_task` and `export_tasks` over
+  [MCP](#connect-an-ai-agent-mcp) - so an assistant can tick off what was done at the end of a session.
 - The Markdown export (`homelab-map.md`) includes the task list.
 
 ---

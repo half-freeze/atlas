@@ -47,7 +47,12 @@
   status: todo
   owner: me
   due: 2026-12-06
-  notes: Move old videos to the media pool
+  notes: |-
+    Move old videos to the media pool.
+    1. Check which folders are biggest (Immich → Administration → Storage).
+    2. Copy them to the media pool, then check they open.
+    3. Only then delete them from photos-pool.
+  source: docs/storage-PLAN.md
   node_ids:
     - photos-pool
   tags: []
@@ -93,10 +98,27 @@
   owner: me
   due: null
   notes: Waiting for the new domain
+  source: https://git.example.com/me/blog/issues/12
+  blocked_by:
+    - task-demo8
   node_ids:
     - blog
   tags: []
   pos: 70
+  done_at: null
+  created_at: 2026-01-01T09:00:00.000Z
+  created_by: user:demo
+  updated_at: 2026-01-01T09:00:00.000Z
+  updated_by: user:demo
+- id: task-demo8
+  title: Buy the new domain for the blog
+  status: todo
+  owner: me
+  due: null
+  notes: ""
+  node_ids: []
+  tags: []
+  pos: 65
   done_at: null
   created_at: 2026-01-01T09:00:00.000Z
   created_by: user:demo

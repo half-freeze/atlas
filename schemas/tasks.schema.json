@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://homelab-atlas.example/schemas/tasks.schema.json",
   "title": "tasks",
-  "description": "The to-do list (data/tasks.yaml). Order is by pos.",
+  "description": "The to-do list (data/tasks.yaml). Order is by pos: the number is the priority.",
   "type": "array",
   "items": {
     "title": "task",
@@ -49,6 +49,9 @@
           "type": "string"
         }
       },
+      "source": { "type": "string", "maxLength": 500, "description": "Where the facts live: a doc path, issue or PR link. Point at it; do not copy it into notes." },
+      "blocked_by": { "type": "array", "items": { "type": "string" }, "description": "IDs of tasks that must be done first. Never a loop." },
+      "checked_at": { "type": ["string", "null"], "description": "When someone confirmed the task is still right after an item it is about changed (clears the stale flag)." },
       "pos": {
         "type": "number"
       },

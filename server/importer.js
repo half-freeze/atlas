@@ -2,7 +2,7 @@
 // CSV; Google Sheets: File → Download → CSV) and Atlas reads the columns it recognises.
 // Always two steps: a preview of what would change, then "apply".
 import * as store from './store.js';
-import { createTask } from './tasks.js';
+import { createTask, updateTask } from './tasks.js';
 import { newId, now, slug } from './util.js';
 
 /** Small CSV parser: quotes, "" inside quotes, commas / semicolons / tabs, Windows line ends. */
@@ -49,6 +49,8 @@ export function importTasks(csv, { apply = false, actor } = {}) {
     due: col(headers, ['due', 'due date', 'deadline', 'date', 'target']),
     notes: col(headers, ['notes', 'note', 'remarks', 'remark', 'comment', 'details', 'catatan']),
     items: col(headers, ['items', 'item ids', 'nodes', 'related', 'for']),
+    blocked: col(headers, ['blocked by', 'blocked_by', 'after', 'depends on', 'waits for', 'waiting for']),
+    source: col(headers, ['source', 'link', 'doc', 'url', 'issue', 'reference', 'ref']),
   };
   if (!c.title) return { error: `No task column found. Name one column "Task" or "Title". Columns seen: ${headers.join(', ') || 'none'}` };
   let list = rows.map((r, i) => {
@@ -60,13 +62,25 @@ export function importTasks(csv, { apply = false, actor } = {}) {
       title: String(r[c.title] || '').trim(), status: DONE.test(st) ? 'done' : DOING.test(st) ? 'doing' : BLOCKED.test(st) ? 'blocked' : 'todo',
       owner: c.owner ? r[c.owner] : '', group: c.group ? String(r[c.group] || '').trim() : '', due: isoDue, notes: c.notes ? r[c.notes] : '',
       node_ids: c.items ? String(r[c.items] || '').split(/[,;\s]+/).filter(id => store.get('nodes', id)) : [],
+      source: c.source ? String(r[c.source] || '').trim() : '',
+      after: c.blocked ? String(r[c.blocked] || '').split(/[,;\s]+/).map(x => x.replace(/^#/, '')).filter(Boolean) : [],
     };
   }).filter(t => t.title);
   list = list.sort((a, b) => a.order - b.order);
   const existing = new Set(store.all('tasks').map(t => t.title.toLowerCase()));
   const add = list.filter(t => !existing.has(t.title.toLowerCase()));
   const skip = list.length - add.length;
-  if (apply) for (const t of add) createTask(t, actor, 'imported from CSV');
+  if (apply) {
+    // "Blocked by" holds numbers from the sheet's own # column: link them once every task exists.
+    const idByOrder = new Map();
+    const byTitle = new Map(store.all('tasks').map(t => [t.title.toLowerCase(), t.id]));
+    for (const t of list) if (byTitle.has(t.title.toLowerCase())) idByOrder.set(String(t.order), byTitle.get(t.title.toLowerCase()));
+    for (const t of add) { const { after, ...rest } = t; const made = createTask(rest, actor, 'imported from CSV'); idByOrder.set(String(t.order), made.id); }
+    for (const t of add) {
+      const ids = t.after.map(n => idByOrder.get(String(n))).filter(Boolean);
+      if (ids.length) try { updateTask(idByOrder.get(String(t.order)), { blocked_by: ids }, actor); } catch { /* a loop in the sheet: leave that link out */ }
+    }
+  }
   return { columns: c, total: list.length, add: add.length, skip, sample: add.slice(0, 12), applied: apply };
 }
 

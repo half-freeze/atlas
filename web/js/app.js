@@ -11,6 +11,7 @@ import { renderJobs } from './views/jobs.js';
 import { renderAlerts, renderChanges, renderGuesses, renderMore,  renderDevices, renderNetwork } from './views/pages.js';
 import { renderHelp } from './views/help.js';
 import { renderSettings, SECTIONS } from './views/settings.js';
+import { mountGuide } from './guide.js';
 import { mountAsk } from './views/ask.js';
 
 const root = document.getElementById('root');
@@ -96,6 +97,7 @@ function frame() {
   $('#logout')?.addEventListener('click', async () => { await api('/api/logout', { method: 'POST' }); location.hash = ''; boot(); });
   lastDashNav = dashNav();
   mountAsk();
+  mountGuide();
 }
 
 const TITLES = { map: 'Map', dashboard: 'Dashboard', flows: 'Workflows', jobs: 'Scheduled Jobs', alerts: 'Alerts', changes: 'Changes', guesses: 'AI Guesses', devices: 'Devices', tasks: 'Tasks', network: 'Network & Security', settings: 'Settings', more: 'More', help: 'Help' };
@@ -170,7 +172,7 @@ async function boot() {
               if (sig !== lastMapSig) { lastMapSig = sig; const sc = [document.scrollingElement.scrollTop, document.getElementById('page')?.scrollTop || 0]; show(); requestAnimationFrame(() => { document.scrollingElement.scrollTop = sc[0]; const pg = document.getElementById('page'); if (pg) pg.scrollTop = sc[1]; }); }
               updateBadges(); return;
             }
-            if (['map', 'devices', 'network', 'tasks', 'help', 'jobs'].includes(route.name) || document.querySelector('.modal-wrap') || (route.name === 'settings' && ['logs', 'general', 'health', 'notifications', 'ai', 'data', 'guesses', 'system', 'users', 'backup', 'categories', 'dashboards'].includes(route.a))) { updateBadges(); return; }
+            if (['map', 'devices', 'network', 'tasks', 'help', 'jobs'].includes(route.name) || document.querySelector('.modal-wrap') || (route.name === 'settings' && ['logs', 'general', 'health', 'notifications', 'ai', 'data', 'system', 'users', 'backup', 'categories', 'dashboards'].includes(route.a))) { updateBadges(); return; }
             if (route.name === 'dashboard' && isEditing()) return;
             if (route.name === 'kiosk') return renderKiosk.redraw?.();
             updateBadges(); show();

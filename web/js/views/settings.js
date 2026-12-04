@@ -7,7 +7,7 @@ import { categoryForm } from './items.js';
 
 export const SECTIONS = [
   ['general', 'General', 'settings'], ['sources', 'Sources', 'plug'], ['agents', 'Agents', 'cpu'], ['health', 'Health Checks', 'gauge'], ['notifications', 'Notifications', 'bell'],
-  ['ai', 'AI Providers & Models', 'spark'], ['guesses', 'AI Guess Policy', 'star'], ['categories', 'Categories & Types', 'layers'], ['dashboards', 'Dashboards & Widgets', 'grid'],
+  ['ai', 'AI Providers & Models', 'spark'], ['categories', 'Categories & Types', 'layers'], ['dashboards', 'Dashboards & Widgets', 'grid'],
   ['data', 'Data & Git', 'save'], ['users', 'Users & Access', 'user'], ['logs', 'System Log', 'list'], ['backup', 'Backup & Restore', 'download'], ['system', 'System', 'cpu'],
 ];
 
@@ -18,6 +18,7 @@ async function saveSettings(patch) { try { await api('/api/settings', { method: 
 
 export function renderSettings(root, section = '', params = {}) {
   if (!can('settings')) { root.innerHTML = '<div class="empty"><b>Only the owner can change settings</b></div>'; return; }
+  if (section === 'guesses') { location.replace('#/settings/ai'); return; }
   const sec = SECTIONS.find(s => s.at === section || s[0] === section) ? section : '';
   root.innerHTML = `<div style="display:grid;grid-template-columns:${sec ? '220px 1fr' : '1fr'};gap:18px" class="setgrid">
     <nav class="${sec ? 'setnav' : ''}" style="${sec ? '' : 'display:none'}">${SECTIONS.map(([k, l, ic]) => `<a class="btn ghost ${k === sec ? 'on' : ''}" style="width:100%;justify-content:flex-start;margin-bottom:2px" href="#/settings/${k}">${icon(ic, 16)} ${l}${k === 'logs' && S.data.errors_last_hour ? `<span class="pill pub" style="margin-left:auto">${S.data.errors_last_hour}</span>` : ''}</a>`).join('')}</nav>
@@ -28,9 +29,9 @@ export function renderSettings(root, section = '', params = {}) {
     v.innerHTML = `<div class="cards">${SECTIONS.map(([k, l, ic]) => `<a class="card row set-tile" href="#/settings/${k}">${icon(ic, 22)}<div style="min-width:0"><b>${l}</b><div class="mut" style="font-size:12.5px">${DESC[k]}</div></div>${k === 'logs' && S.data.errors_last_hour ? `<span class="pill pub" style="margin-left:auto">${S.data.errors_last_hour} errors</span>` : ''}</a>`).join('')}</div>`;
     return;
   }
-  ({ general, sources, agents, health, notifications, ai, guesses, categories, dashboards, data, users, logs, audit, backup, system })[sec](v, params);
+  ({ general, sources, agents, health, notifications, ai, categories, dashboards, data, users, logs, audit, backup, system })[sec](v, params);
 }
-const DESC = { agents: 'Machines with no API (VMs, Windows PCs, a Pi) report their health', general: 'Name, theme, location, time zone', sources: 'Proxmox, TrueNAS, Docker, Coolify, Tailscale, Cloudflare, Pi-hole…', health: 'How often to check, disks, certificates, backups, quiet windows', notifications: 'ntfy, Telegram, Discord, email, webhooks, Apprise', ai: 'Ollama, OpenAI-compatible, Anthropic, Gemini - or off', guesses: 'What happens to new things found automatically', categories: 'Groups on the map and kinds of things', dashboards: 'Rotation, night mode, kiosk links for tablets', data: 'Data folder, git history, export and import', users: 'Accounts, API tokens, kiosk tokens', logs: 'What happened and what went wrong', audit: 'Who changed what', backup: 'Download or restore everything', system: 'Version, health of Atlas itself, restart' };
+const DESC = { agents: 'Machines with no API (VMs, Windows PCs, a Pi) report their health', general: 'Name, theme, location, time zone', sources: 'Proxmox, TrueNAS, Docker, Coolify, Tailscale, Cloudflare, Pi-hole…', health: 'How often to check, disks, certificates, backups, quiet windows', notifications: 'ntfy, Telegram, Discord, email, webhooks, Apprise', ai: 'Ollama, OpenAI-compatible, Anthropic, Gemini - or off, and what happens to AI guesses', categories: 'Groups on the map and kinds of things', dashboards: 'Rotation, night mode, kiosk links for tablets', data: 'Data folder, git history, export and import', users: 'Accounts, API tokens, kiosk tokens', logs: 'What happened and what went wrong', audit: 'Who changed what', backup: 'Download or restore everything', system: 'Version, health of Atlas itself, restart' };
 const title = (t, d) => `<h2 style="font-size:20px">${t}</h2>${d ? `<p class="mut" style="margin:4px 0 14px">${d}</p>` : ''}`;
 
 // ---------- General ----------
@@ -134,7 +135,7 @@ async function agents(v) {
       return `<div class="card"><div class="row"><h3 class="grow">${esc(m.name)}</h3>${late ? bad(m.last ? 'No report' : 'Never reported') : ok('Reporting')}</div>
       <div class="mut" style="font-size:12.5px">${esc(m.os || '')}${m.version ? ` · agent ${esc(m.version)}${m.outdated ? ` <span class="pill guess">UPDATE ${esc(m.latest)}</span>` : ''}` : ''}</div>
       <div class="mut" style="font-size:12.5px">Last report ${m.last ? ago(m.last) : 'never'} · ${m.ports.length} open port(s) · ${m.users.length} logged in${m.updates?.count ? ` · ${m.updates.count} update(s)` : ''}</div>
-      <div class="row" style="margin-top:8px"><button class="btn sm" data-go="${esc(m.id)}">${icon('eye', 13)} Open on the map</button></div></div>`; }).join('')}</div>` : '<div class="card mut">No machines report yet. Click <b>Add a machine</b>.</div>'}
+      <div class="row" style="margin-top:8px"><button class="btn sm" data-go="${esc(m.id)}">${icon('eye', 13)} Open on the map</button></div></div>`; }).join('')}</div>` : '<div class="card mut">No machines report yet. Click <b>One Linux machine</b> or <b>All containers on a Proxmox host</b> above.</div>'}
     ${r.tokens.length ? `<div class="section-h"><h2>Agent keys</h2></div><div class="card" style="padding:0"><table class="tbl"><tbody>${r.tokens.map(t => `<tr><td><b>${esc(t.name)}</b><div class="mut" style="font-size:12px">last used ${t.last_used ? ago(t.last_used) : 'never'}</div></td><td class="tacts"><button class="btn sm danger" data-arev="${esc(t.id)}">${icon('trash', 13)} Revoke</button></td></tr>`).join('')}</tbody></table></div>
     <p class="mut" style="font-size:12.5px">Revoking a key stops that machine's reports. The machine stays on the map.</p>` : ''}`;
   v.onclick = async (e) => {
@@ -324,6 +325,7 @@ function ai(v) {
     ${ps.length ? `<div class="cards">${ps.map(p => `<div class="card"><div class="row"><h3 class="grow">${esc(p.name)}</h3>${ok('Configured')}${p.local ? '<span class="pill">LOCAL</span>' : '<span class="pill pub">CLOUD</span>'}</div><div class="mut mono" style="font-size:12px">${esc(p.kind)} · ${esc(p.model)}${p.base_url ? ` · ${esc(p.base_url)}` : ''}</div>
       ${a.local_only !== false && !p.local ? `<div class="hint">${icon('info')} Not used while "Local only" is on.</div>` : ''}
       <div class="row" style="margin-top:10px"><button class="btn sm" data-pre="${esc(p.id)}">${icon('play', 13)} Run preflight</button><button class="btn sm" data-pedit="${esc(p.id)}">${icon('edit', 13)} Edit</button><button class="btn sm danger" data-pdel="${esc(p.id)}">${icon('trash', 13)}</button></div><div data-pres="${esc(p.id)}"></div></div>`).join('')}</div>` : '<div class="empty"><b>No AI provider</b>Add Ollama (free, runs on your own machine) or any other provider.</div>'}`;
+  v.insertAdjacentHTML('beforeend', '<div id="gpsec"></div>'); guesses(v.querySelector('#gpsec'));
   v.querySelector('#af').onsubmit = (e) => { e.preventDefault(); const f = e.target; saveSettings({ ai: { enabled: f.enabled.checked, local_only: f.local_only.checked, task_models: { chat: f.chat.value || null, describe: f.describe.value || null } } }); };
   v.querySelector('#padd').onclick = () => providerForm();
   v.onclick = async (e) => {
@@ -348,12 +350,13 @@ function ai(v) {
   }
 }
 
-// ---------- AI guess policy ----------
+// ---------- AI guesses (a section of the AI page) ----------
 function guesses(v) {
   const g = set().guess_policy || {};
   const may = g.ai_may_propose || [];
-  v.innerHTML = `${title('AI Guess Policy', 'What happens to new things that a scan finds, or the AI suggests.')}
-    <form class="card set-card" id="gpf">
+  v.innerHTML = `<div class="section-h"><h2>AI Guesses</h2></div>
+    <form class="card set-card" id="gpf" style="max-width:720px">
+      <p class="mut" style="margin-top:0">What happens to new things that a scan finds, or the AI suggests. This works even when AI is off.</p>
       <p style="margin-top:0">New things are added to the map straight away with an <span class="pill guess">AI GUESS</span> badge. You confirm, edit or reject them.</p>
       <div class="row"><label class="f grow">Confirm automatically after (days, 0 = never)<input class="in" type="number" min="0" name="days" value="${g.auto_confirm_days ?? 14}"></label><label class="f grow">Send a reminder on day<input class="in" type="number" min="0" name="remind" value="${g.reminder_day ?? 7}"></label></div>
       <div class="sec-h">The AI may suggest</div>${[['nodes', 'Descriptions and categories for new items'], ['categories', 'New categories'], ['links', 'Links between items'], ['flows', 'Workflows']].map(([k, l]) => `<label class="tog" style="display:flex"><input type="checkbox" name="may" value="${k}" ${may.includes(k) ? 'checked' : ''}> ${l}</label>`).join('')}
@@ -603,6 +606,9 @@ function updateBlock(u) {
   if (i.kind === 'docker') return `<div class="sec-h">How to update</div>
     <p class="mut" style="margin:0 0 6px">Atlas runs in <b>Docker</b>. In the folder with your <span class="mono">docker-compose.yml</span>:</p>${cmdRow(c.docker)}
     <p class="mut" style="margin:8px 0 0">Or let Watchtower do it. Your map, keys and settings stay in the volumes.</p>`;
+  if (i.kind === 'npm') return `<div class="sec-h">How to update</div>
+    <p class="mut" style="margin:0 0 6px">Atlas was installed with <b>npm</b>. Stop it (Ctrl+C), then run:</p>${cmdRow(c.npm)}
+    <p class="mut" style="margin:8px 0 0">Then start it again with <span class="mono">homelab-atlas</span>. Your map, keys and settings are in <span class="mono">~/.homelab-atlas</span> and are kept. With <span class="mono">npx homelab-atlas</span> you always get the newest version.</p>`;
   if (i.button) return `<div class="sec-h">Update</div>
     <div class="row" style="gap:10px;align-items:center;flex-wrap:wrap">
       <button class="btn pri" id="unow" ${u.available ? '' : 'disabled'}>${icon('download', 15)} ${u.available ? `Update now to ${esc(u.latest)}` : 'Up to date'}</button>

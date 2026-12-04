@@ -56,9 +56,25 @@ async function requestOnce(url, { method = 'GET', headers = {}, body, json, time
   } catch (e) {
     if (e instanceof HttpError) throw e;
     const cause = e.cause?.code || e.cause?.message || e.code || '';
-    const msg = e.name === 'AbortError' ? `Timed out after ${Math.round(timeout / 1000)} s (${safeHost(url)})` : `${e.message}${cause ? ` (${cause})` : ''} - ${safeHost(url)}`;
+    const host = safeHost(url);
+    const msg = e.name === 'AbortError' ? `Timed out after ${Math.round(timeout / 1000)} s (${host})` : plainNetError(cause, host) || `${e.message}${cause ? ` (${cause})` : ''} - ${host}`;
     throw new HttpError(msg, 0);
   } finally { clearTimeout(timer); }
+}
+
+/** Network errors in plain words; the code stays at the end for searching. */
+export function plainNetError(code, host) {
+  const name = String(host).replace(/:\d+$/, '');
+  switch (code) {
+    case 'EAI_AGAIN': return `DNS lookup failed: this machine could not look up "${name}" just now. Usually a short DNS hiccup - it is tried again on the next scan. If it keeps happening, check this machine's DNS server (e.g. Pi-hole). (EAI_AGAIN)`;
+    case 'ENOTFOUND': return `The name "${name}" does not exist in DNS. Check the address for typos, or use the IP address. (ENOTFOUND)`;
+    case 'ECONNREFUSED': return `Nothing answers at ${host}. Is the app running, and is the port right? (ECONNREFUSED)`;
+    case 'EHOSTUNREACH': case 'ENETUNREACH': return `${host} cannot be reached from this machine - it is off, or on a network this machine cannot reach. (${code})`;
+    case 'ECONNRESET': return `${host} closed the connection. Try again; if it repeats, check http vs https. (ECONNRESET)`;
+    case 'CERT_HAS_EXPIRED': return `The certificate of ${host} has expired. (CERT_HAS_EXPIRED)`;
+    case 'DEPTH_ZERO_SELF_SIGNED_CERT': case 'SELF_SIGNED_CERT_IN_CHAIN': case 'UNABLE_TO_VERIFY_LEAF_SIGNATURE': return `${host} uses a self-signed certificate. Untick "Verify HTTPS certificate" for this source. (${code})`;
+    default: return null;
+  }
 }
 
 function safeHost(url) { try { return new URL(url).host; } catch { return url; } }

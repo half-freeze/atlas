@@ -53,7 +53,7 @@ export function renderDashboard(root, id) {
   if (!d) { root.innerHTML = `<div class="empty"><b>No dashboards yet</b>${can('write') ? `<button class="btn pri" id="dnew" style="margin-top:10px">${icon('plus', 15)} New dashboard</button>` : ''}</div>`; root.querySelector('#dnew')?.addEventListener('click', newDashboard); return; }
   currentDash = d; lastRoot = root;
   root.innerHTML = `
-    <div class="mapbar"><div class="seg">${ds.map(x => `<button class="${x.id === d.id ? 'on' : ''}" data-d="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>
+    <div class="mapbar dbar"><div class="seg">${ds.map(x => `<button class="${x.id === d.id ? 'on' : ''}" data-d="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>
       ${can('write') ? `<button class="btn sm" id="dnew">${icon('plus', 14)} New</button>` : ''}<span class="grow"></span>
       <a class="btn" href="#/kiosk/${esc(d.id)}" title="Full screen for a wall tablet">${icon('fit', 15)} Full screen</a>
       ${can('write') && editing && ds.length > 1 ? `<button class="btn danger" id="ddel" title="Delete this dashboard">${icon('trash', 15)} Delete dashboard</button>` : ''}

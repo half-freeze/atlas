@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.9.0 - a setup guide, Tasks that remember why, and ready-made packages
+
+- **Setup guide for a fresh install.** After the owner account is made, a small guide opens the
+  right page, puts an orange ring around the button to click, says what to type or where to paste
+  (with a picture of where Proxmox's **>_ Shell** is) and moves on **by itself** when it sees the step
+  is done: name and city → connect Proxmox → agents → check the AI guesses → alerts on the phone →
+  updates → done. Each step can be skipped (*I don't use Proxmox*); the **minimize** button keeps your place behind a
+  *Continue setup* button; **Help → Setup guide** starts it again. Works on a phone.
+- **Tasks:**
+  - **Search** over title, notes, source, group and who (every word must match); MCP `list_tasks`
+    has a `query` too, so an agent can look before it adds a duplicate.
+  - **Notes shown in full** (long ones fold after 6 lines with *Show all*); MCP gives them in full.
+  - **Must be done first** (`blocked_by`): a task lists the tasks it waits for. The row says
+    *Waiting for #12*; when they are done it says **Ready** (and offers *Move to To do*). Loops are
+    refused. Links follow the tasks when numbers change.
+  - **Check this task:** when an item a task is about changes or vanishes after the task was last
+    touched, the task is flagged with what changed. **Still right** clears it. Done tasks are never flagged.
+  - **Source** field for a doc path, issue or PR link, kept apart from the notes.
+  - **Export** to Markdown (to read anywhere) and CSV (goes back in with Import CSV, links included).
+  - **Order both ways:** ↑ / ↓ now move exactly one row (↓ used to jump two), drag the ⠿ handle onto
+    another row, or *Move to number*. The number stays the only priority.
+  - MCP: new `move_task` and `export_tasks`; `add_task` / `update_task` take `source`, `blocked_by`
+    and `checked`.
+- **Ready-made packages:** `npx homelab-atlas` (npm; data kept in `~/.homelab-atlas`) and the
+  container image `ghcr.io/half-freeze/atlas` for amd64 and arm64. `docker-compose.yml` now uses the
+  image. Every version tag publishes both and the GitHub Release by itself (`.github/workflows/release.yml`);
+  `npm run check:package` makes sure only the app goes into the npm package.
+- **Ask Atlas can be minimized** while it thinks: the button says *Thinking…*, then *Answer ready*
+  with a red dot.
+- **AI Guess Policy moved into AI Providers & Models** as the *AI Guesses* section (old links still work).
+- **Network errors in plain words:** e.g. *"DNS lookup failed: this machine could not look up
+  api.cloudflare.com just now…"* instead of `fetch failed (EAI_AGAIN)`.
+- Dashboard edit toolbar: all buttons the same size.
+
 ## 0.8.2 - why it broke, and Scheduled Jobs
 
 - **Why a VM is down:** Atlas reads Proxmox's real VM state (`qmpstatus`). A VM that QEMU paused

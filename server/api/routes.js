@@ -25,7 +25,7 @@ import { recordActivity, activityJobs, forgetJob } from '../activity.js';
 import { securityView, forgetSecurity } from '../security.js';
 import { handleMcp } from '../mcp.js';
 import { ingestReport, agentMachines, rejectedAgents, forgetRejected, AGENT_LATEST, ownSchedules } from '../agent.js';
-import { listTasks, createTask, updateTask, removeTask, renameTaskField } from '../tasks.js';
+import { listTasks, createTask, updateTask, removeTask, renameTaskField, searchTasks, exportTasks } from '../tasks.js';
 import { importTasks, importItems } from '../importer.js';
 import { checkForUpdate, updateInfo, requestUpdate, updateProgress } from '../updates.js';
 import { createSetupCode, getSetupCode, listSetupCodes, registerWithCode, finishCode } from '../setup.js';
@@ -259,7 +259,9 @@ route('POST', '/api/flows/:id/reject', 'write', (req) => {
 route('POST', '/api/flows/discover', 'write', () => ({ found: discoverFlows().map(f => f.name) }));
 
 // ---------- tasks ----------
-route('GET', '/api/tasks', 'read', () => ({ tasks: listTasks() }));
+route('GET', '/api/tasks', 'read', (req) => ({ tasks: req.query?.q ? searchTasks(req.query.q) : listTasks() }));
+route('GET', '/api/tasks/export.csv', 'read', (req, res) => send(res, 200, exportTasks('csv'), { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="atlas-tasks-${now().slice(0, 10)}.csv"` }));
+route('GET', '/api/tasks/export.md', 'read', (req, res) => send(res, 200, exportTasks('md'), { 'content-type': 'text/markdown; charset=utf-8', 'content-disposition': `attachment; filename="atlas-tasks-${now().slice(0, 10)}.md"` }));
 route('POST', '/api/tasks', 'write', (req) => createTask(req.body, req.user.actor));
 route('POST', '/api/tasks/rename', 'write', (req) => renameTaskField(req.body.field, req.body.from, req.body.to, req.user.actor));
 route('PUT', '/api/tasks/:id', 'write', (req) => updateTask(req.params.id, req.body, req.user.actor));

@@ -207,7 +207,7 @@ listed), shows them on **Network & Security**, and sends one summary a day of ne
 
 - **New** things are added with an **AI GUESS** badge. Confirm, edit or reject them on the
   **AI Guesses** page. They are confirmed automatically after 14 days (change it in
-  **Settings → AI Guess Policy**).
+  **Settings → AI Providers & Models → AI Guesses**).
 - **Changed** things are updated - except fields you edited by hand, which are locked.
 - Things that **disappear** are marked *missing* (not deleted), and you get an alert if you want one.
 - **Rejected** things go to an ignore list so the next scan does not add them again.

@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import * as store from './store.js';
-import { config } from './config.js';
+import { config, fromNpm } from './config.js';
 import { request } from './http-client.js';
 import { logger } from './log.js';
 
@@ -41,13 +41,14 @@ export function installInfo() {
   const raw = rawScriptUrl(src);
   const first = raw ? `curl -fsSL ${raw} | bash -s -- ${src}` : null;
   return {
-    kind: docker ? 'docker' : systemd ? 'systemd' : 'other', button, locked_source: locked || null, ctid,
+    kind: docker ? 'docker' : fromNpm ? 'npm' : systemd ? 'systemd' : 'other', button: button && !fromNpm, locked_source: locked || null, ctid,
     commands: {
       // Inside the Atlas machine (Proxmox: the container's Console).
       inside: locked ? 'atlas-update' : first,
       // From the Proxmox host Shell.
       host: (locked ? `pct exec ${ctid || '<CT number>'} -- /usr/local/bin/atlas-update` : first ? `pct exec ${ctid || '<CT number>'} -- bash -c "${first}"` : null),
       docker: 'docker compose pull && docker compose up -d',
+      npm: 'npm install -g homelab-atlas@latest',
     },
   };
 }

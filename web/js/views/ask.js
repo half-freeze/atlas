@@ -7,6 +7,7 @@ import { esc, toast, showError } from '../ui.js';
 
 let msgs = [];
 let focusId = null;
+let pending = false; // waiting for an answer - the panel can be minimized meanwhile
 
 export function mountAsk() {
   if (document.getElementById('askfab')) return;
@@ -15,9 +16,32 @@ export function mountAsk() {
   const panel = document.createElement('div');
   panel.id = 'ask'; panel.className = 'ask'; panel.setAttribute('role', 'dialog');
   document.body.append(fab, panel);
-  fab.onclick = () => { panel.classList.toggle('show'); if (panel.classList.contains('show')) draw(); };
-  document.addEventListener('ask-about', (e) => { focusId = e.detail; panel.classList.add('show'); draw(`Tell me about ${node(e.detail)?.name || e.detail}`); });
-  document.addEventListener('ask-text', (e) => { panel.classList.add('show'); draw(e.detail); });
+  fab.onclick = () => { if (panel.classList.contains('show')) return minimize(); open(); };
+  document.addEventListener('ask-about', (e) => { focusId = e.detail; open(`Tell me about ${node(e.detail)?.name || e.detail}`); });
+  document.addEventListener('ask-text', (e) => { open(e.detail); });
+}
+
+function open(prefill = '') {
+  document.getElementById('ask').classList.add('show');
+  setFab();
+  draw(prefill);
+}
+
+function minimize() {
+  document.getElementById('ask').classList.remove('show');
+  setFab();
+}
+
+// The button shows what is going on while the chat is minimized:
+// "Thinking…" while waiting, then a dot and "Answer ready" until you open it.
+function setFab(ready = false) {
+  const fab = document.getElementById('askfab'); if (!fab) return;
+  const shown = document.getElementById('ask')?.classList.contains('show');
+  const label = shown ? 'Ask Atlas' : pending ? 'Thinking…' : ready ? 'Answer ready' : 'Ask Atlas';
+  fab.classList.toggle('ready', !shown && ready);
+  fab.classList.toggle('busy', !shown && pending);
+  fab.innerHTML = `${icon('chat', 18)}<span>${label}</span>${!shown && ready ? '<i class="fabdot"></i>' : ''}`;
+  fab.setAttribute('aria-label', label);
 }
 
 function aiInfo() {
@@ -30,14 +54,14 @@ function aiInfo() {
 function draw(prefill = '') {
   const panel = document.getElementById('ask');
   const off = !S.data.settings.ai?.enabled || !(S.data.ai_providers || []).length;
-  panel.innerHTML = `<div class="ah">${icon('chat', 16)} Ask Atlas<small>${esc(aiInfo())}</small><button class="iconbtn" style="width:28px;height:28px;margin-left:8px" id="askx" aria-label="Close">${icon('x', 15)}</button></div>
-    <div class="msgs" id="msgs">${msgs.length ? '' : `<div class="msg a">Hi! I know your map. Ask things like:<br>• <i>What is reachable from the internet?</i><br>• <i>Why is something amber?</i><br>• <i>Add my Minecraft server, CT 150, port 25565, in a new category Gaming.</i><br>Changes I suggest are only saved when you press <b>Apply</b>.<br><span class="mut" style="font-size:12px">This chat lives only in this browser tab: it is gone when you reload the page. Atlas does not store it.</span>${off ? `<br><br><b>AI is off.</b> Turn it on in <a href="#/settings/ai">Settings → AI Providers & Models</a>, or add things with <b>+ Add item</b> on the Map.` : ''}</div>`}${msgs.map(render).join('')}</div>
-    <form class="ai-in" id="askf"><input class="in" style="margin:0" name="q" placeholder="Ask or tell Atlas what to change…" value="${esc(prefill)}" autocomplete="off"><button class="btn pri">Send</button></form>`;
-  panel.querySelector('#askx').onclick = () => panel.classList.remove('show');
+  panel.innerHTML = `<div class="ah">${icon('chat', 16)} Ask Atlas<small>${esc(aiInfo())}</small><button class="iconbtn" style="width:28px;height:28px;margin-left:8px" id="askmin" aria-label="Minimize" title="Minimize - the answer keeps coming">${icon('minus', 15)}</button></div>
+    <div class="msgs" id="msgs">${msgs.length ? '' : `<div class="msg a">Hi! I know your map. Ask things like:<br>• <i>What is reachable from the internet?</i><br>• <i>Why is something amber?</i><br>• <i>Add my Minecraft server, CT 150, port 25565, in a new category Gaming.</i><br>Changes I suggest are only saved when you press <b>Apply</b>.<br><span class="mut" style="font-size:12px">This chat lives only in this browser tab: it is gone when you reload the page. Atlas does not store it.</span>${off ? `<br><br><b>AI is off.</b> Turn it on in <a href="#/settings/ai">Settings → AI Providers & Models</a>, or add things with <b>+ Add item</b> on the Map.` : ''}</div>`}${msgs.map(render).join('')}${pending ? '<div class="msg a mut" id="thinking">Thinking…</div>' : ''}</div>
+    <form class="ai-in" id="askf"><input class="in" style="margin:0" name="q" ${pending ? 'disabled' : ''} placeholder="Ask or tell Atlas what to change…" value="${esc(prefill)}" autocomplete="off"><button class="btn pri" ${pending ? 'disabled' : ''}>Send</button></form>`;
+  panel.querySelector('#askmin').onclick = minimize;
   const box = panel.querySelector('#msgs'); box.scrollTop = box.scrollHeight;
   panel.querySelector('#askf').onsubmit = send;
   box.onclick = apply;
-  panel.querySelector('input').focus();
+  if (!pending) panel.querySelector('input').focus();
 }
 
 function render(m, i) {
@@ -47,16 +71,17 @@ function render(m, i) {
 
 async function send(e) {
   e.preventDefault();
-  const q = e.target.q.value.trim(); if (!q) return;
+  const q = e.target.q.value.trim(); if (!q || pending) return;
   msgs.push({ role: 'user', content: q });
+  pending = true;
   draw();
-  const box = document.getElementById('msgs');
-  box.insertAdjacentHTML('beforeend', '<div class="msg a mut" id="thinking">Thinking…</div>'); box.scrollTop = box.scrollHeight;
   try {
     const r = await api('/api/ask', { method: 'POST', body: { messages: msgs.map(({ role, content }) => ({ role, content })), focus_id: focusId } });
     msgs.push({ role: 'assistant', content: r.reply || '(no answer)', proposals: r.proposals || [], actor: r.actor });
   } catch (err) { msgs.push({ role: 'assistant', content: `${err.message}${err.hint ? `\n${err.hint}` : ''}` }); }
-  draw();
+  pending = false;
+  // Minimized while waiting: keep the answer and mark the button instead of popping up.
+  if (document.getElementById('ask')?.classList.contains('show')) draw(); else setFab(true);
 }
 
 async function apply(e) {
