@@ -19,10 +19,14 @@ let retentionDays = 14;
 let maxBytes = 50 * 1024 * 1024;
 
 export const HINTS = [
+  [/^ntfy:/i, 'Notification apps check who may send: the login (or token) and the topic must both be right. The message above says which one is wrong.'],
+  [/TrueNAS[^]*(403|forbidden)/i, 'TrueNAS 25.04 and newer refuse read-only keys on their old REST API. Atlas 0.9.2 and newer use the new API, which accepts them - update Atlas (Settings → System → Update now).'],
+  [/revoke/i, 'TrueNAS throws away a key that was sent over plain http. In TrueNAS: Credentials → Users → atlas → API Keys → Reset, then paste the new key in Atlas with an https:// address.'],
   [/401|unauthori[sz]ed|authentication/i, 'The key or password was refused. It may be wrong, expired or revoked. Open Settings → Sources (or the channel/provider) and use Replace key.'],
   [/403|forbidden|permission/i, 'Logged in, but the key is not allowed to read this. Give the key read-only rights (e.g. Proxmox role PVEAuditor) and try again.'],
   [/ECONNREFUSED/i, 'Nothing is listening at that address and port. Check the port number and that the app is running.'],
-  [/ENOTFOUND|EAI_AGAIN/i, 'The name could not be found. Check the address for typos, or use the IP address instead.'],
+  [/EAI_AGAIN|DNS lookup failed/i, 'A short DNS hiccup: this machine could not look up the name just now. It is tried again on the next scan. If it keeps happening, check this machine\'s DNS server (e.g. Pi-hole).'],
+  [/ENOTFOUND/i, 'The name could not be found. Check the address for typos, or use the IP address instead.'],
   [/ETIMEDOUT|timeout|aborted/i, 'No answer in time. The machine may be off, asleep, or a firewall is blocking it.'],
   [/certificate|self[- ]signed|UNABLE_TO_VERIFY|CERT_/i, 'The HTTPS certificate is self-signed or not trusted. Turn off "Verify HTTPS certificate" for this source, or install a proper certificate.'],
   [/ECONNRESET|socket hang up/i, 'The connection was cut. Check if the address should be http:// or https://.'],

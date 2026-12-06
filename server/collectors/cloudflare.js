@@ -108,12 +108,14 @@ export default {
           if (home ? r.content !== home : PRIVATE.test(r.content)) continue;
           dnsN++;
           const app = accessFor(r.name, allApps);
-          const url = `https://${r.name}`;
+          // A wildcard record (*.example.com) is a rule for many names, not a web address: show it, never probe it.
+          const wild = String(r.name).startsWith('*.');
+          const url = `https://${wild ? r.name.slice(2) : r.name}`;
           items.push({
             ref: `dns/${r.name}`, type: 'app', name: r.name, access: 'public', status: 'running',
             description: `Public name in Cloudflare DNS → ${r.content}${r.proxied ? ' (through Cloudflare\'s proxy)' : ''}. If it points at your home, the router forwards it to the app.`,
-            endpoints: [{ kind: 'public', url }],
-            fields: { public_url: url, dns_target: r.content, proxied: r.proxied ? 'yes' : 'no', zone: z.name, login_wall: app ? `Cloudflare Access (${app.name || 'app'})` : 'none' },
+            endpoints: [{ kind: 'public', url, probe: !wild }],
+            fields: { public_url: wild ? `any name under ${r.name.slice(2)}` : url, dns_target: r.content, proxied: r.proxied ? 'yes' : 'no', zone: z.name, login_wall: app ? `Cloudflare Access (${app.name || 'app'})` : 'none' },
             checks: r.proxied ? [{ id: 'dns-proxy', label: 'Home address hidden', ok: true, detail: 'proxied by Cloudflare' }]
               : [{ id: 'dns-proxy', label: 'Home address hidden', ok: false, severity: home ? 'warning' : 'info', detail: `no - anyone can look up ${r.content}`, help: 'In Cloudflare → DNS, click the record and turn on "Proxy status" (orange cloud), unless the app needs a direct connection (games, VPN).' }],
           });

@@ -12,6 +12,8 @@ const ALERTS_PER = 10;
 export async function renderAlerts(root) {
   if (!root.innerHTML) root.innerHTML = '<div class="mut">Loading…</div>';
   const r = await api(`/api/alerts?page=${histPage}&per=25`);
+  // the menu number follows what this page shows, even if a live update was missed
+  if (S.data) { S.data.alerts = r.active; dispatchEvent(new Event('atlas:badges')); }
   const pages = Math.max(1, Math.ceil(r.active.length / ALERTS_PER));
   alertPage = Math.min(alertPage, pages);
   const shown = r.active.slice((alertPage - 1) * ALERTS_PER, alertPage * ALERTS_PER);

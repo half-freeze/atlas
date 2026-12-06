@@ -11,8 +11,10 @@ export const CHANNEL_KINDS = [
   { kind: 'ntfy', name: 'ntfy', fields: [
     { key: 'server', label: 'Server', type: 'text', default: 'https://ntfy.sh', required: true },
     { key: 'topic', label: 'Topic', type: 'text', required: true, placeholder: 'my-homelab-alerts' },
-    { key: 'token', label: 'Access token (if your server needs one)', type: 'secret' }],
-    howto: ['Install the ntfy app on your phone and subscribe to a topic name only you know.', 'Type the same server and topic here, then click Send test message.'] },
+    { key: 'username', label: 'Username (your own ntfy server with logins)', type: 'text' },
+    { key: 'password', label: 'Password', type: 'secret' },
+    { key: 'token', label: 'or an Access token instead of username and password', type: 'secret' }],
+    howto: ['Install the ntfy app on your phone. Tap + and subscribe to a topic name only you know. Check the server in that box is the same one you type here (the app may be set to your own server, not ntfy.sh).', 'Type the same server and topic here.', 'Your own ntfy server asks for a login? Fill in Username and Password (or make an Access token in the ntfy web page: Account → Access tokens). That user must be allowed to send to the topic.', 'Click Save, then Send test message.'] },
   { kind: 'telegram', name: 'Telegram', fields: [
     { key: 'bot_token', label: 'Bot token', type: 'secret', required: true },
     { key: 'chat_id', label: 'Chat ID', type: 'text', required: true }],
@@ -55,9 +57,19 @@ export async function deliver(ch, entry) {
   const icon = entry.severity === 'critical' ? '🔴' : entry.severity === 'warning' ? '🟠' : '🟢';
   switch (ch.kind) {
     case 'ntfy': {
-      const headers = { Title: title, Priority: String(PRIO[entry.severity] || 3), Tags: entry.severity === 'critical' ? 'rotating_light' : entry.severity === 'warning' ? 'warning' : 'information_source' };
-      const tok = sec(ch, 'token'); if (tok) headers.Authorization = `Bearer ${tok}`;
-      await request(`${ch.server.replace(/\/+$/, '')}/${encodeURIComponent(ch.topic)}`, { method: 'POST', headers, body: text || title });
+      // JSON publishing: titles and messages in any language, no header encoding problems.
+      const headers = {};
+      const tok = sec(ch, 'token'), pw = sec(ch, 'password');
+      if (tok) headers.Authorization = `Bearer ${tok}`;
+      else if (ch.username && pw) headers.Authorization = `Basic ${Buffer.from(`${ch.username}:${pw}`).toString('base64')}`;
+      const server = ch.server.replace(/\/+$/, '');
+      try {
+        await request(server, { method: 'POST', headers, json: { topic: ch.topic, title, message: text || title, priority: PRIO[entry.severity] || 3, tags: [entry.severity === 'critical' ? 'rotating_light' : entry.severity === 'warning' ? 'warning' : 'information_source'] } });
+      } catch (e) {
+        if (e.status === 401) throw Object.assign(new Error(`ntfy: the server refused the login (HTTP 401). ${tok ? 'Check the access token.' : ch.username ? 'Check the username and password.' : 'This server needs a login: fill in Username and Password, or an Access token.'}`), { status: 401 });
+        if (e.status === 403) throw Object.assign(new Error(`ntfy: ${tok || ch.username ? `this ${tok ? 'token' : `user "${ch.username}"`} may not send to the topic "${ch.topic}"` : 'this server needs a login'} (HTTP 403). ${tok || ch.username ? `On the ntfy server give it write access, e.g. ntfy access ${ch.username || '<user>'} ${ch.topic} rw - or use an admin user.` : 'Fill in Username and Password, or an Access token.'}`), { status: 403 });
+        throw e;
+      }
       return;
     }
     case 'telegram':

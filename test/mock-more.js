@@ -1,5 +1,6 @@
 // Fake TrueNAS, Tailscale, Cloudflare, Coolify and Pi-hole APIs for tests. Each runs on its own port.
 import http from 'node:http';
+import { WebSocketServer } from 'ws';
 
 const json = (res, code, data) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(data)); };
 const listen = (handler) => new Promise(r => { const s = http.createServer(handler); s.listen(0, '127.0.0.1', () => r({ server: s, url: `http://127.0.0.1:${s.address().port}` })); });
@@ -25,6 +26,46 @@ export async function startMoreMocks() {
     if (p === '/cloudsync') return json(res, 200, [{ id: 3, description: 'Offsite', enabled: true, job: { state: 'FAILED', error: 'Auth failed', time_finished: { $date: Date.now() - 3600000 } } }]);
     if (p === '/replication' || p === '/pool/snapshottask' || p === '/chart/release') return json(res, 200, []);
     return json(res, 404, { message: 'nope' });
+  });
+
+  // Older TrueNAS on the REST API: CORE 13 (jails, no apps) and SCALE 23.10 (Kubernetes chart releases).
+  state.restPaths = { core: [], cobia: [] };
+  const oldTrueNAS = (kind) => listen((req, res) => {
+    const p = new URL(req.url, 'http://x').pathname.replace('/api/v2.0', '');
+    state.restPaths[kind].push(p);
+    if (req.headers.authorization !== 'Bearer OLDKEY') return json(res, 401, {});
+    if (p === '/system/info') return json(res, 200, kind === 'core'
+      ? { hostname: 'oldnas', version: 'TrueNAS-13.0-U6.2', physmem: 17179869184, uptime_seconds: 100, model: 'Old box' }
+      : { hostname: 'cobia', version: 'TrueNAS-SCALE-23.10.2', physmem: 17179869184, uptime_seconds: 100, model: 'Mid box' });
+    if (p === '/pool') return json(res, 200, [{ name: 'tank', status: 'ONLINE', healthy: true, size: 4e12, allocated: 1e12 }]);
+    if (p === '/jail' && kind === 'core') return json(res, 200, [{ id: 'plex', host_hostname: 'plex', state: 'up', release: '13.1-RELEASE', plugin_name: 'plexmediaserver' }, { id: 'old', state: 'down', release: '12.4-RELEASE' }]);
+    if (p === '/chart/release' && kind === 'cobia') return json(res, 200, [{ name: 'nextcloud', status: 'ACTIVE', human_version: '27.1.0' }]);
+    if (p === '/vm') return json(res, 200, kind === 'core' ? [{ name: 'win', status: { state: 'STOPPED' }, vcpus: 2, memory: 4096 }] : []);
+    if (['/sharing/smb', '/sharing/nfs', '/cloudsync', '/replication', '/pool/snapshottask'].includes(p)) return json(res, 200, []);
+    return json(res, 404, { message: 'no such endpoint on this version' });
+  });
+  const truenasCore = await oldTrueNAS('core');
+  const truenasCobia = await oldTrueNAS('cobia');
+
+  // TrueNAS 25.10: the JSON-RPC WebSocket API works with a read-only key; its old REST API answers 403.
+  const RPC = {
+    'system.info': { hostname: 'nas25', version: '25.10.1', physmem: 68719476736, uptime_seconds: 900, model: 'New box' },
+    'pool.query': [{ name: 'tank', status: 'ONLINE', healthy: true, size: 8e12, allocated: 2e12 }],
+    'sharing.smb.query': [{ id: 1, name: 'photos', path: '/mnt/tank/photos', enabled: true }],
+    'sharing.nfs.query': [], 'app.query': [], 'cloudsync.query': [], 'replication.query': [], 'pool.snapshottask.query': [],
+  };
+  const truenas25 = await listen((req, res) => json(res, 403, {}));
+  state.rpcCalls = [];
+  new WebSocketServer({ server: truenas25.server, path: '/api/current' }).on('connection', (ws) => {
+    let authed = false;
+    ws.on('message', (raw) => {
+      const m = JSON.parse(raw); state.rpcCalls.push(m.method);
+      const reply = (o) => ws.send(JSON.stringify({ jsonrpc: '2.0', id: m.id, ...o }));
+      if (m.method === 'auth.login_with_api_key') { authed = m.params[0] === 'RO-KEY'; return reply({ result: authed }); }
+      if (!authed) return reply({ error: { code: -32001, message: 'Not authenticated', data: { errname: 'EACCES' } } });
+      if (m.method in RPC) return reply({ result: RPC[m.method] });
+      return reply({ error: { code: -32601, message: 'Method not found' } });
+    });
   });
 
   const tailscale = await listen((req, res) => {
@@ -102,5 +143,5 @@ export async function startMoreMocks() {
     return json(res, 200, list.length ? list : null);
   });
 
-  return { state, truenas, tailscale, cloudflare, coolify, pihole, crowdsec, close: () => [truenas, tailscale, cloudflare, coolify, pihole, crowdsec].forEach(m => m.server.close()) };
+  return { state, truenas, truenas25, truenasCore, truenasCobia, tailscale, cloudflare, coolify, pihole, crowdsec, close: () => [truenas, truenas25, truenasCore, truenasCobia, tailscale, cloudflare, coolify, pihole, crowdsec].forEach(m => m.server.close()) };
 }

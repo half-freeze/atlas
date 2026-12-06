@@ -1,5 +1,46 @@
 # Changelog
 
+## 0.9.2 - TrueNAS on every version, ntfy with a login, Alerts you can trust
+
+**TrueNAS**
+
+- **TrueNAS is read through its new API** (JSON-RPC over WebSocket, `wss://…/api/current`) on
+  TrueNAS 25.04 and newer. Their old REST API answered **HTTP 403** to the read-only key that the
+  one-command setup makes, and it is removed in TrueNAS 26. Older TrueNAS keeps using REST.
+- Atlas never sends a TrueNAS key over plain `http://` to another machine: TrueNAS 25.04+ would
+  revoke it. The error says to use `https://` (and how to reset a key that was revoked).
+- **TrueNAS: every version read the right way.** Atlas reads the version first and asks only what
+  that version has: CORE 12-13 (jails and plugins, VMs), SCALE 22.12-24.04 (Kubernetes apps),
+  24.10 (Docker apps), 25.04+ (new API, plus VMs and containers). The TrueNAS item shows the edition,
+  version and which API was used; a version Atlas has not been tested with gets a note, not an error.
+  A warning if 25.04+ had to fall back to REST (a proxy blocking WebSockets) - REST is gone in TrueNAS 26.
+  Tested against fake CORE 13.0, SCALE 23.10, 24.10 and 25.10.
+- For contributors: `docs/collectors.md` rule 5 - every source reads the version first and keeps
+  a versions table and a test per API generation.
+- Clearer hints in the System Log for TrueNAS 403s, revoked keys and DNS hiccups (the 403 hint used
+  to mention a Proxmox role for every system).
+
+**ntfy**
+
+- **ntfy: Username and Password** for your own ntfy server with logins (an Access token still works
+  too). Before, only a token could be given, so a server that needs a login answered HTTP 403.
+- ntfy errors in plain words: *"this server needs a login"*, *"the server refused the login - check
+  the username and password"*, or *"user X may not send to the topic Y - give it write access"*.
+  The hint under a failed channel no longer talks about Proxmox roles.
+- ntfy messages are sent as JSON, so titles and messages in any language arrive unchanged.
+- The ntfy set-up box reminds you to check that the phone app subscribed on the **same server**
+  (a phone set to your own server does not see a topic on ntfy.sh).
+
+**Alerts**
+
+- **The number next to Alerts counts only alerts not seen yet.** Clicking **Seen** (or **Mark all as
+  seen**) lowers it at once; it turns red while a critical one is unseen. It used to count every open
+  alert, so it never went down until the problem itself was fixed.
+- The menu numbers follow the Alerts page and catch up when you come back to a tab that was in the
+  background, so they no longer stay one behind until the page is reloaded.
+- A wildcard DNS record from Cloudflare (`*.example.com`) is shown, but no longer checked as a web
+  address - it was reported as "down" with *"does not exist in DNS"*.
+
 ## 0.9.1 - install commands that work as written
 
 - README: the install commands now have the real address (`https://github.com/half-freeze/atlas.git`)

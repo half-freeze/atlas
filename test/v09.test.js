@@ -127,3 +127,36 @@ test('export: Markdown to read, CSV that goes back in with Import (order, status
   assert.equal(tasks.exportTasks('csv'), csv, 'export → import → export gives the same file');
   assert.match(call('export_tasks', {}).text, /^# Tasks/);
 });
+
+test('ntfy: own server with username and password (or token), JSON publish, clear 401 / 403 messages', async () => {
+  const http = await import('node:http');
+  const { deliver } = await import('../server/notify/index.js');
+  const { setSecret } = await import('../server/secrets.js');
+  const got = [];
+  const srv = http.createServer((req, res) => {
+    let b = ''; req.on('data', c => { b += c; }); req.on('end', () => {
+      const auth = req.headers.authorization || '';
+      const user = auth.startsWith('Basic ') ? Buffer.from(auth.slice(6), 'base64').toString() : auth === 'Bearer tk_good' ? 'phone:token' : '';
+      if (!user) { res.writeHead(403); return res.end('{"code":40301,"error":"forbidden"}'); }
+      if (user !== 'phone:secret-pass' && user !== 'phone:token') { res.writeHead(401); return res.end('{"error":"unauthorized"}'); }
+      const m = JSON.parse(b);
+      if (m.topic !== 'atlas-alerts') { res.writeHead(403); return res.end('{"error":"forbidden"}'); }
+      got.push(m); res.writeHead(200); res.end('{}');
+    });
+  });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  const server = `http://127.0.0.1:${srv.address().port}`;
+  const entry = { severity: 'critical', title: 'TrueNAS (VM 100) - paused (io-error) …', message: 'Données: ünïcödé' };
+  try {
+    setSecret('channel:n1:password', 'secret-pass');
+    await deliver({ id: 'n1', kind: 'ntfy', server, topic: 'atlas-alerts', username: 'phone' }, entry);
+    assert.equal(got.length, 1); assert.equal(got[0].priority, 5); assert.match(got[0].title, /paused \(io-error\) …/); assert.match(got[0].message, /ünïcödé/);
+    setSecret('channel:n2:token', 'tk_good');
+    await deliver({ id: 'n2', kind: 'ntfy', server, topic: 'atlas-alerts' }, entry);
+    assert.equal(got.length, 2);
+    await assert.rejects(deliver({ id: 'n3', kind: 'ntfy', server, topic: 'atlas-alerts' }, entry), /needs a login.*Username and Password/);
+    setSecret('channel:n4:password', 'wrong');
+    await assert.rejects(deliver({ id: 'n4', kind: 'ntfy', server, topic: 'atlas-alerts', username: 'phone' }, entry), /refused the login.*username and password/);
+    await assert.rejects(deliver({ id: 'n1', kind: 'ntfy', server, topic: 'other-topic', username: 'phone' }, entry), /may not send to the topic "other-topic".*ntfy access phone other-topic rw/);
+  } finally { srv.close(); }
+});

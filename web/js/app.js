@@ -180,6 +180,9 @@ async function boot() {
         }
       });
       addEventListener('hashchange', show);
+      addEventListener('atlas:badges', updateBadges); // a page that loaded fresher data (e.g. Alerts) asks the menu to follow
+      // back to a tab that slept in the background: catch up on anything a sleeping tab missed
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) loadState().then(updateBadges).catch(() => {}); });
       setInterval(tickClocks, 15000);
     }
     show();
@@ -194,7 +197,10 @@ function updateBadges() {
   const nd = document.getElementById('navdash'); const html = dashNav();
   if (nd && html !== lastDashNav) { nd.innerHTML = html; lastDashNav = html; markNav(); }
   const set = (sel, n) => document.querySelectorAll(sel).forEach(a => { let b = a.querySelector('.cnt'); if (!n) { b?.remove(); return; } if (!b) { b = document.createElement('span'); b.className = 'cnt'; a.append(b); } b.textContent = n; });
-  set('.nav [data-nav=alerts], .bottom [data-nav=alerts]', S.data.alerts.length);
+  // Alerts: only the ones nobody has marked as seen (open ones that were seen stay on the Alerts page).
+  const unseen = (S.data.alerts || []).filter(x => !x.acked_by);
+  set('.nav [data-nav=alerts], .bottom [data-nav=alerts]', unseen.length);
+  document.querySelectorAll('.nav [data-nav=alerts] .cnt, .bottom [data-nav=alerts] .cnt').forEach(b => b.classList.toggle('crit', unseen.some(x => x.severity === 'critical')));
   set('.nav [data-nav=guesses], .bottom [data-nav=more]', c.guesses);
   set('.nav [data-nav=devices]', S.data.devices_unknown || 0);
 }

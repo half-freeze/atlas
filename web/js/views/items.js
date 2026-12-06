@@ -15,7 +15,7 @@ function daysLeft(n) {
 }
 
 // Labels for details that sources add by themselves.
-const FIELD_LABELS = {
+const FIELD_LABELS = { read_with: 'Read with', edition: 'Edition', release: 'Release', cpus: 'CPUs',
   public_url: 'Public address', login_wall: 'Login page in front', tailscale_ip: 'Tailscale IP', tailscale_name: 'Tailscale name',
   tailscale_os: 'System', tailscale_last_seen: 'Tailscale', pihole_version: 'Pi-hole version', devices_seen: 'Devices seen',
   coolify_server: 'Coolify server', coolify_kind: 'Coolify', tunnel_status: 'Tunnel status', account: 'Cloudflare account',

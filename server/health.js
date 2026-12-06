@@ -16,7 +16,7 @@ let certTimer = null;
 let running = false;
 
 export function primaryEndpoint(node) {
-  const eps = (node.endpoints || []).filter(e => e.probe !== false);
+  const eps = (node.endpoints || []).filter(e => e.probe !== false && !/(^|\/\/)\*\./.test(e.url || e.host || '')); // never a wildcard name like *.example.com
   return eps.find(e => e.is_primary) || eps.find(e => e.url) || eps.find(e => e.port) || null;
 }
 

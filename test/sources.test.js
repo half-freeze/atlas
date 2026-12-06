@@ -60,6 +60,58 @@ test('TrueNAS: pools, shares, apps; full pool, degraded pool and failed sync are
   assert.equal(health.computeStatus(store.get('nodes', tank.id)).status, 'degraded');
 });
 
+test('TrueNAS 25.04+: uses the JSON-RPC WebSocket API, which accepts a read-only key (REST would answer 403)', async () => {
+  await addSource({ id: 'tn25', kind: 'truenas', name: 'NAS25', url: more.truenas25.url }, { api_key: 'RO-KEY' });
+  const r = await collectors.runSource(store.get('sources', 'tn25'));
+  assert.equal(r.status, 'ok', r.error);
+  assert.ok(more.state.rpcCalls.includes('auth.login_with_api_key') && more.state.rpcCalls.includes('pool.query'));
+  const nodes = store.all('nodes').filter(n => n.source_id === 'tn25');
+  assert.ok(nodes.some(n => n.name === 'nas25' && n.fields.version === '25.10.1'));
+  assert.ok(nodes.some(n => n.name === 'photos (SMB)'));
+  const bad = await collectors.testSource({ id: 'tn25b', kind: 'truenas', name: 'x', url: more.truenas25.url }, { api_key: 'wrong' });
+  assert.match(bad.error || bad.message || JSON.stringify(bad), /refused the API key/);
+});
+
+test('TrueNAS versions: the version text decides edition, API and how apps are read', async () => {
+  const { truenasVersion: tv } = await import('../server/collectors/truenas.js');
+  const cases = {
+    'FreeNAS-11.3-U5': ['CORE', false, 'jails'], 'TrueNAS-12.0-U8.1': ['CORE', false, 'jails'], 'TrueNAS-13.0-U6.2': ['CORE', false, 'jails'], 'TrueNAS-13.3-RELEASE': ['CORE', false, 'jails'],
+    'TrueNAS-SCALE-22.12.4.2': ['SCALE', false, 'kubernetes'], 'TrueNAS-SCALE-23.10.2': ['SCALE', false, 'kubernetes'], 'TrueNAS-SCALE-24.04.2.5': ['SCALE', false, 'kubernetes'],
+    'TrueNAS-SCALE-24.10.2.4': ['SCALE', false, 'docker'], '25.04.2.4': ['SCALE', true, 'docker'], '25.10.1': ['SCALE', true, 'docker'], '26.04.0': ['SCALE', true, 'docker'],
+  };
+  for (const [text, [edition, rpc, apps]] of Object.entries(cases)) {
+    const v = tv(text);
+    assert.deepEqual([v.edition, v.rpc, v.apps], [edition, rpc, apps], text);
+  }
+  assert.equal(tv('26.04.0').restGone, true);
+  assert.equal(tv('25.10.1').restGone, false);
+});
+
+test('TrueNAS CORE 13: jails and VMs, and no questions about apps it does not have', async () => {
+  await addSource({ id: 'tncore', kind: 'truenas', name: 'Old', url: more.truenasCore.url }, { api_key: 'OLDKEY' });
+  const r = await collectors.runSource(store.get('sources', 'tncore'));
+  assert.equal(r.status, 'ok', r.error);
+  const nodes = store.all('nodes').filter(n => n.source_id === 'tncore');
+  const root = nodes.find(n => n.name === 'oldnas');
+  assert.equal(root.fields.edition, 'CORE'); assert.equal(root.fields.read_with, 'REST API v2.0');
+  assert.ok(nodes.some(n => n.name === 'plex' && n.fields.kind === 'plugin (plexmediaserver)'));
+  assert.ok(nodes.some(n => n.name === 'win' && n.type_id === 'vm'));
+  assert.ok(!more.state.restPaths.core.includes('/app') && !more.state.restPaths.core.includes('/chart/release'));
+});
+
+test('TrueNAS SCALE 23.10: apps come from Kubernetes chart releases', async () => {
+  await addSource({ id: 'tncobia', kind: 'truenas', name: 'Mid', url: more.truenasCobia.url }, { api_key: 'OLDKEY' });
+  const r = await collectors.runSource(store.get('sources', 'tncobia'));
+  assert.equal(r.status, 'ok', r.error);
+  assert.ok(store.all('nodes').some(n => n.source_id === 'tncobia' && n.name === 'nextcloud' && n.fields.version === '27.1.0'));
+  assert.ok(!more.state.restPaths.cobia.includes('/app') && !more.state.restPaths.cobia.includes('/jail'));
+});
+
+test('TrueNAS: a key is never sent over plain http to another machine (TrueNAS would revoke it)', async () => {
+  const r = await collectors.testSource({ id: 'tn3', kind: 'truenas', name: 'x', url: 'http://192.0.2.30' }, { api_key: 'K' });
+  assert.match(r.error || r.message || JSON.stringify(r), /https:\/\/192\.0\.2\.30/);
+});
+
 test('TrueNAS: wrong key gives a clear error', async () => {
   const r = await collectors.testSource({ id: 'tn2', kind: 'truenas', name: 'x', url: more.truenas.url }, { api_key: 'nope' });
   assert.equal(r.ok, false);

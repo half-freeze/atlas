@@ -68,6 +68,7 @@ and IPs for the privacy check).
 | `git.js`, `backup.js` | Optional git history of the data folder; backup / restore, Markdown and CSV export |
 | `updates.js` | "Is there a newer Atlas?", how this Atlas was installed, the **Update now** request |
 | `http-client.js` | Outgoing requests: timeouts, certificates, network errors in plain words |
+| `truenas-rpc.js` | TrueNAS's new API (JSON-RPC over WebSocket) for TrueNAS 25.04 and newer |
 | `demo.js` | Moving numbers in demo mode |
 | `util.js` | Small shared helpers |
 

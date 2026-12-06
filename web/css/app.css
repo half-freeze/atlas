@@ -38,6 +38,7 @@ h1, h2, h3, h4 { margin: 0; font-weight: 600; }
 .nav a.on { background: rgba(255,255,255,.14); opacity: 1; color: #fff; }
 .nav .cnt { margin-left: auto; font-size: 11px; font-weight: 600; background: var(--acc); color: #fff; border-radius: 99px; padding: 1px 7px; }
 .nav .cnt.soft { background: rgba(255,255,255,.2); }
+.nav .cnt.crit, .bottom a .cnt.crit { background: var(--bad); }
 .navsec { font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; opacity: .55; margin: 16px 11px 6px; }
 .side-foot { margin-top: auto; font-size: 12px; opacity: .7; padding: 12px 11px 0; border-top: 1px solid rgba(255,255,255,.12); display: flex; align-items: center; gap: 8px; }
 .side-foot button { margin-left: auto; background: none; border: none; color: inherit; cursor: pointer; padding: 4px; border-radius: 6px; }

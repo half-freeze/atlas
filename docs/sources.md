@@ -11,7 +11,7 @@ Add one: **Settings → Sources → Add source by hand** (or **Connect Proxmox /
 | Proxmox VE | hosts, VMs, LXC containers, storage, backup jobs, tags, notes, IPs | API token with the PVEAuditor role |
 | Docker | containers, images, published ports, compose project | none - through a read-only socket proxy |
 | Portainer | containers on every environment Portainer manages | access token of a read-only user |
-| TrueNAS | pools (space, health), SMB/NFS shares, apps, sync / replication / snapshot job results | API key of a Read-Only Administrator (one command on SCALE 24.10+) |
+| TrueNAS | pools (space, health), SMB/NFS shares, apps / jails, VMs, sync / replication / snapshot job results - CORE 12-13 and SCALE 22.12-26 ([versions](#truenas-api-key)) | API key of a Read-Only Administrator (one command on SCALE 24.10+) |
 | Coolify | servers, applications, services, databases, web addresses, health | API token with only "read" |
 | Tailscale | devices, 100.x addresses, connected or not, key expiry | OAuth client with only Devices: Core - Read |
 | Cloudflare | tunnels and their health, public hostnames → which app, DNS names pointing at your home, Cloudflare Access login | API token with Read permissions |
@@ -139,6 +139,21 @@ user `atlas` that cannot log in, gives its group the built-in **READONLY_ADMIN**
 
 Atlas shows each **pool** with its space and health, **SMB/NFS shares**, **apps**, and whether the
 last **cloud sync, replication and snapshot** jobs worked.
+
+**Versions.** Atlas reads `system.info` first and picks the API and calls from the version:
+
+| TrueNAS | API | Apps | VMs | One-command setup | Test (`test/sources.test.js`) |
+|---|---|---|---|---|---|
+| FreeNAS 11.3, TrueNAS CORE 12-13.3 | REST v2.0 | `/jail` (jails, plugins) | `/vm` | - | CORE 13.0 |
+| SCALE 22.12-24.04 | REST v2.0 | `/chart/release` (Kubernetes) | `/vm` | - | SCALE 23.10 |
+| SCALE 24.10 | REST v2.0 | `/app` (Docker) | `/vm` | ✓ | 24.10 |
+| 25.04, 25.10 | JSON-RPC over WebSocket `wss://…/api/current` | `app.query` | `vm.query` + `virt.instance.query` | ✓ | 25.10 (REST answers 403 to the read-only key) |
+| 26+ | JSON-RPC only (REST removed) | `app.query` | `vm.query` | ✓ | follows 25.10 |
+
+- 25.04+ revokes an API key sent over plain `http://` - Atlas refuses to send it.
+- If the WebSocket does not open on 25.04+ (a reverse proxy that blocks it), Atlas falls back to
+  REST and flags **TrueNAS API** as a warning, because REST is gone in 26.
+- A version outside the table is still read, with an "untested" note on the TrueNAS item.
 
 ## Coolify (API token)
 

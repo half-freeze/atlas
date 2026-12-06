@@ -13,6 +13,13 @@ Proxmox Backup Server, Kubernetes… This guide shows the whole shape with a sma
 3. **Explain errors in plain words.** Throw `Error`s with a clear message; `log.js` adds hints for
    401 / 403 / timeouts / certificate problems.
 4. **No personal data in code or tests.** Use `192.0.2.x`, `example.com`, `100.64.0.x`.
+5. **Every version people run.** Systems change their API between versions (TrueNAS moved apps
+   from Kubernetes to Docker in 24.10, and from REST to JSON-RPC in 25.04). Read the system's
+   version first, then ask only what that version has - don't let missing endpoints fill the log
+   with 404s. Write the supported versions as a table in `docs/sources.md` (API, what is read, one
+   command setup, which version is tested), show the version and the API used on the system's
+   item, and add a fake server **for each API generation** to the tests. A version outside the
+   table should still be tried, with an "untested" note rather than an error.
 
 ## The shape
 
@@ -100,8 +107,8 @@ export const COLLECTORS = { proxmox, truenas, docker, portainer, coolify, pihole
 
 ## Test it without the real system
 
-Add a fake API to `test/mock-more.js` (a few lines of `http.createServer`) and a test in
-`test/sources.test.js`:
+Add a fake API to `test/mock-more.js` (a few lines of `http.createServer`; one per API generation -
+see the TrueNAS CORE 13, SCALE 23.10, 24.10 and 25.10 fakes) and a test in `test/sources.test.js`:
 
 ```js
 test('Example NAS: volumes and a failing RAID check', async () => {

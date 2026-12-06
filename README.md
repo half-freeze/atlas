@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 0.9.1" src="https://img.shields.io/badge/version-0.9.1-0F5560">
+  <img alt="Version 0.9.2" src="https://img.shields.io/badge/version-0.9.2-0F5560">
   <img alt="Licence AGPL-3.0" src="https://img.shields.io/badge/licence-AGPL--3.0-0F5560">
   <img alt="Node 22" src="https://img.shields.io/badge/node-%E2%89%A522.19-0F5560">
   <img alt="Docker" src="https://img.shields.io/badge/docker-compose-0F5560">
@@ -709,6 +709,25 @@ Easiest on SCALE 24.10+: **Connect TrueNAS with one command** (above). By hand:
 Atlas shows each **pool** with its space and health, **SMB/NFS shares**, **apps**, and whether the
 last **cloud sync, replication and snapshot** jobs worked.
 
+- **Always `https://`.** TrueNAS 25.04 and newer throw away (revoke) a key that is sent over plain
+  `http://`; Atlas refuses to send it that way. A revoked key: TrueNAS → **Credentials → Users →
+  atlas → API Keys → Reset**, then **Replace key** in Atlas.
+- TrueNAS 25.04 and newer are read through their new API (JSON-RPC over WebSocket), which works with
+  the read-only key. Older TrueNAS (SCALE 24.10 and before, CORE) is read through the REST API.
+
+**Which TrueNAS versions** - Atlas reads the version first and asks only what that version has:
+
+| TrueNAS | How Atlas reads it | Apps shown | One-command setup | Tested |
+|---|---|---|---|---|
+| CORE 12-13.3 (and FreeNAS 11.3) | REST API v2.0 | jails and plugins, VMs | - (add the key by hand) | CORE 13.0 |
+| SCALE 22.12-24.04 | REST API v2.0 | apps from Kubernetes ("chart releases") | - (add the key by hand) | SCALE 23.10 |
+| SCALE 24.10 | REST API v2.0 | Docker apps | ✓ | 24.10 |
+| 25.04 and 25.10 | new API (JSON-RPC over WebSocket) - works with the read-only key | Docker apps, VMs and containers | ✓ | 25.10 |
+| 26 and newer | new API only (REST is removed) | Docker apps, VMs and containers | ✓ | follows 25.10 |
+
+The TrueNAS item shows the edition, version and which API was used (**Read with**). On a version
+not in the table Atlas still tries, and says the version is untested.
+
 ### Coolify (API token)
 
 1. Coolify → **Settings** → make sure **API Access** is on.
@@ -810,7 +829,7 @@ the dashboard, and sends an alert. When it is fine again, the alert clears by it
 
 | Channel | What you need |
 |---|---|
-| **ntfy** (easiest) | Install the ntfy app, subscribe to a topic name only you know, type the same topic in Atlas |
+| **ntfy** (easiest) | Install the ntfy app, tap **+**, subscribe to a topic name only you know - on the **same server** you type in Atlas (ntfy.sh, or your own). Your own server with logins: fill in **Username** and **Password** (or an Access token); that user must be allowed to send to the topic |
 | **Telegram** | A bot token from @BotFather and your chat ID |
 | **Discord / Slack** | A webhook URL from the channel's settings |
 | **Gotify** | Server address and an app token |
@@ -1226,6 +1245,7 @@ for that part (it switches itself off after an hour).
 | `401` / `403` on a source | Wrong key, or the key has no permission | Make the token again; check the PVEAuditor permission on path `/` |
 | `ECONNREFUSED` | Nothing listening at that address/port | Check the port; is the app running? |
 | `ENOTFOUND` | The name can't be found | Use the IP address instead |
+| TrueNAS: **HTTP 403** | TrueNAS 25.04+ refuses read-only keys on its old REST API | Update Atlas to 0.9.2 or newer (it uses TrueNAS's new API) |
 | **DNS lookup failed** (`EAI_AGAIN`) | The Atlas machine could not look up a name for a moment | Usually clears on the next scan. If it repeats: Proxmox → the Atlas container → **DNS**, and check your DNS server (e.g. Pi-hole) is up |
 | `git clone` says *No such file or directory* | An old copy of these instructions had a placeholder in angle brackets instead of the address | Use `git clone https://github.com/half-freeze/atlas.git /root/atlas` |
 | No **Update now** button in Settings → System | Installed before 0.9.1, or with `install.sh` | Run the one command shown there once (see [Update Atlas](#update-atlas)) |
@@ -1332,6 +1352,13 @@ Ask Atlas that can be minimized, network errors in plain words.
 
 - More sources: Home Assistant, UniFi / OPNsense / pfSense, Proxmox Backup Server, Kubernetes,
   Uptime Kuma import
+- More NAS and home-server systems: **Unraid**, **Synology DSM**, **QNAP**, **OpenMediaVault**,
+  **CasaOS** and **XigmaNAS** - disks and pools with health and space, shares, apps / containers and
+  VMs, and backup / sync jobs, each with a read-only key and a one-command setup where the system allows it.
+  Each one checks the system's version first and uses the right API for it, with a table of
+  supported versions and a test for every API generation (like TrueNAS above).
+  Until then, the atlas-agent already reports disks, Docker containers and scheduled jobs on the
+  Linux-based ones (Unraid, OpenMediaVault, CasaOS)
 - History charts for disk space and certificates
 - More app tiles (Plex, qBittorrent, Uptime Kuma, Paperless-ngx, Frigate)
 - Multiple sites (home + a VPS) on one map

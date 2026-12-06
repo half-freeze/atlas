@@ -36,7 +36,8 @@ describes the old behaviour, or does not mention the new thing at all, update it
 | adds or renames a **button, menu or page** | every README and Help line that tells people where to click (search the old name in `README.md`, `web/js/views/help.js`, `docs/`) |
 | changes **installing or updating** | README → **Installation** (A-F), **Update Atlas**, the table at the top of Installation, and `scripts/install.sh` / `scripts/proxmox-lxc.sh` / `scripts/update.sh` messages. Try the commands **exactly as written** - copy them from the README, never retype them |
 | adds a **setting / environment variable** | README → **Configuration reference**; `.env.example` if Docker users need it |
-| adds a **source** (a new system Atlas reads) | README → **Connect your systems** (step-by-step key instructions), `docs/sources.md`, `docs/collectors.md`, the What it does table |
+| adds a **source** (a new system Atlas reads) | README → **Connect your systems** (step-by-step key instructions), `docs/sources.md` **with its versions table**, `docs/collectors.md`, the What it does table, and a fake server per API generation in the tests |
+| a system Atlas reads has a **new version out** (TrueNAS, Proxmox, …) | check its release notes for API changes; update the versions table in `docs/sources.md` and README; add a fake server for the new version if its API changed |
 | changes the **data files** (new field on a task, item…) | `schemas/*.schema.json`, then `node scripts/validate-data.mjs examples/demo-data`; the demo data in `examples/demo-data/` if the new field should show in demo mode |
 | adds an **MCP tool** or changes one | README → **Connect an AI agent (MCP)** and the Help topic about MCP; the tool's own description in `server/mcp.js` (agents read it) |
 | adds an **API endpoint** | README → **Configuration reference → API** if people will call it from scripts |
