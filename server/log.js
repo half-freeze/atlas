@@ -19,11 +19,11 @@ let retentionDays = 14;
 let maxBytes = 50 * 1024 * 1024;
 
 export const HINTS = [
-  [/^ntfy:/i, 'Notification apps check who may send: the login (or token) and the topic must both be right. The message above says which one is wrong.'],
+  [/\bntfy:/i, 'Notification apps check who may send: the login (or token) and the topic must both be right. The message above says which one is wrong.'],
   [/TrueNAS[^]*(403|forbidden)/i, 'TrueNAS 25.04 and newer refuse read-only keys on their old REST API. Atlas 0.9.2 and newer use the new API, which accepts them - update Atlas (Settings → System → Update now).'],
   [/revoke/i, 'TrueNAS throws away a key that was sent over plain http. In TrueNAS: Credentials → Users → atlas → API Keys → Reset, then paste the new key in Atlas with an https:// address.'],
   [/401|unauthori[sz]ed|authentication/i, 'The key or password was refused. It may be wrong, expired or revoked. Open Settings → Sources (or the channel/provider) and use Replace key.'],
-  [/403|forbidden|permission/i, 'Logged in, but the key is not allowed to read this. Give the key read-only rights (e.g. Proxmox role PVEAuditor) and try again.'],
+  [/403|forbidden|permission/i, 'Logged in, but this login or key is not allowed to do this. Give it the rights it needs (for Proxmox: the role PVEAuditor) and try again.'],
   [/ECONNREFUSED/i, 'Nothing is listening at that address and port. Check the port number and that the app is running.'],
   [/EAI_AGAIN|DNS lookup failed/i, 'A short DNS hiccup: this machine could not look up the name just now. It is tried again on the next scan. If it keeps happening, check this machine\'s DNS server (e.g. Pi-hole).'],
   [/ENOTFOUND/i, 'The name could not be found. Check the address for typos, or use the IP address instead.'],
@@ -143,6 +143,7 @@ export function queryLogs({ level, component, q, from, to, limit = 500 } = {}) {
   let files = [];
   try { files = fs.readdirSync(dir).filter(f => f.endsWith('.log')).sort().reverse(); } catch { /* none */ }
   const ql = q ? q.toLowerCase() : '';
+  const okAfter = new Map();
   for (const f of files) {
     const day = f.slice(6, 16);
     if (from && day < from.slice(0, 10)) break;
@@ -151,6 +152,10 @@ export function queryLogs({ level, component, q, from, to, limit = 500 } = {}) {
     for (const line of lines) {
       if (!line) continue;
       let e; try { e = JSON.parse(line); } catch { continue; }
+      // Newest first: remember the earliest success seen so far per part, so an error can say
+      // "working again at …" when the same part worked after it.
+      if (isSuccess(e)) okAfter.set(e.component, e.t);
+      else if (e.level === 'error' && okAfter.has(e.component)) e = { ...e, fixed_at: okAfter.get(e.component) };
       if (LEVELS[e.level] < minL) continue;
       if (component && !e.component.startsWith(component)) continue;
       if (from && e.t < from) continue;
@@ -163,9 +168,15 @@ export function queryLogs({ level, component, q, from, to, limit = 500 } = {}) {
   return out;
 }
 
+/** A line that says a part worked: an info line that is not about a failure. */
+function isSuccess(e) { return e.level === 'info' && !/\b(fail|error|refused|cannot|could not)/i.test(e.msg || ''); }
+
+/** Errors of the last hour that are still a problem: the same part has not worked since. */
 export function recentErrors(minutes = 60) {
   const since = new Date(Date.now() - minutes * 60000).toISOString();
-  return ring.filter(e => e.level === 'error' && e.t >= since).length;
+  const lastOk = new Map();
+  for (const e of ring) if (isSuccess(e)) lastOk.set(e.component, e.t);
+  return ring.filter(e => e.level === 'error' && e.t >= since && !(lastOk.get(e.component) > e.t)).length;
 }
 
 export function onLog(fn) { listeners.add(fn); return () => listeners.delete(fn); }

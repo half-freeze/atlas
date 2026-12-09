@@ -5,21 +5,36 @@ import { icon } from '../icons.js';
 import { esc, modal, toast, showError, confirmBox, ago, actorLabel } from '../ui.js';
 import { startPick } from './map.js';
 
+let fq = '', fonly = ''; // search words and filter survive the live redraws
+
+const flowText = (f) => [f.name, f.trigger, f.discovered, ...(f.steps || []).flatMap(st => [st.title, st.caption, node(st.node_id)?.name])].join(' ').toLowerCase();
+const FILTERS = [['', 'All'], ['failed', 'Last run failed'], ['auto', 'Found by Atlas'], ['mine', 'Made by you']];
+const fits = (f, k) => !k || (k === 'failed' ? f.last_run?.status === 'failed' || (f.job_result && !/^(success|0)$/i.test(f.job_result)) : k === 'auto' ? !!f.discovered : !f.discovered);
+
 export function renderFlows(root) {
-  const fs = S.data.flows;
-  root.innerHTML = `<div class="mapbar"><p class="mut" style="margin:0">Workflows show how work moves through your homelab - a movie request, a backup, a deploy. Press play to watch one on the map. Scripts and agents can also report each step live.</p><span class="grow"></span>${can('write') ? `<button class="btn pri" id="fnew">${icon('plus', 15)} New workflow</button>` : ''}</div>
-  ${fs.length ? `<div class="cards">${fs.map(f => {
+  const all = S.data.flows;
+  const words = fq.toLowerCase().split(/\s+/).filter(Boolean);
+  const fs = all.filter(f => fits(f, fonly) && words.every(w => flowText(f).includes(w)));
+  const hadFocus = document.activeElement?.id === 'fq', caret = document.activeElement?.selectionStart;
+  root.innerHTML = `<p class="mut" style="margin:0 0 12px">Workflows show how work moves through your homelab - a movie request, a backup, a deploy. Press play to watch one on the map. Scripts and agents can also report each step live.</p>
+  <div class="mapbar ftool">
+    <label class="tsearch">${icon('search', 15)}<input class="in sm" id="fq" type="search" placeholder="Search workflows, steps, items" value="${esc(fq)}" autocomplete="off"></label>
+    <div class="seg">${FILTERS.map(([k, l]) => `<button class="btn sm ${fonly === k ? 'on' : ''}" data-fonly="${k}">${l} (${all.filter(f => fits(f, k)).length})</button>`).join('')}</div>
+    <span class="grow"></span>${can('write') ? `<button class="btn pri" id="fnew">${icon('plus', 15)} New workflow</button>` : ''}
+  </div>
+  ${all.length && !fs.length ? `<div class="empty"><b>Nothing matches</b>Try fewer words, or another filter.</div>` : ''}
+  ${fs.length ? `<div class="cards fcards">${fs.map(f => {
     const live = S.flowLive[f.id];
     const lr = f.last_run;
     const lrTxt = lr ? `${lr.status === 'ok' ? '✓ worked' : lr.status === 'failed' ? '✗ failed' : lr.status === 'running' ? '… running' : lr.status} · ${ago(lr.ended || lr.started)}` : 'never reported';
-    return `<div class="card"><div class="row">${f.confirmed === false ? '<span class="pill guess">AI GUESS</span>' : ''}<h3 class="grow">${esc(f.name)}</h3>${live ? `<span class="pill pub">LIVE · step ${live.step + 1}</span>` : ''}</div>
+    return `<div class="card fcard"><div class="row">${f.confirmed === false ? '<span class="pill guess">AI GUESS</span>' : ''}<h3 class="grow">${esc(f.name)}</h3>${live ? `<span class="pill pub">LIVE · step ${live.step + 1}</span>` : ''}</div>
       <div class="mut" style="font-size:12.5px">${icon('clock', 13)} ${esc(f.trigger || 'manual')} · <span class="${lr?.status === 'failed' ? 'bad-txt' : ''}">Last run: ${esc(lrTxt)}</span></div>
       ${f.job ? `<div class="mut" style="font-size:12px">${f.job_next ? `Next run ${esc(f.job_next)}` : ''}${f.job_last ? `${f.job_next ? ' · ' : ''}ran ${esc(f.job_last)}` : ''}${f.job_result && !/^(success|0)$/i.test(f.job_result) ? ` · <span class="bad-txt">last run failed (${esc(f.job_result)})</span>` : ''}</div>` : ''}
       ${f.discovered ? `<div class="mut" style="font-size:12px">Atlas ${esc(f.discovered)}</div>` : ''}
       <ol style="margin:10px 0 12px;padding-left:20px;line-height:1.7">${(f.steps || []).map(s => `<li>${esc(s.title || node(s.node_id)?.name || s.node_id)} <span class="mut">· ${esc(node(s.node_id)?.name || 'missing item')}</span></li>`).join('')}</ol>
-      <div class="row"><a class="btn pri sm" href="#/map/topology?play=${esc(f.id)}">${icon('play', 13)} Play on the map</a>${can('write') ? `<button class="btn sm" data-runs="${esc(f.id)}">${icon('history', 13)} Runs</button><button class="btn sm" data-edit="${esc(f.id)}">${icon('edit', 13)} Edit</button><button class="btn sm danger" data-del="${esc(f.id)}">${icon('trash', 13)}</button>` : ''}</div>
+      <div class="facts"><a class="btn pri sm fplay" href="#/map/topology?play=${esc(f.id)}">${icon('play', 13)} Play on the map</a>${can('write') ? `<button class="btn sm" data-runs="${esc(f.id)}">${icon('history', 13)} Runs</button><button class="btn sm" data-edit="${esc(f.id)}">${icon('edit', 13)} Edit</button><button class="btn sm danger" data-del="${esc(f.id)}">${icon('trash', 13)} Remove</button>` : ''}</div>
       <div class="mut" style="font-size:11.5px;margin-top:10px">Changed ${ago(f.updated_at)} by ${actorLabel(f.updated_by)}</div></div>`;
-  }).join('')}</div>` : `<div class="empty"><b>No workflows yet</b>Make one with New workflow: pick the boxes on the map in the order the work happens.</div>`}
+  }).join('')}</div>` : all.length ? '' : `<div class="empty"><b>No workflows yet</b>Make one with New workflow: pick the boxes on the map in the order the work happens.</div>`}
   <div id="learnbox"></div>
   <div class="card" style="margin-top:18px"><h3>Report live steps from a script</h3><p class="mut" style="margin:4px 0 8px">Make an API token with the "read" role in Settings → Users & Access, then call this at each step. The workflow lights up live on the map and dashboards.</p>
   <pre class="mono" style="background:var(--main);padding:10px;border-radius:10px;overflow:auto;margin:0">curl -X POST -H "Authorization: Bearer atl_..." -H "content-type: application/json" \\
@@ -37,7 +52,11 @@ atlas-agent event "Nightly photo sync" "Finished" done                  # or: fa
   <p class="mut" style="margin:8px 0 0;font-size:13px">A run ends with <span class="mono">done</span>, <span class="mono">failed</span>, or after 30 minutes with no new step. Once the workflow exists, the same commands light it up live and keep its run history.</p></div>`;
   loadLearning(root);
   root.querySelector('#fnew')?.addEventListener('click', () => flowForm());
+  const qi = root.querySelector('#fq');
+  qi.oninput = () => { fq = qi.value; renderFlows(root); };
+  if (hadFocus) { qi.focus(); qi.setSelectionRange(caret ?? fq.length, caret ?? fq.length); }
   root.onclick = async (e) => {
+    const fo = e.target.closest('[data-fonly]'); if (fo) { fonly = fo.dataset.fonly; return renderFlows(root); }
     const rn = e.target.closest('[data-runs]'); if (rn) return showRuns(S.data.flows.find(f => f.id === rn.dataset.runs));
     const ed = e.target.closest('[data-edit]'); if (ed) return flowForm(S.data.flows.find(f => f.id === ed.dataset.edit));
     const del = e.target.closest('[data-del]');

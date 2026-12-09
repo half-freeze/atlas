@@ -47,11 +47,13 @@ function demoExtras(n) {
 const DEMO_AGENTS = {
   coolify: { platform: 'linux', agent_version: '1.3.0', os: 'Ubuntu 24.04 LTS',
     schedules: [
-      { kind: 'timer', name: 'db-dump.timer', schedule: '*-*-* 01:30:00', user: 'root', command: '/usr/local/bin/db-dump.sh --to 192.0.2.40:/mnt/backups', next: 'tonight 01:30', last: 'last night 01:30', result: 'success' },
-      { kind: 'cron', name: 'crontab of root', schedule: '0 6 * * 1', user: 'root', command: '/opt/scripts/cert-report.sh', result: '' },
-      { kind: 'timer', name: 'photo-sync.timer', schedule: 'Mon..Fri *-*-* 22:00:00', user: 'root', command: '/usr/bin/rsync -a /srv/photos/ 192.0.2.40:/mnt/tank/photos/', next: 'today 22:00', last: 'yesterday 22:00', result: 'exit-code' },
+      { kind: 'timer', name: 'db-dump.timer', schedule: '*-*-* 01:30:00', user: 'root', command: '/usr/local/bin/db-dump.sh --to 192.0.2.40:/mnt/backups', next: 'tonight 01:30', last: 'last night 01:30', result: 'success', on: 'yes', description: 'Dump the app database to the NAS' },
+      { kind: 'cron', name: 'crontab of root', schedule: '0 6 * * 1', user: 'root', command: '/opt/scripts/cert-report.sh', result: '', on: 'yes', description: 'Weekly list of certificates that expire soon' },
+      { kind: 'cron', name: 'crontab of root', schedule: '0 3 * * 0', user: 'root', command: '/opt/scripts/old-cleanup.sh', result: '', on: 'no', description: '' },
+      { kind: 'timer', name: 'photo-sync.timer', schedule: 'Mon..Fri *-*-* 22:00:00', user: 'root', command: '/usr/bin/rsync -a /srv/photos/ 192.0.2.40:/mnt/tank/photos/', next: 'today 22:00', last: 'yesterday 22:00', result: 'exit-code', on: 'yes', description: 'Photo sync to the NAS' },
       { kind: 'cron', name: 'crontab of root', schedule: '*/15 * * * *', user: 'root', command: 'curl -fsS https://hc.example.com/ping/abc123 >/dev/null', result: '' },
-      { kind: 'timer', name: 'logrotate.timer', schedule: 'daily', user: 'root', command: '/usr/sbin/logrotate /etc/logrotate.conf', result: 'success' },
+      { kind: 'timer', name: 'logrotate.timer', schedule: 'daily', user: 'root', command: '/usr/sbin/logrotate /etc/logrotate.conf', result: 'success', on: 'yes', description: 'Rotate log files' },
+      { kind: 'cron', name: 'pihole', schedule: '4 4 * * 7', user: 'root', command: 'PATH="$PATH:/usr/sbin:/usr/local/bin/" pihole updateGravity >/var/log/pihole/pihole_updateGravity.log', result: '', on: 'yes', description: '' },
     ], disks: [{ mount: '/', total: 107e9, used: 41e9 }], failed_services: [], updates: { count: 4, security: 0, reboot_required: false },
     users: [{ name: 'root', tty: 'pts/0', since: 'today 09:12', from: '192.0.2.5' }],
     ports: [{ proto: 'tcp', address: '0.0.0.0', port: 22, process: 'sshd' }, { proto: 'tcp', address: '0.0.0.0', port: 80, process: 'traefik' }, { proto: 'tcp', address: '0.0.0.0', port: 443, process: 'traefik' }, { proto: 'tcp', address: '0.0.0.0', port: 8000, process: 'coolify' }, { proto: 'tcp', address: '127.0.0.1', port: 5432, process: 'postgres' }],

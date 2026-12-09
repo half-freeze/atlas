@@ -520,3 +520,28 @@ input[type=file].in::file-selector-button:hover { border-color: var(--sec); }
 .gpill { position: fixed; left: 22px; bottom: 22px; z-index: 34; display: flex; align-items: center; gap: 8px; background: var(--card); color: var(--sec); border: 1px solid var(--line2); border-radius: 99px; padding: 10px 16px; font-weight: 600; cursor: pointer; box-shadow: 0 10px 30px -12px rgba(15,85,96,.45); }
 @media (max-width: 899px) { .gpill { bottom: 84px; left: 14px; } }
 @media (min-width: 900px) { .gpill { left: 258px; } .guide:not([style*="top"]) { left: 258px; } }
+
+/* System Log: an error after which the same part worked again */
+.logline.was-fixed .lv.error { opacity: .55; }
+.logline .fixed { color: var(--ok); font-size: 12px; white-space: nowrap; }
+.logline .fixed svg { vertical-align: -2px; }
+
+/* Scheduled Jobs: what a job does, and on / off */
+.tbl.jobs .jdesc { font-size: 13px; margin-top: 3px; color: var(--ink); }
+.tbl.jobs .jdesc .jfrom { font-size: 11.5px; }
+.tbl.jobs .pill.on { color: var(--ok); border-color: var(--ok); }
+.tbl.jobs .pill.off { color: var(--mut); border-style: dashed; }
+.tbl.jobs tr.is-off td { opacity: .65; }
+
+/* Workflows: one aligned toolbar, every control 38 px high; card buttons line up across a row */
+.ftool { align-items: center; flex-wrap: wrap; gap: 10px; }
+.ftool > .tsearch, .ftool > .btn, .ftool .seg { height: 38px; }
+.ftool .seg { display: inline-flex; align-items: stretch; }
+.ftool .seg .btn { height: 100%; min-height: 0; display: inline-flex; align-items: center; }
+.ftool > .btn { display: inline-flex; align-items: center; }
+.fcards { align-items: stretch; }
+.fcard { display: flex; flex-direction: column; }
+.fcard .facts { margin-top: auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.fcard .facts .btn { justify-content: center; height: 34px; min-height: 0; }
+.fcard .facts .fplay { grid-column: 1 / -1; }
+@media (max-width: 899px) { .ftool .tsearch { width: 100%; order: -1; } .ftool .seg { overflow-x: auto; max-width: 100%; } }

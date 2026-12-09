@@ -2,7 +2,8 @@
 // machines - what it runs, when, where, and which other items it reaches. Read-only.
 import { api } from '../api.js';
 import { icon } from '../icons.js';
-import { esc, showError } from '../ui.js';
+import { esc, showError, modal } from '../ui.js';
+import { can } from '../state.js';
 import { openItem } from './items.js';
 
 let filter = { machine: '', q: '', only: '' };
@@ -14,8 +15,8 @@ export async function renderJobs(root) {
   const kindTxt = { timer: 'systemd timer', cron: 'cron', task: 'Windows task' };
   const draw = () => {
     const q = filter.q.toLowerCase();
-    const list = r.jobs.filter(j => (!filter.machine || j.node_id === filter.machine) && (!filter.only || (filter.only === 'failed' ? j.failed : j.kind === filter.only))
-      && (!q || `${j.title} ${j.name} ${j.command} ${j.node_name} ${j.when}`.toLowerCase().includes(q)));
+    const list = r.jobs.filter(j => (!filter.machine || j.node_id === filter.machine) && (!filter.only || (filter.only === 'failed' ? j.failed : filter.only === 'off' ? j.on === false : j.kind === filter.only))
+      && (!q || `${j.title} ${j.name} ${j.command} ${j.node_name} ${j.when} ${j.description || ''}`.toLowerCase().includes(q)));
     const failed = r.jobs.filter(j => j.failed).length;
     root.innerHTML = `
     <p class="mut" style="margin:0 0 12px">Jobs your machines run on a schedule - <b>what</b> they run, <b>when</b>, <b>where</b>, and which other items they reach. Found by the atlas-agent (1.3.0 or newer): systemd timers and cron on Linux, Task Scheduler on Windows. The jobs every system brings (apt-daily, logrotate…) are left out. Atlas only reads them.</p>
@@ -27,14 +28,15 @@ export async function renderJobs(root) {
     </div>
     ${r.old_agents.length ? `<div class="hint">${icon('info')}<div><b>${r.old_agents.map(m => esc(m.name)).join(', ')}</b> ${r.old_agents.length > 1 ? 'have' : 'has'} an older agent (${esc(r.old_agents[0].version || 'unknown')}) that does not report scheduled jobs yet. Update it: <b>Settings → Agents</b> → tick <b>Let Linux agents update themselves</b>, or run the update command shown there once.</div></div>` : ''}
     <div class="mapbar">
-      <div class="seg">${[['', `All (${r.jobs.length})`], ['failed', `Failed (${failed})`], ['timer', 'Timers'], ['cron', 'Cron'], ['task', 'Windows']].map(([k, l]) => `<button class="btn sm ${filter.only === k ? 'on' : ''}" data-only="${k}">${l}</button>`).join('')}</div>
+      <div class="seg">${[['', `All (${r.jobs.length})`], ['failed', `Failed (${failed})`], ['off', `Off (${r.jobs.filter(j => j.on === false).length})`], ['timer', 'Timers'], ['cron', 'Cron'], ['task', 'Windows']].map(([k, l]) => `<button class="btn sm ${filter.only === k ? 'on' : ''}" data-only="${k}">${l}</button>`).join('')}</div>
       <select class="in sm" id="jm"><option value="">All machines</option>${machines.map(([id, n]) => `<option value="${esc(id)}" ${filter.machine === id ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
       <input class="in" id="jq" placeholder="Search: backup, rsync, nas…" value="${esc(filter.q)}" style="max-width:260px">
       <span class="grow"></span>
     </div>
     ${list.length ? `<div class="card" style="padding:0;overflow:auto"><table class="tbl jobs"><thead><tr><th>What</th><th>When</th><th>Where</th><th>Reaches</th><th>Next / last run</th></tr></thead><tbody>
-      ${list.map(j => `<tr class="${j.failed ? 'bad-row' : ''}">
-        <td><b>${esc(j.title)}</b> <span class="pill">${esc(kindTxt[j.kind] || j.kind)}</span>${j.flow_id ? ` <a class="pill" href="#/flows" title="Also on the Workflows page">${icon('flow', 11)} workflow</a>` : ''}
+      ${list.map(j => `<tr class="${j.failed ? 'bad-row' : ''}${j.on === false ? ' is-off' : ''}">
+        <td><b>${esc(j.title)}</b> ${j.on === false ? '<span class="pill off" title="Switched off - it does not run">off</span>' : j.on === true ? '<span class="pill on" title="Switched on - it runs on its schedule">on</span>' : ''} <span class="pill">${esc(kindTxt[j.kind] || j.kind)}</span>${j.flow_id ? ` <a class="pill" href="#/flows" title="Also on the Workflows page">${icon('flow', 11)} workflow</a>` : ''}
+          <div class="jdesc">${j.description ? `${esc(j.description)}<span class="mut jfrom">${{ you: ' - your words', systemd: ' - from the system', comment: ' - from the comment above it', atlas: ' - Atlas\'s guess' }[j.description_from] || ''}</span>` : '<span class="mut">No description yet.</span>'}${can('write') ? ` <button class="tlink" data-note="${esc(j.key)}" title="Write what this job does in your own words">${j.description_from === 'you' ? 'Edit' : 'Describe'}</button>` : ''}</div>
           ${j.command ? `<div class="mono mut" style="font-size:11.5px;word-break:break-all;margin-top:3px">${esc(j.command)}</div>` : ''}
           <div class="mut" style="font-size:11.5px">${esc(j.kind === 'cron' ? j.name : j.name)}${j.user ? ` · runs as ${esc(j.user)}` : ''}</div></td>
         <td style="min-width:150px"><b style="font-weight:600">${esc(j.when || '-')}</b>${j.when !== j.schedule && j.schedule ? `<div class="mono mut" style="font-size:11.5px">${esc(j.schedule)}</div>` : ''}</td>
@@ -48,7 +50,16 @@ export async function renderJobs(root) {
     root.querySelector('#jm').onchange = (e) => { filter.machine = e.target.value; draw(); };
     const qi = root.querySelector('#jq');
     qi.oninput = () => { filter.q = qi.value; const pos = qi.selectionStart; draw(); const n = root.querySelector('#jq'); n.focus(); n.setSelectionRange(pos, pos); };
-    root.onclick = (e) => {
+    root.onclick = async (e) => {
+      const nb = e.target.closest('[data-note]');
+      if (nb) {
+        const j = r.jobs.find(x => x.key === nb.dataset.note);
+        const m = modal(`<h2>What does "${esc(j.title)}" do?</h2><p class="mut" style="margin-top:0">On ${esc(j.node_name)} · ${esc(j.when || j.schedule || '')}</p>
+          <form id="jnf"><label class="f">In your own words <span class="mut">(shown instead of the system's description or Atlas's guess; empty = remove)</span><textarea class="in" name="text" rows="3" maxlength="300" placeholder="e.g. Copies the Proxmox settings to the NAS every morning">${esc(j.description_from === 'you' ? j.description : '')}</textarea></label>
+          <div class="acts"><span class="grow"></span><button type="button" class="btn" data-close>Cancel</button><button class="btn pri">Save</button></div></form>`);
+        m.el.querySelector('#jnf').onsubmit = async (ev) => { ev.preventDefault(); try { await api('/api/schedules/note', { method: 'PUT', body: { key: j.key, text: ev.target.text.value } }); m.close(); renderJobs(root); } catch (err) { showError(err); } };
+        return;
+      }
       const o = e.target.closest('[data-only]'); if (o) { filter.only = o.dataset.only; return draw(); }
       const g = e.target.closest('[data-go]'); if (g) openItem(g.dataset.go);
     };

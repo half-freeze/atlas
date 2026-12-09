@@ -275,10 +275,12 @@ function notifications(v) {
     <form class="card" id="qf">
       <label class="tog"><input type="checkbox" name="enabled" ${n.quiet?.enabled ? 'checked' : ''}> Use quiet hours</label>
       <div class="form-grid"><label class="f">From<input class="in" type="time" name="from" value="${esc(n.quiet?.from || '23:00')}"></label><label class="f grow">To<input class="in" type="time" name="to" value="${esc(n.quiet?.to || '07:00')}"></label><label class="f grow">Don't repeat the same alert for (minutes)<input class="in" type="number" name="repeat" value="${n.repeat_minutes ?? 240}"></label></div>
+      <label class="f" style="max-width:560px">Collect alerts into one message for up to (seconds) <span class="mut">(0 = send each one at once)</span><input class="in" type="number" min="0" max="900" name="group" value="${n.group_seconds ?? 180}"></label>
+      <p class="mut" style="font-size:12.5px;margin:-4px 0 10px">Atlas sends as soon as no new alert has come for a minute (the burst is over), and at the latest after this time - default 180 s (3 minutes). A stopped container with 20 apps inside is <b>one</b> message, not 21. Something that goes down and comes back meanwhile is one line ("was down for a moment").</p>
       <div class="acts" style="justify-content:flex-start"><button class="btn pri">Save</button></div></form>`;
   v.querySelector('#cadd').onclick = () => channelForm();
   v.querySelector('#radd').onclick = () => ruleForm();
-  v.querySelector('#qf').onsubmit = (e) => { e.preventDefault(); const f = e.target; saveSettings({ notifications: { quiet: { enabled: f.enabled.checked, from: f.from.value, to: f.to.value }, repeat_minutes: Number(f.repeat.value) } }); };
+  v.querySelector('#qf').onsubmit = (e) => { e.preventDefault(); const f = e.target; saveSettings({ notifications: { quiet: { enabled: f.enabled.checked, from: f.from.value, to: f.to.value }, repeat_minutes: Number(f.repeat.value), group_seconds: Math.max(0, Math.min(900, Number(f.group.value) || 0)) } }); };
   v.onclick = async (e) => {
     const t = e.target.closest('[data-test],[data-cedit],[data-cdel],[data-redit],[data-rdel]'); if (!t) return;
     try {
@@ -523,7 +525,7 @@ async function logs(v, params = {}) {
   const comp = v.querySelector('#lc');
   let entries = [];
   const draw = () => {
-    v.querySelector('#lb').innerHTML = entries.map((e, i) => `<div class="logline" data-i="${i}"><span class="mut">${esc(new Date(e.t).toDateString() === new Date().toDateString() ? new Date(e.t).toLocaleTimeString() : new Date(e.t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }))}</span><span class="lv ${e.level}">${e.level.toUpperCase()}</span><span class="mut" style="overflow:hidden;text-overflow:ellipsis">${esc(e.component)}</span><span>${esc(e.msg)}${e.hint ? ` <span class="mut">- ${esc(e.hint)}</span>` : ''}</span></div>`).join('') || '<div class="mut" style="padding:12px">Nothing matches.</div>';
+    v.querySelector('#lb').innerHTML = entries.map((e, i) => `<div class="logline${e.fixed_at ? ' was-fixed' : ''}" data-i="${i}"><span class="mut">${esc(new Date(e.t).toDateString() === new Date().toDateString() ? new Date(e.t).toLocaleTimeString() : new Date(e.t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }))}</span><span class="lv ${e.level}">${e.level.toUpperCase()}</span><span class="mut" style="overflow:hidden;text-overflow:ellipsis">${esc(e.component)}</span><span>${esc(e.msg)}${e.hint ? ` <span class="mut">- ${esc(e.hint)}</span>` : ''}${e.fixed_at ? ` <span class="fixed">${icon('check', 12)} working again ${ago(e.fixed_at)}</span>` : ''}</span></div>`).join('') || '<div class="mut" style="padding:12px">Nothing matches.</div>';
   };
   const q = () => `level=${v.querySelector('#lv .on')?.dataset.l || ''}&component=${encodeURIComponent(comp.value)}&q=${encodeURIComponent(v.querySelector('#lq').value)}`;
   const load = async () => {

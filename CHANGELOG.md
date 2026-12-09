@@ -1,5 +1,53 @@
 # Changelog
 
+## 0.9.3 - alerts that close themselves
+
+- **Every open alert is checked again every minute** and closed when its problem is gone: a source
+  that can be read again, something that is up again, an item found again, or anything about an
+  item, source or workflow that was removed. Before, an alert was only closed at the moment Atlas
+  *saw* the problem end - after a restart or an update it no longer knew, so alerts like
+  *"Cannot read TrueNAS"* stayed although TrueNAS was read fine.
+- A source read without errors and something answering again also close their alert at once,
+  even if the alert was raised before a restart.
+- The System Log says which alert was closed and why.
+- **System Log: the error number counts only errors that are still a problem.** An error stops
+  counting once the same part works again (a source read fine, a notification sent), and its line
+  says *"working again 5 min ago"*. The number next to **Settings** also updates live.
+- **Notifications come grouped:** alerts are collected and go out as **one message** per channel
+  once the burst is over (no new alert for a minute), at the latest after 3 minutes - *"Homelab: 2 down, 1 back, 1 other"* with a DOWN / BACK / ALSO list inside - instead of
+  20 separate pushes. A single alert still goes out on its own. Something that goes down and comes back
+  meanwhile is one line ("was down for a moment"). The longest wait is a setting (Settings →
+  Notifications → Collect alerts into one message for up to …; 0 = send each at once).
+- **A stopped container is one alert, not one per app inside it.** The alert says what is wrong,
+  where it runs and what is inside it (*"Stopped - Proxmox says it is not running · Inside it: sonarr,
+  radarr, bazarr…"*). When an app inside stops answering, Atlas asks Proxmox at once whether the
+  container itself stopped. The apps inside no longer send their own "is down", nor a misleading
+  "is back - dockerArrstack is down" afterwards.
+- "Agent: no report" no longer alerts on its own when the machine is stopped or its host is down
+  (the down alert already says so; the check still shows on the item).
+- Down reasons in plain words: *"The machine cannot be reached (port 9200) - it is off, or the
+  network to it is down"* instead of `EHOSTUNREACH on port 9200`; *"Cloudflare could not reach your
+  server - usually the tunnel or the machine behind it is down (HTTP 530)"*; *"Stopped - Proxmox says
+  it is not running"* instead of *"Stopped (reported by its source)"*.
+- **Workflows: search and filters.** A search box (names, triggers, steps and the items in them -
+  every word must match) and **All / Last run failed / Found by Atlas / Made by you**, in one toolbar
+  where every control is the same height. The search keeps its words while live updates come in.
+  On each card the buttons are the same size and line up across a row: **Play on the map** on top,
+  then **Runs**, **Edit** and **Remove** (now with its name, not only a bin icon).
+- **Scheduled Jobs: what each job does, and whether it is on.**
+  - A description under every job: the system's own (a systemd service's Description, or the
+    comment line just above a cron line), otherwise Atlas's plain-words guess from the command
+    ("Updates the Pi-hole block lists", "Makes a backup (script …)"). **Describe** lets you write
+    your own words, which always win. The text says where it came from.
+  - **on / off:** a timer that is not active, or a cron line switched off with `#`, shows as **off**
+    (faded, with an **Off** filter). Switched-off jobs do not become workflows.
+  - Names skip what only sets a job up (`PATH="…"`, `cd … &&`), so the Pi-hole job is no longer
+    called `"`.
+  - Needs **atlas-agent 1.5.0** for descriptions and on/off from the machine (agents with self-update
+    on get it by themselves; Atlas's guess and your own words work with older agents too).
+- The ntfy error hint no longer talks about Proxmox, and the general "not allowed" hint is worded
+  for any system.
+
 ## 0.9.2 - TrueNAS on every version, ntfy with a login, Alerts you can trust
 
 **TrueNAS**

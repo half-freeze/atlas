@@ -67,12 +67,16 @@ export function nodeChecks(node, live = getLive(node.id) || {}) {
   }
 
   // atlas-agent heartbeat
+  // (not when the machine itself is stopped or its host is down - that alert already says so)
+  // No separate alert when the machine itself is stopped, its host is down, or it is a machine only
+  // the agent watches (that one already turns "down" when reports stop) - the check still shows.
+  const quietAgent = live.source_status === 'stopped' || live.status === 'unreachable' || (node.agent_source && node.source_id === node.agent_source);
   if (live.agent_last) {
     const age = Date.now() - Date.parse(live.agent_last);
     const limit = Math.max(180000, 3 * (live.agent_interval || 60) * 1000);
     const mins = Math.round(age / 60000);
     out.push(age > limit
-      ? { id: 'agent', label: 'Agent', ok: false, severity: 'critical', detail: `no report for ${mins} min`, event: 'check_failed', help: 'The machine may be off, or the agent stopped. On Linux: systemctl status atlas-agent' }
+      ? { id: 'agent', label: 'Agent', ok: false, severity: 'critical', detail: `no report for ${mins} min`, event: quietAgent ? undefined : 'check_failed', help: 'The machine may be off, or the agent stopped. On Linux: systemctl status atlas-agent' }
       : { id: 'agent', label: 'Agent', ok: true, detail: `reported ${Math.max(1, Math.round(age / 1000))} s ago` });
   }
 
@@ -90,7 +94,7 @@ export function evaluate(node) {
     const base = `check:${c.id}:${node.id}`;
     for (const sev of ['warning', 'critical']) {
       const key = `${base}:${sev}`;
-      if (!c.ok && c.severity === sev) {
+      if (!c.ok && c.severity === sev && c.event) { // a failing check without an event shows, but alerts nobody
         if (!isActive(key)) emitEvent(c.event, { key, title: `${node.name} - ${c.label}: ${c.detail}`, message: c.help || '', severity: sev, node_id: node.id });
       } else resolveAlert(key);
     }

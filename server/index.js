@@ -15,6 +15,7 @@ import { createServer } from './http.js';
 import './api/routes.js';
 import { scheduleSources, stopSources } from './collectors/index.js';
 import { startHealth, stopHealth } from './health.js';
+import { reconcileAlerts } from './reconcile.js';
 import { runGuessPolicy } from './policy.js';
 
 const log = logger('system');
@@ -49,10 +50,12 @@ if (!config.demo) { adoptLockedSource(); setTimeout(() => checkForUpdate().catch
 setTimeout(() => { runGuessPolicy(); cleanupLogs(); }, 10000);
 const saver = setInterval(() => saveState(store.settings().metrics?.retention_days), 5 * 60000);
 const quiet = setInterval(releaseHeld, 5 * 60000);
+// open alerts whose problem is gone are closed - first a minute after start, then every minute
+const tidy = setInterval(() => { try { reconcileAlerts(); } catch (e) { console.error(e); } }, 60000);
 
 async function shutdown(sig) {
   log.info(`Stopping (${sig})`);
-  clearInterval(hourly); clearInterval(saver); clearInterval(quiet);
+  clearInterval(hourly); clearInterval(saver); clearInterval(quiet); clearInterval(tidy);
   stopSources(); stopHealth();
   try { saveState(store.settings().metrics?.retention_days); await flushGit(); } catch { /* ignore */ }
   flush();

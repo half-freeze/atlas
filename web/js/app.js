@@ -203,6 +203,7 @@ function updateBadges() {
   document.querySelectorAll('.nav [data-nav=alerts] .cnt, .bottom [data-nav=alerts] .cnt').forEach(b => b.classList.toggle('crit', unseen.some(x => x.severity === 'critical')));
   set('.nav [data-nav=guesses], .bottom [data-nav=more]', c.guesses);
   set('.nav [data-nav=devices]', S.data.devices_unknown || 0);
+  set('.nav [data-nav=settings]', S.data.errors_last_hour || 0); // errors that are still a problem
 }
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {

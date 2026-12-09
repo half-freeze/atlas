@@ -53,7 +53,7 @@ export const DEFAULT_CATEGORIES = [
 export const DEFAULT_SETTINGS = {
   general: { name: 'My homelab', timezone: 'UTC', language: 'en', theme: 'fog', location: { name: '', lat: null, lon: null } },
   health: { interval_seconds: 60, failures_before_alert: 3, slow_ms: 2000, disk_warn_percent: 85, disk_crit_percent: 95, cert_check: true, cert_warn_days: 14, backup_max_hours: 48, windows: [] },
-  notifications: { quiet: { enabled: false, from: '23:00', to: '07:00' }, repeat_minutes: 240 },
+  notifications: { quiet: { enabled: false, from: '23:00', to: '07:00' }, repeat_minutes: 240, group_seconds: 180 },
   ai: { enabled: false, local_only: true, task_models: { chat: null, describe: null } },
   guess_policy: { mode: 'add', auto_confirm_days: 14, reminder_day: 7, ai_may_propose: ['nodes', 'links', 'categories', 'types', 'flows'] },
   data: { git: { enabled: false, push: false, remote: '', branch: 'main', author_name: 'Homelab Atlas', username: '' } },

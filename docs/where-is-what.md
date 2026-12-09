@@ -47,7 +47,8 @@ and IPs for the privacy check).
 | `collectors/` | **One file per system Atlas reads**: `proxmox.js`, `truenas.js`, `docker.js` (Docker + Portainer), `coolify.js`, `tailscale.js`, `cloudflare.js`, `pihole.js`, `crowdsec.js`. `index.js` runs them, merges what they find, enriches instead of duplicating. How to write one: [collectors.md](collectors.md) |
 | `health.js` | HTTP/TCP checks every minute, up / slow / down, "unreachable" under a down parent |
 | `checks.js` | Disk, certificate, backup, agent-heartbeat checks → alerts |
-| `alerts.js` | Events → rules → channels, quiet hours, no repeats; alerts clear themselves |
+| `alerts.js` | Events → rules → channels, quiet hours, no repeats |
+| `reconcile.js` | Every minute: closes open alerts whose problem is gone (also ones left from before a restart) |
 | `notify/index.js` | The channels: ntfy, Telegram, Discord, Slack, Gotify, Pushover, email, webhook, Apprise |
 | `agent.js` | atlas-agent reports → machines, Docker containers, scheduled jobs, kernel messages, disks; agent self-update offer |
 | `setup.js` | One-command setup codes (Proxmox, TrueNAS, one machine, all containers) |

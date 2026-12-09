@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 0.9.2" src="https://img.shields.io/badge/version-0.9.2-0F5560">
+  <img alt="Version 0.9.3" src="https://img.shields.io/badge/version-0.9.3-0F5560">
   <img alt="Licence AGPL-3.0" src="https://img.shields.io/badge/licence-AGPL--3.0-0F5560">
   <img alt="Node 22" src="https://img.shields.io/badge/node-%E2%89%A522.19-0F5560">
   <img alt="Docker" src="https://img.shields.io/badge/docker-compose-0F5560">
@@ -69,7 +69,7 @@
 | 🛡️ **Network & Security** | One page with everything reachable from the internet - tunnels and DNS names pointing at your home - (and whether a login page is in front), open ports on your machines, who is logged in to Atlas and to your machines, devices on the network, addresses **CrowdSec** blocks, and security events. |
 | ✔️ **Tasks** | A numbered to-do list next to the map - **the number is the priority**, moved up or down with ↑ ↓, drag and drop or *Move to number*. **Groups**, people, **search** over titles and notes, a **source** link, tasks that **wait for** other tasks, and a **Check this task** note when an item a task is about changed after the task was written. **Export** to Markdown or CSV. AI agents can search, add, move and tick tasks over MCP. |
 | 📥 **Bring what you have** | Import your inventory sheet (items) and your to-do sheet (tasks) from CSV - with a preview first. Check hand-edited YAML files with `npm run validate`. |
-| 🔔 **Alerts anywhere** | ntfy, Telegram, Discord, Slack, Gotify, Pushover, email, any webhook, or Apprise (100+ services). Rules for what goes where, quiet hours, and no repeats. |
+| 🔔 **Alerts anywhere** | ntfy, Telegram, Discord, Slack, Gotify, Pushover, email, any webhook, or Apprise (100+ services). Rules for what goes where, quiet hours, no repeats, and a burst of alerts grouped into one message. |
 | ▶️ **Workflows** | Draw how work moves through your homelab ("someone streams a movie", "nightly backup") and replay it step by step on the map. Your scripts report each step, so every workflow keeps a **run history** and a failed run sends an alert. Atlas also **suggests workflows** it can see (Proxmox backup jobs, **timers and cron jobs** on your machines, Coolify deploys, Watchtower updates, and common app chains like *Request a movie*: Seerr → Radarr → qBittorrent → Jellyfin) and **learns** new ones: when a script reports the same steps three times, the workflow is suggested already filled in. |
 | 💬 **Ask Atlas** | Optional AI chat that knows your map: *"What is reachable from the internet?"*, *"Add my Minecraft server, CT 150, port 25565"*. Works with Ollama (fully local), any OpenAI-compatible server, Anthropic or Gemini. It only **suggests** - nothing is saved until you press **Apply**. Minimize it while it thinks; the button says when the answer is ready. |
 | 🤖 **MCP for AI agents** | Claude, Open WebUI or your own agent can read the live map over **MCP** - search items, see what is down, list alerts and workflows, report workflow steps. With a *propose* token an agent can suggest new items, which wait as AI guesses until you confirm them. |
@@ -841,6 +841,13 @@ the dashboard, and sends an alert. When it is fine again, the alert clears by it
 Under **What goes where** choose which events go to which channel (for example: *everything* to
 ntfy, only *critical* to Telegram). **Quiet hours** hold non-critical alerts overnight and send one
 summary in the morning. **Don't repeat** stops the same alert from being sent again for a while.
+
+**Grouping:** alerts are collected and go out as **one message** per channel once the burst is over
+(no new alert for a minute, at the latest after 3 minutes) -
+*"Homelab: 2 down, 1 back, 1 other"* with the list inside - so a stopped container with 20 apps in it
+is one push, not 21. A machine's down alert says what is wrong, where it runs and which apps are
+inside it. Change the 3 minutes (or switch grouping off with 0) under **Settings → Notifications →
+Collect alerts into one message for up to**.
 
 Events: something is down / back up, new item found, item no longer found, "AI guess" reminder,
 a source cannot be read / can be read again, disk or pool almost full, certificate expiring,

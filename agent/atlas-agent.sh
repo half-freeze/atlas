@@ -17,7 +17,7 @@
 #   ATLAS_URL=http://192.0.2.20:8080   ATLAS_TOKEN=atl_...   ATLAS_INTERVAL=60   ATLAS_INSECURE=0
 #   ATLAS_AUTO_UPDATE=0   never update this agent by itself, even when Atlas allows it
 set -u
-AGENT_VERSION=1.4.0
+AGENT_VERSION=1.5.0
 [ -r /etc/atlas-agent.env ] && . /etc/atlas-agent.env
 ATLAS_URL="${ATLAS_URL:-}"; ATLAS_TOKEN="${ATLAS_TOKEN:-}"; ATLAS_INTERVAL="${ATLAS_INTERVAL:-60}"
 STATE_DIR="${ATLAS_STATE_DIR:-/var/lib/atlas-agent}"
@@ -100,11 +100,12 @@ ips_json() {
 # Scheduled jobs: systemd timers and cron lines. Fields are split by \037 (empty fields stay).
 schedules_json() {
   local US=$'\037'
+  # Fields: kind, name, schedule, user, command, next, last, result, on (yes/no), description
   {
     if command -v systemctl >/dev/null 2>&1; then
       systemctl list-timers --all --no-legend --plain 2>/dev/null | awk '{for(i=1;i<=NF;i++) if ($i ~ /\.timer$/) {print $i; break}}' | sort -u | head -40 |
       while read -r t; do
-        local svc cal cmd next last result
+        local svc cal cmd next last result on desc act
         svc=$(systemctl show "$t" -p Unit --value 2>/dev/null)
         cal=$(systemctl show "$t" -p TimersCalendar --value 2>/dev/null | sed -n 's/.*OnCalendar=\([^;]*\) ;.*/\1/p' | head -1 | sed 's/ *$//')
         [ -z "$cal" ] && cal=$(systemctl show "$t" -p TimersMonotonic --value 2>/dev/null | sed -n 's/^{ \([A-Za-z]*\)=\([^ ;]*\).*/\1 \2/p' | head -1)
@@ -112,27 +113,44 @@ schedules_json() {
         last=$(systemctl show "$t" -p LastTriggerUSec --value 2>/dev/null)
         cmd=$(systemctl show "$svc" -p ExecStart --value 2>/dev/null | sed -n 's/.*argv\[\]=\([^;]*\) ;.*/\1/p' | head -1 | sed 's/ *$//')
         result=$(systemctl show "$svc" -p Result --value 2>/dev/null)
-        printf 'timer%s%s%s%s%sroot%s%s%s%s%s%s%s%s\n' "$US" "$t" "$US" "$cal" "$US" "$US" "$cmd" "$US" "$next" "$US" "$last" "$US" "$result"
+        act=$(systemctl show "$t" -p ActiveState --value 2>/dev/null)
+        if [ "$act" = "active" ]; then on=yes; else on=no; fi
+        desc=$(systemctl show "$svc" -p Description --value 2>/dev/null)
+        if [ -z "$desc" ] || [ "$desc" = "$svc" ]; then desc=$(systemctl show "$t" -p Description --value 2>/dev/null); fi
+        printf 'timer%s%s%s%s%sroot%s%s%s%s%s%s%s%s%s%s%s%s\n' "$US" "$t" "$US" "$cal" "$US" "$US" "$cmd" "$US" "$next" "$US" "$last" "$US" "$result" "$US" "$on" "$US" "$desc"
       done
     fi
+    # cron: a line switched off with "#" is reported as off; a comment just above a job is its description
+    # shellcheck disable=SC2016
+    local CRON_AWK='
+      function job(line, off,   f, s, u, k, c, i, n) {
+        n = split(line, f, /[ \t]+/)
+        if (f[1] ~ /^@/) { s = f[1]; k = 2 } else { if (n < 6) return; s = f[1]" "f[2]" "f[3]" "f[4]" "f[5]; k = 6 }
+        if (sys) { u = f[k]; k++ } else u = user
+        c = ""; for (i = k; i <= n; i++) c = c (i > k ? " " : "") f[i]
+        if (c == "" || c ~ /run-parts|anacron|e2scrub|sessionclean|debian-sa1|popularity-contest|\/var\/backups\/home\.tgz/) return
+        print "cron", name, s, u, c, "", "", "", (off ? "no" : "yes"), desc
+      }
+      /^[ \t]*$/ { desc = ""; next }
+      /^[A-Za-z_][A-Za-z0-9_]*=/ { next }
+      /^[ \t]*#/ {
+        t = $0; sub(/^[ \t]*#+[ \t]*/, "", t)
+        if (t ~ /^(@(reboot|yearly|annually|monthly|weekly|daily|hourly)|[0-9*\/,-]+[ \t]+[0-9*\/,-]+[ \t]+[0-9*\/,?LW-]+[ \t]+[0-9A-Za-z*\/,-]+[ \t]+[0-9A-Za-z*\/,?L#-]+)[ \t]+[^ \t]/) { job(t, 1); desc = ""; next }
+        if (t !~ /^(m h|Edit this file|Each task|indicating|and what|To define|minute \(m\)|and day of week|Notice that|daemon|Output of the|email to|For example|at 5 a\.m|For more information|$)/) { if (desc != "") desc = desc " "; desc = substr(desc t, 1, 200) }
+        next
+      }
+      { t = $0; sub(/^[ \t]+/, "", t); job(t, 0); desc = "" }'
     for f in /etc/crontab /etc/cron.d/*; do
       [ -f "$f" ] && [ -r "$f" ] || continue
-      awk -v n="$(basename "$f")" -v OFS="$US" '/^[[:space:]]*(#|$)/ {next} /^[A-Za-z_][A-Za-z0-9_]*=/ {next}
-        { if ($1 ~ /^@/) { s=$1; u=$2; k=3 } else { s=$1" "$2" "$3" "$4" "$5; u=$6; k=7 }
-          c=""; for (i=k;i<=NF;i++) c=c (i>k?" ":"") $i
-          if (c ~ /run-parts|anacron|e2scrub|sessionclean|debian-sa1|popularity-contest/) next
-          print "cron", n, s, u, c, "", "", "" }' "$f"
+      awk -v name="$(basename "$f")" -v sys=1 -v OFS="$US" "$CRON_AWK" "$f"
     done
     for f in /var/spool/cron/crontabs/* /var/spool/cron/*; do
       [ -f "$f" ] && [ -r "$f" ] || continue
-      awk -v u="$(basename "$f")" -v OFS="$US" '/^[[:space:]]*(#|$)/ {next} /^[A-Za-z_][A-Za-z0-9_]*=/ {next}
-        { if ($1 ~ /^@/) { s=$1; k=2 } else { s=$1" "$2" "$3" "$4" "$5; k=6 }
-          c=""; for (i=k;i<=NF;i++) c=c (i>k?" ":"") $i
-          print "cron", "crontab of " u, s, u, c, "", "", "" }' "$f"
+      awk -v name="crontab of $(basename "$f")" -v user="$(basename "$f")" -v sys=0 -v OFS="$US" "$CRON_AWK" "$f"
     done
-  } 2>/dev/null | head -60 | while IFS="$US" read -r k n s u c nx l r; do
-    printf '{"kind":"%s","name":"%s","schedule":"%s","user":"%s","command":"%s","next":"%s","last":"%s","result":"%s"},' \
-      "$(js "$k")" "$(js "$n")" "$(js "$s")" "$(js "$u")" "$(js "${c:0:300}")" "$(js "$nx")" "$(js "$l")" "$(js "$r")"
+  } 2>/dev/null | head -60 | while IFS="$US" read -r k n s u c nx l r on d; do
+    printf '{"kind":"%s","name":"%s","schedule":"%s","user":"%s","command":"%s","next":"%s","last":"%s","result":"%s","on":"%s","description":"%s"},' \
+      "$(js "$k")" "$(js "$n")" "$(js "$s")" "$(js "$u")" "$(js "${c:0:300}")" "$(js "$nx")" "$(js "$l")" "$(js "$r")" "$(js "$on")" "$(js "${d:0:200}")"
   done | sed 's/,$//'
 }
 

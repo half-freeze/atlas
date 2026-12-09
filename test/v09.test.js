@@ -160,3 +160,98 @@ test('ntfy: own server with username and password (or token), JSON publish, clea
     await assert.rejects(deliver({ id: 'n1', kind: 'ntfy', server, topic: 'other-topic', username: 'phone' }, entry), /may not send to the topic "other-topic".*ntfy access phone other-topic rw/);
   } finally { srv.close(); }
 });
+
+test('alerts close themselves when the problem is gone - also alerts left from before a restart', async () => {
+  const { emitEvent, isActive } = await import('../server/alerts.js');
+  const { reconcileAlerts } = await import('../server/reconcile.js');
+  const { setLive, setSourceState } = await import('../server/state.js');
+  store.create('nodes', { id: 'nas', name: 'NAS', type_id: 'app', category_id: 'unsorted' }, A, 'test');
+  store.create('sources', { id: 'tn', kind: 'truenas', name: 'TrueNAS', url: 'https://192.0.2.9' }, A, 'test');
+  // raised "before the restart": nothing in memory says they were failing
+  emitEvent('node_down', { key: 'down:nas', title: 'NAS is down', node_id: 'nas' });
+  emitEvent('source_error', { key: 'source:tn', title: 'Cannot read TrueNAS', source_id: 'tn' });
+  emitEvent('node_down', { key: 'down:gone', title: 'Old thing is down', node_id: 'gone' });
+  emitEvent('check_failed', { key: 'check:disk:nas:warning', title: 'NAS - disk', node_id: 'nas' });
+  setLive('nas', { status: 'unknown' });
+  reconcileAlerts();
+  assert.ok(isActive('down:nas'), 'an unknown status closes nothing (just after start)');
+  assert.ok(isActive('source:tn'), 'a source not read yet closes nothing');
+  assert.ok(!isActive('down:gone'), 'an alert about a removed item closes');
+  setLive('nas', { status: 'up' }); setSourceState('tn', { status: 'ok' });
+  reconcileAlerts();
+  assert.ok(!isActive('down:nas')); assert.ok(!isActive('source:tn'));
+  assert.ok(isActive('check:disk:nas:warning'), 'checks are closed by the check itself, not here');
+  store.remove('nodes', 'nas', A, 'test'); reconcileAlerts();
+  assert.ok(!isActive('check:disk:nas:warning'), 'but closed when the item is removed');
+  store.remove('sources', 'tn', A, 'test');
+});
+
+test('System Log: an error stops counting once the same part works again, and says so', async () => {
+  const L = await import('../server/log.js');
+  const before = L.recentErrors(60);
+  L.log('error', 'notify:testapp', 'Sending via "x" failed: ntfy: this server needs a login (HTTP 403).');
+  L.log('error', 'collector:testsrc', 'Scan of "testsrc" failed: HTTP 403');
+  assert.equal(L.recentErrors(60), before + 2);
+  await new Promise(r => setTimeout(r, 5));
+  L.log('info', 'notify:testapp', 'Test message sent via "x"');
+  L.log('info', 'collector:testsrc', 'Retry failed again'); // not a success
+  assert.equal(L.recentErrors(60), before + 1, 'only the part that still fails counts');
+  const lines = L.queryLogs({ level: 'error' });
+  assert.ok(lines.find(e => e.component === 'notify:testapp').fixed_at, 'the fixed error says when it worked again');
+  assert.ok(!lines.find(e => e.component === 'collector:testsrc').fixed_at);
+  assert.match(L.hintFor('Sending via "x" failed: ntfy: this server needs a login (HTTP 403).'), /login \(or token\) and the topic/);
+});
+
+test('Scheduled jobs: names skip PATH=…, a plain-words description when the system gives none', async () => {
+  const { describeJob } = await import('../server/flows.js');
+  assert.equal(describeJob({ kind: 'cron', name: 'pihole', command: 'PATH="$PATH:/usr/sbin" pihole updateGravity >/dev/null' }).text, 'Updates the Pi-hole block lists');
+  assert.deepEqual(describeJob({ kind: 'cron', name: 'crontab of root', command: '/usr/local/bin/proxmox-config-backup.sh', description: 'Copy the Proxmox config to the NAS' }), { text: 'Copy the Proxmox config to the NAS', from: 'comment' });
+  assert.match(describeJob({ kind: 'cron', name: 'crontab of root', command: '/usr/local/bin/clean-logs.sh' }).text, /Cleans up old files \(script clean-logs.sh\)/);
+  assert.match(describeJob({ kind: 'cron', name: 'crontab of root', command: '/usr/local/bin/mount-watchdog.sh > /dev/null 2>&1' }).text, /Checks that something is still working/);
+  assert.equal(describeJob({ kind: 'timer', name: 'wtmpdb-rotate.timer', command: '/usr/bin/wtmpdb rotate' }).from, 'atlas');
+});
+
+test('notifications: a burst becomes one message - apps inside a stopped machine fold into its alert', async () => {
+  const { groupEntries } = await import('../server/alerts.js');
+  store.create('nodes', { id: 'ct104', name: 'dockerArrstack', type_id: 'lxc', category_id: 'unsorted' }, A, 'test');
+  for (const a of ['sonarr', 'radarr', 'bazarr']) store.create('nodes', { id: a, name: a, type_id: 'app', category_id: 'unsorted', parent_id: 'ct104' }, A, 'test');
+  store.create('nodes', { id: 'immich', name: 'immich', type_id: 'lxc', category_id: 'unsorted' }, A, 'test');
+  store.create('nodes', { id: 'blog', name: 'blog', type_id: 'app', category_id: 'unsorted' }, A, 'test');
+  const burst = [
+    { event: 'node_down', severity: 'critical', node_id: 'sonarr', title: 'sonarr is down', message: 'The machine cannot be reached (port 8989)' },
+    { event: 'node_down', severity: 'critical', node_id: 'radarr', title: 'radarr is down', message: 'x' },
+    { event: 'node_down', severity: 'critical', node_id: 'ct104', title: 'dockerArrstack (CT 104) is down', message: 'Stopped - Proxmox says it is not running\nInside it (cannot be reached until it runs again): sonarr, radarr, bazarr' },
+    { event: 'node_down', severity: 'critical', node_id: 'immich', title: 'immich (CT 102) is down', message: 'Stopped - Proxmox says it is not running' },
+    { event: 'node_down', severity: 'critical', node_id: 'blog', title: 'blog is down', message: 'x' },
+    { event: 'node_up', severity: 'info', node_id: 'blog', title: 'blog is back', message: 'Answering again.' },
+    { event: 'check_failed', severity: 'warning', node_id: 'immich', title: 'immich - Space used: 87% full', message: '' },
+  ];
+  const out = groupEntries(burst);
+  assert.equal(out.length, 1);
+  const m = out[0];
+  assert.equal(m.severity, 'critical');
+  assert.equal(m.title, 'Homelab: 2 down, 1 back, 1 other');
+  assert.match(m.message, /DOWN \(2\)\n• dockerArrstack \(CT 104\) is down\n   Stopped - Proxmox says it is not running\n   Inside it .*sonarr, radarr, bazarr/);
+  assert.doesNotMatch(m.message, /sonarr is down/, 'apps inside the stopped machine are folded in');
+  assert.match(m.message, /BACK \(1\)\n• blog was down for a moment and is back/);
+  assert.match(m.message, /ALSO \(1\)\n• immich - Space used: 87% full/);
+  // a single alert goes out unchanged
+  assert.equal(groupEntries([burst[3]])[0].title, 'immich (CT 102) is down');
+});
+
+test('notifications: a burst is collected until it is over (or at the latest after the set time)', async (t) => {
+  const al = await import('../server/alerts.js');
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const sent = [];
+  store.create('channels', { id: 'chx', kind: 'webhook', name: 'x', url: 'http://127.0.0.1:9/' }, A, 'test');
+  store.create('rules', { id: 'rx', events: ['*'], min_severity: 'info', channel_ids: ['chx'] }, A, 'test');
+  store.saveSettings({ notifications: { group_seconds: 180, repeat_minutes: 0 } }, A);
+  al.__setSender((ids, e) => { sent.push(e); return []; });
+  for (let i = 0; i < 5; i++) { await al.notify('node_down', { key: `k${i}`, event: 'node_down', title: `app${i} is down`, message: '', severity: 'critical' }); t.mock.timers.tick(40000); }
+  assert.equal(sent.length, 0, 'still coming in - nothing sent yet');
+  t.mock.timers.tick(40000); // 200 s after the first one: the 3-minute limit has passed
+  await new Promise(r => setImmediate(r));
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].title, /5 down/);
+  al.__setSender(null); store.remove('rules', 'rx', A, 'test'); store.remove('channels', 'chx', A, 'test');
+});

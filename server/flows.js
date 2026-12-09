@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 // Workflow runs (reported live by scripts, agents or MCP) and workflows Atlas finds by itself.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -80,10 +81,56 @@ export function recordFlowEvent(flow, body, actor, opts = {}) {
 // ---------- workflows Atlas finds by itself ----------
 
 /** "homelab-update" → "Homelab update"; a cron line → its script name. */
+/** The command without what only sets it up: `cd dir &&`, `PATH="…"` and other VAR=value, sudo, nice… */
+function mainCommand(command) {
+  let c = String(command || '').trim(), prev;
+  do {
+    prev = c;
+    c = c.replace(/^cd \S+ *(&&|;) */, '')
+      .replace(/^[A-Za-z_][A-Za-z0-9_]*=("[^"]*"|'[^']*'|\S*)\s+/, '')
+      .replace(/^(sudo|nice|ionice|nohup|env|flock -\w+ \S+|flock \S+|timeout \S+|\/usr\/bin\/env)\s+/, '');
+  } while (c !== prev);
+  return c;
+}
+
+/** What a job does, in plain words, when the system does not say: from well-known commands and the
+ *  words in a script's name. A description the system gives (or the owner typed) always wins. */
+const KNOWN_JOBS = [
+  [/hc-ping|healthchecks|uptime.?kuma|\/ping\/|betteruptime|cronitor/i, 'Tells a health-check service this machine is alive (it warns you when the pings stop)'],
+  [/pihole\s+updateGravity|gravity/i, 'Updates the Pi-hole block lists'],
+  [/pihole\s+flush/i, 'Empties the Pi-hole query log'],
+  [/certbot|acme\.sh|renew-?certs?|letsencrypt/i, 'Renews HTTPS certificates'],
+  [/wtmpdb/i, 'Tidies the login history (a standard system job)'],
+  [/logrotate/i, 'Rotates and compresses log files so they do not fill the disk'],
+  [/fstrim/i, 'Tells the SSD which blocks are free (keeps it fast)'],
+  [/apt-daily-upgrade/i, 'Installs security updates (Debian / Ubuntu)'],
+  [/apt-daily/i, 'Downloads the list of available updates'],
+  [/man-db/i, 'Refreshes the manual pages index'],
+  [/zpool\s+scrub|zfs-scrub|scrub/i, 'Checks every disk block of the pool for damage (scrub)'],
+  [/smartctl|smartd/i, 'Checks the health of the disks (SMART)'],
+  [/vzdump/i, 'Backs up Proxmox guests'],
+  [/proxmox-backup|pbs/i, 'Sends a backup to Proxmox Backup Server'],
+  [/docker\s+(system|image)\s+prune/i, 'Removes unused Docker images to free space'],
+  [/restic|borg|kopia|duplicati|rclone\s+(sync|copy)/i, 'Makes or copies a backup'],
+  [/rsync/i, 'Copies files to another place (rsync)'],
+  [/nvidia-smi\s+-pm/i, 'Keeps the NVIDIA GPU driver loaded (persistence mode)'],
+  [/watchtower/i, 'Updates Docker containers'],
+  [/update-lxcs?|pveam|apt(-get)?\s+(upgrade|dist-upgrade)/i, 'Updates the containers or packages'],
+];
+const WORDS = [[/backup|bak/i, 'Makes a backup'], [/clean|purge|prune|tidy/i, 'Cleans up old files'], [/reboot|restart/i, 'Restarts something when needed'], [/watchdog|monitor|check|health/i, 'Checks that something is still working'], [/sync/i, 'Keeps two places in sync'], [/update|upgrade/i, 'Installs updates'], [/mount/i, 'Checks a mounted share or disk'], [/report|digest|summary/i, 'Sends a report'], [/rotate/i, 'Rotates log files']];
+export function describeJob(j) {
+  if (j.description && j.description !== j.name) return { text: j.description, from: j.kind === 'timer' ? 'systemd' : 'comment' };
+  const cmd = `${j.name} ${j.command || ''}`;
+  for (const [re, text] of KNOWN_JOBS) if (re.test(cmd)) return { text, from: 'atlas' };
+  const prog = (mainCommand(j.command).split(/\s+/).find(w => /[a-z]/i.test(w) && !/^(bash|sh|python3?|node|php|perl)$/.test(w.split('/').pop())) || j.name || '').split('/').pop();
+  for (const [re, text] of WORDS) if (re.test(prog)) return { text: `${text} (script ${prog})`, from: 'atlas' };
+  return { text: '', from: null };
+}
+
 function prettyJob(j) {
   let base = j.name;
   if (j.kind === 'cron') {
-    const cmd = String(j.command || '').replace(/^(cd \S+ (&&|;) *)+/, '').replace(/^(sudo|nice|ionice|flock \S+|timeout \S+)\s+/g, '');
+    const cmd = mainCommand(j.command);
     const words = cmd.split(/\s+/).filter(Boolean);
     const prog = (words[0] || '').split('/').pop();
     base = /^(bash|sh|python3?|node|php|perl)$/.test(prog) && words[1] ? words[1].split('/').pop() : prog;
@@ -126,6 +173,9 @@ export function calendarText(expr) {
 }
 
 /** Every scheduled job the agents see, for the Scheduled Jobs page: what, when, where, what it reaches. */
+/** One job, the same across scans: machine + kind + name + command. */
+export function jobKey(nodeId, j) { return crypto.createHash('sha1').update(`${nodeId}|${j.kind}|${j.name}|${j.command || ''}`).digest('hex').slice(0, 16); }
+
 export function scheduleList() {
   const nodes = store.all('nodes');
   const flows = store.all('flows');
@@ -145,11 +195,13 @@ export function scheduleList() {
         node_id: n.id, node_name: n.name, kind: j.kind, name: j.name, title: prettyJob(j), user: j.user, command: j.command,
         schedule: j.schedule, when: when || j.schedule || '', next: j.next && j.next !== 'n/a' ? j.next : null, last: j.last && j.last !== 'n/a' ? j.last : null,
         result: j.result || null, failed: !!(j.result && !/^(success|0)$/i.test(j.result)),
+        on: j.on === 'yes' ? true : j.on === 'no' ? false : null, key: jobKey(n.id, j),
+        ...(() => { const own = (store.settings().job_notes || {})[jobKey(n.id, j)]; const d = describeJob(j); return own ? { description: own, description_from: 'you' } : { description: d.text, description_from: d.from }; })(),
         reaches: targetsOf(j.command, n, nodes).map(t => ({ id: t.id, name: t.name })), outside: outsideHosts(j.command, nodes), flow_id: flow?.id || null, flow_confirmed: !!flow?.confirmed,
       });
     }
   }
-  jobs.sort((a, b) => (b.failed - a.failed) || a.node_name.localeCompare(b.node_name) || a.title.localeCompare(b.title));
+  jobs.sort((a, b) => (b.failed - a.failed) || ((a.on === false) - (b.on === false)) || a.node_name.localeCompare(b.node_name) || a.title.localeCompare(b.title));
   return { jobs, machines_without_jobs: noJobs, old_agents: oldAgents };
 }
 /** Web addresses a command talks to that are not items on the map (e.g. a health-check service). */
@@ -312,7 +364,7 @@ export function discoverFlows() {
   // 5. Scheduled jobs the atlas-agent sees (systemd timers, cron, Windows Task Scheduler):
   //    the machine runs it on a schedule → the other items its command talks to.
   for (const n of nodes.filter(x => x.agent_source)) {
-    for (const j of ownSchedules(getLive(n.id)?.agent?.schedules)) {
+    for (const j of ownSchedules(getLive(n.id)?.agent?.schedules).filter(x => x.on !== 'no')) { // a job switched off is not a workflow
       const targets = targetsOf(j.command, n, nodes);
       const what = j.kind === 'timer' ? 'timer' : j.kind === 'task' ? 'scheduled task' : 'cron job';
       const name = prettyJob(j);

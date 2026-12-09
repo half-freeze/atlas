@@ -242,6 +242,13 @@ route('POST', '/api/flows/:id/event', 'read', (req) => {
   return recordFlowEvent(f, req.body || {}, req.user.actor);
 });
 route('GET', '/api/schedules', 'read', () => scheduleList());
+// Your own words for what a job does (wins over the system's description and Atlas's guess). Empty text removes it.
+route('PUT', '/api/schedules/note', 'write', (req) => {
+  const key = String(req.body?.key || ''), text = String(req.body?.text || '').trim().slice(0, 300);
+  if (!scheduleList().jobs.some(j => j.key === key)) throw Object.assign(new Error('No such scheduled job'), { status: 404 });
+  store.saveSettings({ job_notes: { [key]: text } }, req.user.actor);
+  return { ok: true, key, text };
+});
 route('POST', '/api/activity', 'activity', (req) => recordActivity(req.body || {}, req.user));
 route('GET', '/api/activity', 'read', () => ({ jobs: activityJobs() }));
 route('DELETE', '/api/activity/:key', 'write', (req) => { forgetJob(req.params.key); return { ok: true }; });

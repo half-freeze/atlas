@@ -21,7 +21,7 @@ import { logger } from '../log.js';
 import { getSecret } from '../secrets.js';
 import { setLive, getLive, setSourceState, getSourceState } from '../state.js';
 import { now, newId, slug, same } from '../util.js';
-import { emitEvent, resolveAlert } from '../alerts.js';
+import { isActive, emitEvent, resolveAlert } from '../alerts.js';
 import { enqueueDescribe } from '../ai/index.js';
 import { knownCategory } from '../known-apps.js';
 import { recompute } from '../health.js';
@@ -80,7 +80,7 @@ async function scan(c, source, manual) {
     try { discoverFlows(); } catch (e) { ctx.log.warn(`Workflow discovery failed: ${e.message}`); }
     const state = setSourceState(source.id, { status: 'ok', last_run: now(), duration_ms: Date.now() - started, summary: res.summary, error: null, hint: null, ...merged });
     ctx.log.info(`Scan finished in ${Date.now() - started} ms: ${res.summary}${merged.added ? `, ${merged.added} new` : ''}${merged.missing ? `, ${merged.missing} missing` : ''}`);
-    if (getSourceState(source.id).failing) emitEvent('source_ok', { key: `source:${source.id}`, title: `${source.name} can be read again`, severity: 'info', resolve: true });
+    if (getSourceState(source.id).failing || isActive(`source:${source.id}`)) emitEvent('source_ok', { key: `source:${source.id}`, title: `${source.name} can be read again`, severity: 'info', resolve: true });
     setSourceState(source.id, { failing: false });
     return state;
   } catch (e) {

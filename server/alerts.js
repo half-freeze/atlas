@@ -13,6 +13,7 @@ const log = logger('alerts');
 const active = new Map(); // key -> alert
 const lastSent = new Map();
 const held = [];
+let pending = []; let pendingTimer = null; let pendingStart = 0; // alerts waiting a moment to go out together
 const file = () => path.join(config.configDir, 'alerts.json');
 const histFile = () => path.join(config.configDir, 'alerts-history.jsonl');
 
@@ -69,10 +70,10 @@ export function ackAlert(key, actor) {
  * Something happened. Persistent events (down, errors) become active alerts until resolved;
  * all events may be sent to notification channels according to the rules.
  */
-export function emitEvent(event, { key, title, message = '', severity, node_id, source_id, resolve = false } = {}) {
+export function emitEvent(event, { key, title, message = '', severity, node_id, source_id, parent_id, resolve = false } = {}) {
   const ev = EVENTS.find(e => e.id === event);
   severity = severity || ev?.severity || 'info';
-  const entry = { id: newId('al-'), key: key || `${event}:${Date.now()}`, event, title, message, severity, node_id, source_id, since: now() };
+  const entry = { id: newId('al-'), key: key || `${event}:${Date.now()}`, event, title, message, severity, node_id, source_id, ...(parent_id ? { parent_id } : {}), since: now() };
   if (resolve && key && active.has(key)) { active.delete(key); save(); }
   if (PERSISTENT.has(event) && !resolve) {
     if (active.has(entry.key)) return; // already known
@@ -131,10 +132,72 @@ export async function notify(event, entry, { force = false } = {}) {
   const rk = `${entry.key}`;
   if (!force && lastSent.has(rk) && Date.now() - lastSent.get(rk) < (s.repeat_minutes || 240) * 60000 && entry.event !== 'node_up') return [];
   lastSent.set(rk, Date.now());
+  // Alerts that come close together go out as one message per channel (a stopped container with
+  // 20 apps inside is one message, not 21). 0 seconds = send each one at once.
+  // Collect: send when no new alert has come for a minute (the burst is over), and at the latest
+  // after the set time (default 3 minutes) - so a big burst that keeps coming is still one message.
+  const maxWait = force ? 0 : Number(s.group_seconds ?? 180);
+  if (maxWait > 0) {
+    pending.push({ entry, targets: [...targets] });
+    if (!pendingStart) pendingStart = Date.now();
+    const settle = Math.min(60, maxWait) * 1000;
+    const left = Math.max(0, pendingStart + maxWait * 1000 - Date.now());
+    clearTimeout(pendingTimer);
+    pendingTimer = setTimeout(() => { flushPending().catch(e => log.error(`Sending grouped alerts failed: ${e.message}`)); }, Math.min(settle, left));
+    pendingTimer.unref?.();
+    return [];
+  }
   return sendTo([...targets], entry);
 }
 
+const SEV_ORDER = { critical: 3, warning: 2, info: 1 };
+const firstLine = (t) => String(t || '').split('\n')[0];
+
+/** What a batch of alerts boils down to: drop what is said elsewhere, then one entry (or the one left). */
+export function groupEntries(entries) {
+  let list = [...entries];
+  const downIds = new Set(list.filter(e => e.event === 'node_down' && e.node_id).map(e => e.node_id));
+  const upIds = new Set(list.filter(e => e.event === 'node_up' && e.node_id).map(e => e.node_id));
+  // went down and came back inside the same minute: one line, not two messages
+  const blips = [...downIds].filter(id => upIds.has(id));
+  list = list.filter(e => !(blips.includes(e.node_id) && (e.event === 'node_down' || e.event === 'node_up')));
+  // something inside a machine that is down in the same batch: the machine's alert already lists it
+  const parentOf = (e) => e.parent_id || (e.node_id && store.get('nodes', e.node_id)?.parent_id) || null;
+  list = list.filter(e => !(e.event === 'node_down' && downIds.has(parentOf(e))) && !(e.event === 'node_up' && downIds.has(parentOf(e))));
+  const blipEntries = blips.map(id => ({ event: 'blip', severity: 'info', title: `${store.get('nodes', id)?.name || id} was down for a moment and is back` }));
+  const all = [...list, ...blipEntries];
+  if (all.length <= 1) return all[0] ? [all[0].event === 'blip' ? { ...all[0], key: `blip:${Date.now()}`, message: '' } : all[0]] : [];
+  const down = all.filter(e => e.event === 'node_down');
+  const back = all.filter(e => e.event === 'node_up' || e.event === 'blip');
+  const other = all.filter(e => !down.includes(e) && !back.includes(e)).sort((a, b) => SEV_ORDER[b.severity] - SEV_ORDER[a.severity]);
+  const worst = all.reduce((w, e) => (SEV_ORDER[e.severity] > SEV_ORDER[w] ? e.severity : w), 'info');
+  const parts = [down.length && `${down.length} down`, back.length && `${back.length} back`, other.length && `${other.length} other`].filter(Boolean);
+  const MAX = 25; let shown = 0;
+  const line = (e) => { if (shown >= MAX) return null; shown++; const d = String(e.message || '').split('\n').filter(Boolean); return `• ${e.title}${d[0] ? `\n   ${d[0]}` : ''}${d.find(x => /^Inside it/.test(x)) ? `\n   ${d.find(x => /^Inside it/.test(x))}` : ''}`; };
+  const section = (name, items) => items.length ? `${name} (${items.length})\n${items.map(line).filter(Boolean).join('\n')}` : '';
+  const body = [section('DOWN', down), section('BACK', back), section('ALSO', other)].filter(Boolean).join('\n\n');
+  const more = all.length - shown;
+  // phone apps cut long messages (ntfy, Telegram: about 4000 characters) - keep well under that
+  let text = body; if (text.length > 3400) text = `${text.slice(0, 3400).replace(/\n[^\n]*$/, '')}\n…`;
+  return [{ key: `group:${Date.now()}`, event: 'group', severity: worst, title: `Homelab: ${parts.join(', ')}`, message: `${text}${more > 0 ? `\n\n…and ${more} more - open Atlas → Alerts` : ''}`, since: now() }];
+}
+
+async function flushPending() {
+  pendingTimer = null; pendingStart = 0;
+  const batch = pending.splice(0);
+  if (!batch.length) return;
+  // one message per channel, with what that channel is meant to get
+  const byChannel = new Map();
+  for (const { entry, targets } of batch) for (const id of targets) { if (!byChannel.has(id)) byChannel.set(id, []); byChannel.get(id).push(entry); }
+  for (const [id, entries] of byChannel) for (const e of groupEntries(entries)) await sendTo([id], e);
+}
+
+let testSender = null;
+/** Tests only: catch what would be sent. */
+export function __setSender(fn) { testSender = fn; }
+
 async function sendTo(ids, entry) {
+  if (testSender) return testSender(ids, entry);
   const results = [];
   if (appConfig.demo) { log.info(`Demo mode: would send "${entry.title}" to ${ids.length} channel(s)`); return ids.map(id => ({ id, ok: true, demo: true })); }
   for (const id of ids) {
