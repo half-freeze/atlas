@@ -16,6 +16,7 @@ import crowdsec from './crowdsec.js';
 import { updateSecurity } from '../security.js';
 import { updateDevices } from '../devices.js';
 import { discoverFlows } from '../flows.js';
+import { linkShares } from '../sharelinks.js';
 import * as store from '../store.js';
 import { logger } from '../log.js';
 import { getSecret } from '../secrets.js';
@@ -77,6 +78,7 @@ async function scan(c, source, manual) {
     const merged = mergeResult(source, res.items || []);
     if (res.security) updateSecurity(source, res.security);
     if (res.devices) { const d = updateDevices(source, res.devices); if (d.new) res.summary += `, ${d.new} new device(s)`; }
+    try { linkShares(); } catch (e) { ctx.log.warn(`Storage lines failed: ${e.message}`); }
     try { discoverFlows(); } catch (e) { ctx.log.warn(`Workflow discovery failed: ${e.message}`); }
     const state = setSourceState(source.id, { status: 'ok', last_run: now(), duration_ms: Date.now() - started, summary: res.summary, error: null, hint: null, ...merged });
     ctx.log.info(`Scan finished in ${Date.now() - started} ms: ${res.summary}${merged.added ? `, ${merged.added} new` : ''}${merged.missing ? `, ${merged.missing} missing` : ''}`);

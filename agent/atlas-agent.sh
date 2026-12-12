@@ -17,7 +17,7 @@
 #   ATLAS_URL=http://192.0.2.20:8080   ATLAS_TOKEN=atl_...   ATLAS_INTERVAL=60   ATLAS_INSECURE=0
 #   ATLAS_AUTO_UPDATE=0   never update this agent by itself, even when Atlas allows it
 set -u
-AGENT_VERSION=1.5.0
+AGENT_VERSION=1.6.0
 [ -r /etc/atlas-agent.env ] && . /etc/atlas-agent.env
 ATLAS_URL="${ATLAS_URL:-}"; ATLAS_TOKEN="${ATLAS_TOKEN:-}"; ATLAS_INTERVAL="${ATLAS_INTERVAL:-60}"
 STATE_DIR="${ATLAS_STATE_DIR:-/var/lib/atlas-agent}"
@@ -44,8 +44,20 @@ services_json() {
 
 containers_json() {
   command -v docker >/dev/null 2>&1 || return 0
+  # host folders each container uses (bind mounts), so Atlas can tell which app uses which NAS share
+  local binds; binds=$(docker ps -aq 2>/dev/null | head -100 | xargs -r docker inspect --format '{{.Name}}{{"\t"}}{{range .Mounts}}{{if eq .Type "bind"}}{{.Source}}|{{end}}{{end}}' 2>/dev/null | sed 's#^/##')
   docker ps -a --format '{{.Names}}\t{{.Image}}\t{{.State}}\t{{.Status}}\t{{.Ports}}' 2>/dev/null | head -100 |
-  while IFS=$'\t' read -r n i s st p; do printf '{"name":"%s","image":"%s","state":"%s","status":"%s","ports":"%s"},' "$(js "$n")" "$(js "$i")" "$(js "$s")" "$(js "$st")" "$(js "$p")"; done | sed 's/,$//'
+  while IFS=$'\t' read -r n i s st p; do
+    b=$(printf '%s\n' "$binds" | awk -F'\t' -v n="$n" '$1==n {print $2; exit}')
+    printf '{"name":"%s","image":"%s","state":"%s","status":"%s","ports":"%s","binds":"%s"},' "$(js "$n")" "$(js "$i")" "$(js "$s")" "$(js "$st")" "$(js "$p")" "$(js "$b")"
+  done | sed 's/,$//'
+}
+
+# Network shares mounted on this machine (NFS, SMB, sshfs, GlusterFS, Ceph, WebDAV, smbnetfs): where on the NAS, and where here
+netmounts_json() {
+  [ -r /proc/mounts ] || return 0
+  awk '$3 ~ /^(nfs|nfs4|cifs|smb3|fuse\.sshfs|glusterfs|fuse\.glusterfs|ceph|fuse\.ceph|davfs|fuse\.smbnetfs)$/ {print $1"\t"$2"\t"$3}' /proc/mounts 2>/dev/null | sort -u | head -30 |
+  while IFS=$'\t' read -r src path t; do printf '{"src":"%s","path":"%s","type":"%s"},' "$(js "$src")" "$(js "$path")" "$(js "$t")"; done | sed 's/,$//'
 }
 
 users_json() {
@@ -203,8 +215,8 @@ report() {
   printf '{"agent_version":"%s","platform":"linux","kind":"%s","hostname":"%s","os":"%s","kernel":"%s","uptime":%s,"interval":%s,' \
     "$AGENT_VERSION" "$(kind)" "$(js "$(hostname)")" "$(js "$os")" "$(js "$(uname -r)")" "$(num "$(cut -d. -f1 /proc/uptime)")" "$(num "$ATLAS_INTERVAL")"
   printf '"cpu":{"percent":%s,"load1":%s,"cores":%s},"memory":{"total":%s,"used":%s},' "$(cpu_percent)" "$(num "$load")" "$(num "$cores")" "$(num "$mt")" "$(( $(num "$mt") - $(num "$ma") ))"
-  printf '"ips":[%s],"disks":[%s],"failed_services":[%s],"containers":[%s],"users":[%s],"ports":[%s],"schedules":[%s],"kernel_errors":[%s],"disk_ids":[%s],"updates":%s}' \
-    "$(ips_json)" "$(disks_json)" "$(services_json)" "$(containers_json)" "$(users_json)" "$(ports_json)" "$(schedules_json)" "$(kernel_json)" "$(diskids_json)" "$(updates_json)"
+  printf '"ips":[%s],"disks":[%s],"failed_services":[%s],"containers":[%s],"users":[%s],"ports":[%s],"schedules":[%s],"kernel_errors":[%s],"disk_ids":[%s],"netmounts":[%s],"updates":%s}' \
+    "$(ips_json)" "$(disks_json)" "$(services_json)" "$(containers_json)" "$(users_json)" "$(ports_json)" "$(schedules_json)" "$(kernel_json)" "$(diskids_json)" "$(netmounts_json)" "$(updates_json)"
 }
 
 send() {

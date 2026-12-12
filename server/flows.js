@@ -127,20 +127,57 @@ export function describeJob(j) {
   return { text: '', from: null };
 }
 
-function prettyJob(j) {
+/** Shell words, keeping "quoted parts" together and without their quotes. */
+function shellWords(cmd) {
+  return (String(cmd || '').match(/"[^"]*"|'[^']*'|\S+/g) || []).map(w => w.replace(/^["']|["']$/g, ''));
+}
+
+/** The program a cron line really runs: skips VAR=…, sudo / env / flock…, `bash -c "…"`, options. */
+function cronProgram(command, depth = 0) {
+  const words = shellWords(mainCommand(String(command || '').replace(/\$\((?:command -v|which) ([^)\s]+)\)/g, '$1')));
+  let i = 0;
+  const shell = (w) => /^(bash|sh|zsh|dash|python3?|node|php|perl|pwsh|powershell)$/.test(String(w).split('/').pop());
+  while (i < words.length) {
+    const w = words[i];
+    if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(w) || /^(sudo|nice|ionice|nohup|env|timeout|flock|exec|test)$/.test(w.split('/').pop())) { i++; continue; }
+    if (shell(w)) {
+      if (words[i + 1] === '-c' && words[i + 2] && depth < 2) return cronProgram(words[i + 2], depth + 1);
+      i++; while (i < words.length && words[i].startsWith('-')) i++;
+      return words[i] || w;
+    }
+    if (w === '[' || w === '[[') { while (i < words.length && !/^\]\]?$/.test(words[i])) i++; i++; continue; }
+    if (w.startsWith('-') || /^(&&|\|\||;|\]|if|then|!)$/.test(w)) { i++; continue; }
+    return w;
+  }
+  return '';
+}
+
+export function prettyJob(j) {
   let base = j.name;
   if (j.kind === 'cron') {
     const cmd = mainCommand(j.command);
-    const words = cmd.split(/\s+/).filter(Boolean);
-    const prog = (words[0] || '').split('/').pop();
-    base = /^(bash|sh|python3?|node|php|perl)$/.test(prog) && words[1] ? words[1].split('/').pop() : prog;
     const url = cmd.match(/https?:\/\/([^/\s:'"]+)/);
-    if (/^(curl|wget)$/.test(prog) && url) return `Web call to ${url[1]}`;
+    const prog = cronProgram(j.command);
+    if (/^(curl|wget)$/.test(prog.split('/').pop()) && url) return `Web call to ${url[1]}`;
+    base = prog.replace(/\$\{?[A-Za-z_]+\}?\/?/g, '').split('/').pop();
   }
-  base = String(base || 'job').replace(/^\\+/, '').split('\\').pop().replace(/\.(sh|py|js|timer|service|ps1)$/, '').replace(/[-_]+/g, ' ').trim();
+  base = String(base || '').replace(/^\\+/, '').split('\\').pop().replace(/["'`$(){}<>|&;]/g, '').replace(/\.(sh|py|js|timer|service|ps1)$/, '').replace(/[-_]+/g, ' ').trim();
+  // Nothing readable left (a line made of quotes or variables): say what it does instead.
+  if (!/[a-z]/i.test(base)) {
+    const d = describeJob(j).text;
+    return d ? d.replace(/ \(script .*\)$/, '') : `${j.kind === 'cron' ? 'Cron job' : 'Scheduled job'}${j.schedule ? ` (${j.schedule})` : ''}`;
+  }
   const ACR = new Set(['db', 'dns', 'nas', 'ssl', 'ssh', 'api', 's3', 'vm', 'lxc', 'zfs', 'nfs', 'smb', 'ip', 'pg']);
   base = base.split(' ').map(w => (ACR.has(w.toLowerCase()) ? w.toUpperCase() : w)).join(' ');
-  return base ? base[0].toUpperCase() + base.slice(1) : 'Scheduled job';
+  return base[0].toUpperCase() + base.slice(1);
+}
+
+// Standard jobs every Linux install has. On their own they are not a workflow worth showing - only
+// when their command reaches another item on the map.
+const SYSTEM_JOBS = /^(wtmpdb|logrotate|fstrim|apt-daily|apt-daily-upgrade|man-db|e2scrub|e2scrub_all|systemd-tmpfiles|dpkg-db-backup|sysstat|debian-sa1|phpsessionclean|sessionclean|motd-news|fwupd-refresh|update-notifier|ua-timer|snapd|certbot|anacron|pve-daily-update|zfs-scrub|zpool-trim|plocate-updatedb|mlocate|popularity-contest|exim4-base|sa-update|apt-compat|cracklib-runtime|xfs_scrub|btrfs-scrub|lvm2-lvmpolld|raid-check)\b/i;
+export function isSystemJob(j) {
+  const prog = j.kind === 'cron' ? cronProgram(j.command).split('/').pop() : '';
+  return SYSTEM_JOBS.test(String(j.name || '').replace(/\.(timer|service)$/, '')) || (prog && SYSTEM_JOBS.test(prog)) || /\/etc\/cron\.(daily|weekly|monthly|hourly)/.test(j.command || '') || /debian-sa1|e2scrub|zfsutils/.test(`${j.name} ${j.command || ''}`);
 }
 
 /** systemd OnCalendar / timer settings in plain words: "Sun *-*-* 07:30:00" → "every Sunday at 07:30". */
@@ -257,21 +294,47 @@ function targetsOf(command, self, nodes) {
 
 const nm = (id) => store.get('nodes', id)?.name || id;
 
+const stepIds = (steps) => JSON.stringify((steps || []).map(x => x.node_id));
+let seenNow = null; // ids discovery produced in this run (to find workflows whose source is gone)
+
 function suggest(id, name, trigger, icon, steps, why, extra = {}) {
   if (store.find('ignored', i => i.source_id === 'discovery' && i.source_ref === id)) return null;
+  seenNow?.add(id);
   const good = steps.filter(s => s.node_id && store.get('nodes', s.node_id));
   const old = store.get('flows', id);
+  const { min_steps: _m, ...more } = extra;
   if (old) {
-    // A guess nobody has kept yet follows what the source says now (new name, guests added or removed).
-    if (!old.confirmed && old.source_id === 'discovery' && good.length >= (extra.min_steps || 2) && (old.name !== name || JSON.stringify(old.steps.map(x => x.node_id)) !== JSON.stringify(good.map(x => x.node_id)))) {
-      store.update('flows', id, { name, trigger, steps: good }, 'system:discovery', 'updated from the source', { silent: true });
+    if (old.source_id !== 'discovery' || good.length < (extra.min_steps || 2)) return null;
+    const changed = old.name !== name || old.trigger !== trigger || stepIds(old.steps) !== stepIds(good);
+    const patch = {};
+    if (old.source_gone) patch.source_gone = null;
+    if (changed && !old.user_edited) {
+      // Found by Atlas and not edited by a person: it follows what the source says now - also after it
+      // was confirmed (a backup job that now covers other guests, a new schedule, a new name).
+      Object.assign(patch, { name, trigger, steps: good, source_changed: null, ...more });
+      store.update('flows', id, patch, 'system:discovery', 'changed in the source');
+      log.info(`Workflow "${name}" updated: its source changed`);
+      return null;
     }
+    if (changed && old.user_edited) {
+      // A person edited it: keep their version, but say the source changed (Workflows page offers the new one).
+      const next = { name, trigger, steps: good, at: now() };
+      if (stepIds(old.source_changed?.steps) !== stepIds(good) || old.source_changed?.name !== name || old.source_changed?.trigger !== trigger) patch.source_changed = next;
+    } else if (old.source_changed) patch.source_changed = null;
+    if (Object.keys(patch).length) store.update('flows', id, patch, 'system:discovery', 'source checked', { silent: true });
     return null;
   }
   if (good.length < (extra.min_steps || 2)) return null;
-  const { min_steps: _m, ...more } = extra;
   const t = now();
   return store.create('flows', { id, name, trigger, icon, steps: good, confirmed: false, added_on: t, discovered: why, source_id: 'discovery', source_ref: id, ...more }, 'system:discovery', why);
+}
+
+/** The new version the source has, for a workflow a person edited. */
+export function followSource(id, actor) {
+  const f = store.get('flows', id);
+  if (!f?.source_changed) return null;
+  const { name, trigger, steps } = f.source_changed;
+  return store.update('flows', id, { name, trigger, steps, source_changed: null, user_edited: false }, actor, 'took the new version from the source');
 }
 
 /** A workflow learned from repeated runs (see activity.js). */
@@ -285,14 +348,17 @@ export function suggestLearned(id, name, steps, why, extra) {
 export function discoverFlows() {
   const nodes = store.all('nodes').filter(n => !n.missing_since);
   const made = [];
+  seenNow = new Set();
+  const judged = new Set(); // agent machines whose job list Atlas has now (only those can say "this job is gone")
   // 1. Proxmox backup jobs: job → guests it covers → where it writes
   for (const job of nodes.filter(n => n.type_id === 'job' && String(n.source_ref || '').startsWith('backup/'))) {
     const host = job.parent_id;
     // Only the guests THIS job saves ("all" = every guest on the host except the excluded ones).
     const want = String(job.fields?.guests || '');
     const ids = new Set(want.split(/[,\s]+/).filter(Boolean));
+    const excluded = new Set(String(job.fields?.exclude || '').split(/[,\s]+/).filter(Boolean));
     const vmidOf = (g) => String(g.vmid || '').replace(/\D/g, '');
-    const guests = nodes.filter(g => g.parent_id === host && ['lxc', 'vm'].includes(g.type_id) && (want === 'all' || !want ? getLive(g.id)?.backup_covered : ids.has(vmidOf(g)))).slice(0, 12);
+    const guests = nodes.filter(g => g.parent_id === host && ['lxc', 'vm'].includes(g.type_id) && (want === 'all' ? !excluded.has(vmidOf(g)) : !want ? getLive(g.id)?.backup_covered : ids.has(vmidOf(g)))).slice(0, 12);
     const storeNode = nodes.find(s => s.type_id === 'storage' && (s.name === job.fields?.storage || s.source_ref?.endsWith(`/${job.fields?.storage}`)));
     const f = suggest(`auto-${slug(job.id)}`, job.name.replace(/^Backup job/, 'Backup'), job.fields?.schedule ? `schedule ${job.fields.schedule}` : 'on a schedule', 'save', [
       { node_id: job.id, title: 'The backup job starts', caption: `On ${nm(host)}` },
@@ -364,8 +430,10 @@ export function discoverFlows() {
   // 5. Scheduled jobs the atlas-agent sees (systemd timers, cron, Windows Task Scheduler):
   //    the machine runs it on a schedule → the other items its command talks to.
   for (const n of nodes.filter(x => x.agent_source)) {
+    if (Array.isArray(getLive(n.id)?.agent?.schedules)) judged.add(n.id);
     for (const j of ownSchedules(getLive(n.id)?.agent?.schedules).filter(x => x.on !== 'no')) { // a job switched off is not a workflow
       const targets = targetsOf(j.command, n, nodes);
+      if (!targets.length && isSystemJob(j)) continue; // "Wtmpdb rotate" on every machine is not a workflow
       const what = j.kind === 'timer' ? 'timer' : j.kind === 'task' ? 'scheduled task' : 'cron job';
       const name = prettyJob(j);
       const plain = j.kind === 'cron' ? cronText(j.schedule) : j.kind === 'timer' ? calendarText(j.schedule) : j.schedule;
@@ -376,6 +444,15 @@ export function discoverFlows() {
       ], `found from a ${what} on ${n.name}`, { min_steps: 1, job: { node_id: n.id, kind: j.kind, name: j.name, ...(j.kind === 'cron' ? { command: j.command } : {}) } });
       if (f) made.push(f);
     }
+  }
+  // Workflows Atlas found whose source no longer has them (a backup job deleted, a cron line removed,
+  // a standard system job): removed while nobody kept them; kept but marked when a person did.
+  const seen = seenNow; seenNow = null;
+  for (const f of store.filter('flows', x => x.source_id === 'discovery' && !seen.has(x.id) && !/learned/i.test(x.trigger || ''))) {
+    if (f.job && !judged.has(f.job.node_id) && store.get('nodes', f.job.node_id)) continue; // that machine has not reported yet
+    const kept = f.user_edited || (f.confirmed && !String(f.confirmed_by || '').startsWith('system:'));
+    if (!kept) { store.remove('flows', f.id, 'system:discovery', 'no longer in its source'); log.info(`Workflow "${f.name}" removed: no longer in its source`); }
+    else if (!f.source_gone) store.update('flows', f.id, { source_gone: now() }, 'system:discovery', 'no longer in its source');
   }
   if (made.length) {
     emitEvent('new_item', { title: `${made.length} workflow${made.length > 1 ? 's' : ''} found`, message: `${made.map(f => f.name).join(', ')}. Check them on the AI Guesses page.`, severity: 'info' });

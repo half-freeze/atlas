@@ -16,6 +16,12 @@ const held = [];
 let pending = []; let pendingTimer = null; let pendingStart = 0; // alerts waiting a moment to go out together
 const file = () => path.join(config.configDir, 'alerts.json');
 const histFile = () => path.join(config.configDir, 'alerts-history.jsonl');
+const sentFile = () => path.join(config.configDir, 'alerts-sent.json');
+const WEEK = 7 * 24 * 3600000;
+// Things that stay true for days (an old backup, a failed service, a missing item): one message,
+// then quiet for a week - even if the alert closes and opens again (a service that fails every night).
+// If it is still open and not marked Seen after a week, one reminder.
+const ONCE_A_WEEK = new Set(['backup_old', 'check_failed', 'item_missing', 'disk_full', 'cert_expiring']);
 
 export const EVENTS = [
   { id: 'node_down', label: 'Something is down', severity: 'critical' },
@@ -45,7 +51,9 @@ const PERSISTENT = new Set(['disk_gone', 'node_down', 'source_error', 'item_miss
 
 export function initAlerts() {
   for (const a of readJson(file(), [])) active.set(a.key, a);
+  for (const [k, t] of Object.entries(readJson(sentFile(), {}))) if (Date.now() - t < 2 * WEEK) lastSent.set(k, t);
 }
+function saveSent() { try { writeJson(sentFile(), Object.fromEntries([...lastSent].filter(([, t]) => Date.now() - t < 2 * WEEK))); } catch { /* ignore */ } }
 function save() { writeJson(file(), [...active.values()]); }
 
 export function activeAlerts() { return [...active.values()].sort((a, b) => (SEV[b.severity] - SEV[a.severity]) || b.since.localeCompare(a.since)); }
@@ -94,6 +102,31 @@ export function resolveAlert(key) {
 
 export function isActive(key) { return active.has(key); }
 
+/** The open alert's words changed (a backup that was 2 days old is now 5): update it quietly. Sends nothing. */
+export function updateAlert(key, { title, message }) {
+  const a = active.get(key);
+  if (!a) return false;
+  if ((title == null || a.title === title) && (message == null || a.message === message)) return false;
+  if (title != null) a.title = title;
+  if (message != null) a.message = message;
+  a.updated_at = now(); save(); broadcast('alerts', activeAlerts());
+  return true;
+}
+
+/** Still open and not marked Seen a week after its last message: send one reminder (then again a week later). */
+export function remindOpen() {
+  const out = [];
+  for (const a of active.values()) {
+    if (!ONCE_A_WEEK.has(a.event) || a.acked_at) continue;
+    const last = lastSent.get(a.key) || Date.parse(a.since);
+    if (Date.now() - last < WEEK) continue;
+    const days = Math.round((Date.now() - Date.parse(a.since)) / 86400000);
+    out.push(a.key);
+    notify(a.event, { ...a, title: `Still open after ${days} days: ${a.title}` }, { reminder: true });
+  }
+  return out;
+}
+
 /** Add what was learned later (e.g. the host's kernel errors) to an open alert. Sends nothing. */
 export function addEvidence(key, text) {
   const a = active.get(key);
@@ -110,7 +143,7 @@ function matches(rule, event, severity) {
   return evOk && SEV[severity] >= SEV[rule.min_severity || 'info'];
 }
 
-export async function notify(event, entry, { force = false } = {}) {
+export async function notify(event, entry, { force = false, reminder = false } = {}) {
   const s = store.settings().notifications || {};
   const channels = store.all('channels').filter(c => c.enabled !== false);
   if (!channels.length) return [];
@@ -130,8 +163,12 @@ export async function notify(event, entry, { force = false } = {}) {
   }
   // don't repeat the same alert too often
   const rk = `${entry.key}`;
-  if (!force && lastSent.has(rk) && Date.now() - lastSent.get(rk) < (s.repeat_minutes || 240) * 60000 && entry.event !== 'node_up') return [];
-  lastSent.set(rk, Date.now());
+  const gap = ONCE_A_WEEK.has(entry.event) && !reminder ? WEEK : (s.repeat_minutes || 240) * 60000;
+  if (!force && lastSent.has(rk) && Date.now() - lastSent.get(rk) < gap && entry.event !== 'node_up') {
+    if (gap === WEEK) log.debug(`Not sent again (already sent this week): ${entry.title}`);
+    return [];
+  }
+  lastSent.set(rk, Date.now()); saveSent();
   // Alerts that come close together go out as one message per channel (a stopped container with
   // 20 apps inside is one message, not 21). 0 seconds = send each one at once.
   // Collect: send when no new alert has come for a minute (the burst is over), and at the latest

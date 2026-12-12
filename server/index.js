@@ -10,7 +10,7 @@ import * as store from './store.js';
 import { initGit, flushGit } from './git.js';
 import { initState, saveState } from './state.js';
 import { initAuth, identify } from './auth.js';
-import { initAlerts, releaseHeld } from './alerts.js';
+import { initAlerts, releaseHeld, remindOpen } from './alerts.js';
 import { createServer } from './http.js';
 import './api/routes.js';
 import { scheduleSources, stopSources } from './collectors/index.js';
@@ -45,7 +45,7 @@ if (config.demo) {
   startHealth();
 }
 
-const hourly = setInterval(() => { runGuessPolicy(); cleanupLogs(); releaseHeld(); compactRuns(); compactActivity(); if (!config.demo) checkForUpdate().catch(() => {}); }, 3600000);
+const hourly = setInterval(() => { runGuessPolicy(); cleanupLogs(); releaseHeld(); remindOpen(); compactRuns(); compactActivity(); if (!config.demo) checkForUpdate().catch(() => {}); }, 3600000);
 if (!config.demo) { adoptLockedSource(); setTimeout(() => checkForUpdate().catch(() => {}), 60000).unref(); }
 setTimeout(() => { runGuessPolicy(); cleanupLogs(); }, 10000);
 const saver = setInterval(() => saveState(store.settings().metrics?.retention_days), 5 * 60000);

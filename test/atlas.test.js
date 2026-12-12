@@ -70,6 +70,11 @@ test('Proxmox: finds host, guests, storage and backup job, as AI guesses', async
   const lvm = store.find('nodes', n => n.source_ref === 'storage/pve1/local-lvm');
   assert.ok(store.find('links', l => l.from_id === web.id && l.to_id === lvm.id && l.kind === 'storage'), 'disk on local-lvm drawn as a storage line');
   assert.ok(store.find('links', l => l.from_id === host.id && l.to_id === web.id && l.kind === 'gpu'), 'GPU passthrough drawn');
+  // a storage folder bind-mounted into the CT ("/mnt/pve/photos,mp=/mnt/photos") is a line too
+  const photos = store.find('nodes', n => n.source_ref === 'storage/pve1/photos');
+  assert.ok(store.find('links', l => l.from_id === web.id && l.to_id === photos.id && l.label === 'mount'), 'bind-mounted NFS storage drawn');
+  assert.equal(web.fields.mounts, 'photos at /mnt/photos');
+  assert.equal(photos.fields.server, '192.0.2.50'); assert.equal(photos.fields.export, '/mnt/tank/photos');
 });
 
 test('Proxmox: last backup is read from the backup task log (read-only users do not see backup files)', async () => {

@@ -157,6 +157,9 @@ export function recompute(id) {
     // Its machine is down: that one alert says so (and lists what is inside). Close this one quietly -
     // it is not "back".
     resolveAlert(key);
+  } else if (status === 'unknown' && (node.endpoints || []).length && !primaryEndpoint(node)) {
+    // Nothing is checked on it any more (a wildcard name): it is not "back", the alert just no longer applies.
+    resolveAlert(key);
   } else if (status !== 'down' && (prev.status === 'down' || isActive(key))) { // also an alert left from before a restart
     emitEvent('node_up', { key, title: `${node.name} is back`, message: status === 'up' ? 'Answering again.' : reason, severity: 'info', node_id: id, resolve: true });
   }
@@ -174,6 +177,9 @@ export async function runProbes() {
         const n = queue.shift();
         const ep = primaryEndpoint(n);
         const l = getLive(n.id) || {};
+        // Nothing to check any more (e.g. a wildcard name like *.example.com): forget the old result,
+        // so an old "not answering" does not keep it down for ever.
+        if (!ep && (l.probe_ok != null || l.fails)) setLive(n.id, { probe_ok: null, probe_ms: null, probe_error: null, probe_code: null, fails: 0 }, { quiet: true });
         if (ep && !(l.source_status === 'stopped')) {
           const r = await probe(ep);
           if (r) {

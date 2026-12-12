@@ -5,8 +5,12 @@ import * as store from './store.js';
 import { activeAlerts, resolveAlert } from './alerts.js';
 import { getLive, getSourceState } from './state.js';
 import { logger } from './log.js';
+import { primaryEndpoint } from './health.js';
 
 const log = logger('alerts');
+
+// It has addresses, but none Atlas may check (all wildcard names, or checks turned off).
+const nothingToCheck = (n) => !!n && (n.endpoints || []).length > 0 && !primaryEndpoint(n) && !n.agent_source;
 
 const KNOWN = new Set(['up', 'degraded', 'slow', 'stopped', 'unreachable', 'down']);
 
@@ -24,6 +28,7 @@ export function reconcileAlerts() {
       const st = getLive(id)?.status;
       if (nodeGone(id)) why = 'the item was removed';
       else if (KNOWN.has(st) && st !== 'down') why = `it is ${st} now`;
+      else if (st !== 'down' && nothingToCheck(store.get('nodes', id))) why = 'Atlas has nothing to check on it (for example a wildcard name like *.example.com)';
     } else if (kind === 'source') {
       const src = store.get('sources', id);
       if (!src) why = 'the source was removed';
@@ -33,6 +38,10 @@ export function reconcileAlerts() {
       const n = store.get('nodes', id);
       if (!n) why = 'the item was removed';
       else if (!n.missing_since) why = 'it is found again';
+    } else if (a.event === 'item_missing' && !store.get('nodes', id)) {
+      // older alerts were saved without the item's id: find the item by the name in the title
+      const name = String(a.title || '').replace(/ is no longer found$/, '');
+      if (!store.filter('nodes', n => n.name === name && n.missing_since).length) why = 'the item was removed or found again';
     } else if (kind === 'flow') {
       if (!store.get('flows', id)) why = 'the workflow was removed';
     } else if (kind === 'diskgone' || kind === 'check') {

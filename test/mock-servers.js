@@ -17,13 +17,14 @@ export function startMock() {
       const r = p.replace('/api2/json', '');
       if (r === '/cluster/resources' && u.searchParams.get('type') === 'node') return json(res, 200, { data: [{ node: 'pve1', status: 'online', cpu: 0.1, mem: 8e9, maxmem: 3.2e10, uptime: 1000 }] });
       if (r === '/cluster/resources' && u.searchParams.get('type') === 'vm') return json(res, 200, { data: state.guests });
-      if (r === '/cluster/resources' && u.searchParams.get('type') === 'storage') return json(res, 200, { data: [{ storage: 'local-lvm', node: 'pve1', disk: 1e11, maxdisk: 5e11, status: 'available', plugintype: 'lvmthin' }] });
+      if (r === '/cluster/resources' && u.searchParams.get('type') === 'storage') return json(res, 200, { data: [{ storage: 'local-lvm', node: 'pve1', disk: 1e11, maxdisk: 5e11, status: 'available', plugintype: 'lvmthin' }, { storage: 'photos', node: 'pve1', disk: 1e12, maxdisk: 4e12, status: 'available', plugintype: 'nfs', shared: 1 }] });
+      if (r === '/storage') return json(res, 200, { data: [{ storage: 'local-lvm', type: 'lvmthin' }, { storage: 'photos', type: 'nfs', server: '192.0.2.50', export: '/mnt/tank/photos', path: '/mnt/pve/photos' }] });
       if (r === '/cluster/backup') return json(res, 200, { data: [{ id: 'backup-1', schedule: '02:00', storage: 'nas', all: 1, enabled: 1 }] });
       if (r === '/nodes/pve1/tasks') return json(res, 200, { data: state.tasks || [] });
       if (r.startsWith('/nodes/pve1/tasks/') && r.endsWith('/log')) return json(res, 200, { data: (state.taskLog || []).map((t, i) => ({ n: i + 1, t })) });
       if (r === '/nodes/pve1/status') return json(res, 200, { data: { cpuinfo: { model: 'Test CPU' }, memory: { total: 3.2e10 } } });
       let m = r.match(/^\/nodes\/pve1\/(lxc|qemu)\/(\d+)\/config$/);
-      if (m) return json(res, 200, { data: { description: m[2] === '101' ? 'Web server\n' : '', rootfs: `local-lvm:vm-${m[2]}-disk-0,size=8G`, ...(m[2] === '101' ? { mp0: '/mnt/media,mp=/media', dev0: '/dev/dri/renderD128' } : {}), net0: `name=eth0,ip=192.0.2.${m[2] % 250}/24` } });
+      if (m) return json(res, 200, { data: { description: m[2] === '101' ? 'Web server\n' : '', rootfs: `local-lvm:vm-${m[2]}-disk-0,size=8G`, ...(m[2] === '101' ? { mp0: '/mnt/media,mp=/media', mp1: '/mnt/pve/photos,mp=/mnt/photos', dev0: '/dev/dri/renderD128' } : {}), net0: `name=eth0,ip=192.0.2.${m[2] % 250}/24` } });
       m = r.match(/^\/nodes\/pve1\/qemu\/(\d+)\/status\/current$/);
       if (m) return json(res, 200, { data: { status: 'running', qmpstatus: (state.qmp || {})[m[1]] || 'running' } });
       m = r.match(/^\/nodes\/pve1\/lxc\/(\d+)\/interfaces$/);

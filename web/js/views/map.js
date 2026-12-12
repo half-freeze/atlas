@@ -5,6 +5,7 @@ import { S, node, kids, type, cat, where, addr, related, can } from '../state.js
 import { icon } from '../icons.js';
 import { esc, statusDot, STATUS_LABEL, $, $$ } from '../ui.js';
 import { openItem, nodeForm, accessPill, guessPill } from './items.js';
+import { grouped, flowMatches, flowWhere } from '../flowgroups.js';
 
 let view = null; // current map view state
 
@@ -17,12 +18,12 @@ export function renderMap(root, { layout = 'groups', params = {} } = {}) {
   root.innerHTML = `
     <div class="mapbar">
       <div class="seg" role="tablist"><button data-layout="groups" class="${layout === 'groups' ? 'on' : ''}">${icon('app', 15)} Groups</button><button data-layout="topology" class="${layout === 'topology' ? 'on' : ''}">${icon('flow', 15)} Topology</button></div>
-      <label class="search">${icon('search', 15)}<input id="mq" placeholder="Search name, ID, IP, port" value="${esc(view.q)}"></label>
+      <label class="search">${icon('search', 15)}<input id="mq" placeholder="Search name, IP, port, workflow" value="${esc(view.q)}" autocomplete="off"><div class="fpop mqf" id="mqf" hidden></div></label>
       ${layout === 'topology' ? `<span class="mut" style="font-size:11px;letter-spacing:.1em;text-transform:uppercase;font-weight:600;margin-left:6px">Lines</span>${LINK_KINDS.map(([k, l]) => `<button class="chip ${view.show.has(k) ? 'on' : ''}" data-k="${k}">${l}</button>`).join('')}` : ''}
       <span class="grow"></span>
       ${can('write') ? `<button class="btn pri" id="madd">${icon('plus', 15)} Add item</button>` : ''}
     </div>
-    ${flows.length ? `<div class="mapbar"><span class="mut" style="font-size:11px;letter-spacing:.1em;text-transform:uppercase;font-weight:600">${icon('play', 13)} Workflows</span><span class="mut" style="font-size:12px">Pick one to watch it step by step</span>${flows.map(f => `<button class="chip" data-play="${esc(f.id)}">${icon('play', 12)} ${esc(f.name)}</button>`).join('')}</div>` : ''}
+    ${flows.length ? `<div class="mapbar"><div class="fpickw"><button class="btn" id="fpick" aria-haspopup="true">${icon('play', 14)} Watch a workflow <span class="cnt">${flows.length}</span> ${icon('down', 13)}</button><div class="fpop" id="fpop" hidden></div></div><span class="mut" style="font-size:12px" id="fnow">Pick one to watch it step by step, or type its name in the search</span></div>` : ''}
     <div id="mapc"></div>`;
   const c = $('#mapc', root);
   if (!S.data.nodes.length) {
@@ -34,7 +35,7 @@ export function renderMap(root, { layout = 'groups', params = {} } = {}) {
   $('#madd', root)?.addEventListener('click', () => nodeForm());
   $('#mq', root).oninput = (e) => { view.q = e.target.value; applySearch(); };
   root.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const k = b.dataset.k; view.show.has(k) ? view.show.delete(k) : view.show.add(k); b.classList.toggle('on'); draw(); });
-  root.querySelectorAll('[data-play]').forEach(b => b.onclick = () => startFlow(b.dataset.play));
+  setupFlowPicker(root);
   applySearch();
   if (params.play) setTimeout(() => startFlow(params.play), 400);
   if (params.focus) setTimeout(() => { centerOn(params.focus); focus(params.focus); }, 300);
@@ -309,11 +310,51 @@ document.addEventListener('drawer-closed', () => { if (view && !view.player) foc
 function applySearch() {
   if (!view?.cv) return;
   const q = view.q.trim().toLowerCase();
+  // Workflows whose name (or steps) match: their items stay lit, and they are offered under the search box.
+  const fl = q.length >= 2 ? S.data.flows.filter(f => flowMatches(f, q)) : [];
+  const inFlows = new Set(fl.flatMap(f => (f.steps || []).map(st => st.node_id)));
   view.cv.querySelectorAll('[data-id]').forEach(el => {
     const n = node(el.dataset.id); if (!n) return;
     const text = [n.name, n.vmid, addr(n), n.description, n.type_id, ...(n.endpoints || []).map(e => `${e.host} ${e.port} ${e.url}`)].join(' ').toLowerCase();
-    el.classList.toggle('fade', !!q && !text.includes(q));
+    el.classList.toggle('fade', !!q && !text.includes(q) && !inFlows.has(n.id));
   });
+  const box = view.root?.querySelector('#mqf');
+  if (!box) return;
+  const focused = document.activeElement?.id === 'mq';
+  box.hidden = !fl.length || !focused;
+  box.innerHTML = fl.length ? `<div class="fph">Workflows (${fl.length})</div>${fl.slice(0, 8).map(flowRow).join('')}${fl.length > 8 ? `<div class="fpm">…and ${fl.length - 8} more - type more words</div>` : ''}` : '';
+}
+
+const flowRow = (f) => `<button class="fprow" data-play="${esc(f.id)}">${icon('play', 12)}<span class="grow">${esc(f.name)}</span><span class="mut">${esc(flowWhere(f) || (f.steps || []).length + ' steps')}</span></button>`;
+
+// ---------- workflow picker (one button, grouped list with its own search - stays tidy with 100 workflows) ----------
+let pq = ''; const shut = new Set(); // search words and closed groups survive redraws
+function setupFlowPicker(root) {
+  const btn = root.querySelector('#fpick'), pop = root.querySelector('#fpop');
+  const mq = root.querySelector('#mq'), mqf = root.querySelector('#mqf');
+  const pick = (e) => { const b = e.target.closest('[data-play]'); if (!b) return false; e.preventDefault(); pop && (pop.hidden = true); mqf.hidden = true; startFlow(b.dataset.play); return true; };
+  mqf.addEventListener('mousedown', pick);
+  mq.addEventListener('focus', applySearch);
+  mq.addEventListener('blur', () => setTimeout(() => { mqf.hidden = true; }, 150));
+  if (!btn) return;
+  const fill = () => {
+    const list = S.data.flows.filter(f => !pq || flowMatches(f, pq));
+    const groups = grouped(list);
+    pop.querySelector('.fpl').innerHTML = groups.length ? groups.map(([id, label, fs]) => {
+      const closed = shut.has(id) && !pq;
+      return `<div class="fpg"><button class="fph" data-g="${id}">${icon(closed ? 'right' : 'down', 12)} ${esc(label)} <span class="mut">${fs.length}</span></button>${closed ? '' : fs.map(flowRow).join('')}</div>`;
+    }).join('') : '<div class="fpm">Nothing matches</div>';
+  };
+  pop.innerHTML = `<label class="search">${icon('search', 14)}<input id="fpq" placeholder="Find a workflow" value="${esc(pq)}" autocomplete="off"></label><div class="fpl"></div><a class="fpm" href="#/flows">Open the Workflows page</a>`;
+  const inp = pop.querySelector('#fpq');
+  inp.oninput = () => { pq = inp.value; fill(); };
+  btn.onclick = () => { pop.hidden = !pop.hidden; if (!pop.hidden) { fill(); inp.focus(); } };
+  pop.addEventListener('click', (e) => {
+    const g = e.target.closest('[data-g]'); if (g) { shut.has(g.dataset.g) ? shut.delete(g.dataset.g) : shut.add(g.dataset.g); return fill(); }
+    pick(e);
+  });
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Escape') { pop.hidden = true; btn.focus(); } if (e.key === 'Enter') { const first = pop.querySelector('[data-play]'); if (first) { pop.hidden = true; startFlow(first.dataset.play); } } });
+  document.addEventListener('pointerdown', (e) => { if (!pop.hidden && !e.target.closest('.fpickw')) pop.hidden = true; });
 }
 
 /** Live status changed: update dots in place (no re-render, zoom stays). */

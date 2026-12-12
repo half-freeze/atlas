@@ -36,10 +36,22 @@ export default {
     const api = (p) => getJson(`${base}/api2/json${p}`, { headers, verifyTls }).then(r => r.data);
     const tryApi = (p) => api(p).catch(e => { ctx.log.debug(`${p}: ${e.message}`); return null; });
 
-    const [nodes, guests, storages, backups] = await Promise.all([
+    const [nodes, guests, storages, backups, storageCfg] = await Promise.all([
       api('/cluster/resources?type=node'), api('/cluster/resources?type=vm'),
-      tryApi('/cluster/resources?type=storage'), tryApi('/cluster/backup'),
+      tryApi('/cluster/resources?type=storage'), tryApi('/cluster/backup'), tryApi('/storage'),
     ]);
+    // Where each storage really lives: an NFS / SMB share on a NAS (server + export), or a local path.
+    const stCfg = new Map((storageCfg || []).map(c => [c.storage, c]));
+    // Any network storage, from any NAS or server (TrueNAS, Synology, QNAP, Unraid, a Windows share,
+    // Proxmox Backup Server, Ceph…): which machine it is on, which folder there, and how it is reached.
+    const remoteOf = (c) => {
+      if (!c) return {};
+      const host = c.server || String(c.portal || '').replace(/:\d+$/, '') || String(c.monhost || '').split(/[\s,;]+/)[0].replace(/:\d+$/, '');
+      if (!host) return {};
+      const PROTO = { nfs: 'NFS', cifs: 'SMB', glusterfs: 'GlusterFS', pbs: 'Proxmox Backup Server', iscsi: 'iSCSI', iscsidirect: 'iSCSI', zfs: 'ZFS over iSCSI', cephfs: 'CephFS', rbd: 'Ceph RBD' };
+      return { server: host, export: c.export || c.share || c.volume || c.datastore || c.target || c.subdir || '', protocol: PROTO[c.type] || c.type };
+    };
+    const stPath = (c) => c?.path || (['nfs', 'cifs', 'glusterfs', 'cephfs'].includes(c?.type) ? `/mnt/pve/${c.storage}` : null);
     const hostIp = new URL(base).hostname;
     const items = [];
 
@@ -112,13 +124,22 @@ export default {
       const stuck = qmp && qmp !== 'running' ? qmp : null;
       const tags = String(g.tags || cfg.tags || '').split(/[;,\s]+/).filter(Boolean);
       // Lines on the topology: which storage each disk / mount point lives on, and GPU passthrough.
-      const used = new Set();
+      const used = new Map(); // storage -> label
+      const mounts = []; // "immich_folder at /mnt/photos" - which storage is seen where inside the guest
       for (const [k, v] of Object.entries(cfg)) {
         if (!/^(rootfs|mp\d+|scsi\d+|virtio\d+|sata\d+|ide\d+|efidisk\d+|tpmstate\d+|unused\d+)$/.test(k) || /media=cdrom/.test(String(v))) continue;
-        const m = String(v).match(/^([\w.-]+):(?!\/)/); // "local-lvm:vm-101-disk-0,size=8G" - not a host path bind mount
-        if (m && m[1] !== 'none') used.add(m[1]);
+        const val = String(v);
+        const inside = val.match(/(?:^|,)mp=([^,]+)/)?.[1];
+        const m = val.match(/^([\w.-]+):(?!\/)/); // "local-lvm:vm-101-disk-0,size=8G"
+        if (m && m[1] !== 'none') { used.set(m[1], used.get(m[1]) || 'disk'); if (inside) mounts.push(`${m[1]} at ${inside}`); continue; }
+        // A bind mount of a storage folder on the host: "/mnt/pve/immich_folder,mp=/mnt/photos"
+        const hostPath = val.split(',')[0];
+        for (const c of stCfg.values()) {
+          const base = stPath(c);
+          if (base && (hostPath === base || hostPath.startsWith(`${base}/`))) { used.set(c.storage, 'mount'); if (inside) mounts.push(`${c.storage} at ${inside}`); break; }
+        }
       }
-      const links = [...used].map(st => ({ from_ref: `${g.node}/${g.vmid}`, to_ref: `storage/${g.node}/${st}`, kind: 'storage', label: 'disk' }));
+      const links = [...used].map(([st, label]) => ({ from_ref: `${g.node}/${g.vmid}`, to_ref: `storage/${g.node}/${st}`, kind: 'storage', label }));
       const gpu = Object.keys(cfg).some(k => /^hostpci\d+$/.test(k)) || Object.entries(cfg).some(([k, v]) => /^dev\d+$/.test(k) && /\/dev\/(dri|nvidia)/.test(String(v)));
       if (gpu) links.push({ from_ref: `node/${g.node}`, to_ref: `${g.node}/${g.vmid}`, kind: 'gpu', label: 'GPU' });
       items.push({
@@ -129,6 +150,7 @@ export default {
         status: g.status === 'running' && !stuck ? 'running' : 'stopped',
         ...(stuck ? { status_reason: QMP_WORDS[stuck] ? `${stuck === 'paused' ? 'paused' : `paused (${stuck})`} - ${QMP_WORDS[stuck]}` : `not running (${stuck})`, state: stuck } : {}),
         description: cleanNotes(cfg.description), tags,
+        ...(mounts.length ? { fields: { mounts: mounts.join('; ') } } : {}),
         endpoints: ip ? [{ kind: 'local', host: ip }] : [],
         metrics: { cpu: g.cpu, mem: g.mem, mem_max: g.maxmem, disk: g.disk, disk_max: g.maxdisk, uptime: g.uptime, netin: g.netin, netout: g.netout },
         backup_covered: covered(g.vmid),
@@ -146,7 +168,8 @@ export default {
       items.push({
         ref: `storage/${s.node}/${s.storage}`, parent_ref: `node/${s.node}`, type: 'storage', name: s.storage,
         status: up ? 'running' : 'stopped',
-        fields: { ...(s.maxdisk ? { size: `${(s.maxdisk / 1e12).toFixed(2)} TB` } : {}), kind: s.plugintype },
+        fields: { ...(s.maxdisk ? { size: `${(s.maxdisk / 1e12).toFixed(2)} TB` } : {}), kind: s.plugintype,
+          ...remoteOf(stCfg.get(s.storage)) },
         ...(s.maxdisk ? { metrics: { disk: s.disk, disk_max: s.maxdisk } } : {}),
       });
     }
@@ -156,7 +179,7 @@ export default {
       items.push({
         ref: `backup/${b.id}`, parent_ref: firstNode ? `node/${firstNode}` : null, type: 'job',
         name: `Backup job${backupWhen(b) ? ` at ${backupWhen(b)}` : ''}${b.storage ? ` to ${b.storage}` : ''}`, status: b.enabled === 0 ? 'stopped' : 'running',
-        fields: { schedule: b.schedule || [b.dow, b.starttime].filter(Boolean).join(' '), storage: b.storage, guests: b.all ? 'all' : String(b.vmid || '') },
+        fields: { schedule: b.schedule || [b.dow, b.starttime].filter(Boolean).join(' '), storage: b.storage, guests: b.all ? 'all' : String(b.vmid || ''), exclude: b.all ? String(b.exclude || '') : '' },
       });
     }
     return { items, summary: `${(nodes || []).length} host(s), ${list.length} guests, ${(storages || []).length} storage` };

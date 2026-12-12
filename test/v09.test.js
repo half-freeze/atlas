@@ -255,3 +255,159 @@ test('notifications: a burst is collected until it is over (or at the latest aft
   assert.match(sent[0].title, /5 down/);
   al.__setSender(null); store.remove('rules', 'rx', A, 'test'); store.remove('channels', 'chx', A, 'test');
 });
+
+test('alerts that stay true for days: the words stay current, one message a week, a reminder if not Seen', async (t) => {
+  const al = await import('../server/alerts.js');
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const sent = [];
+  store.create('channels', { id: 'chw', kind: 'webhook', name: 'w', url: 'http://127.0.0.1:9/' }, A, 'test');
+  store.create('rules', { id: 'rw', events: ['*'], min_severity: 'info', channel_ids: ['chw'] }, A, 'test');
+  store.saveSettings({ notifications: { group_seconds: 0, repeat_minutes: 1 } }, A);
+  al.__setSender((ids, e) => { if (/win - /.test(e.title)) sent.push(e.title); return []; });
+  const key = 'check:backup:win:warning';
+  al.emitEvent('backup_old', { key, title: 'win - Last backup: 2 days ago', severity: 'warning', node_id: 'win' });
+  assert.equal(sent.length, 1);
+  assert.ok(al.updateAlert(key, { title: 'win - Last backup: 5 days ago' }));
+  assert.equal(al.activeAlerts().find(a => a.key === key).title, 'win - Last backup: 5 days ago', 'the open alert shows the new age');
+  assert.equal(sent.length, 1, 'updating the words sends nothing');
+  // closes and opens again the next day (a service that fails every night): not sent again this week
+  al.resolveAlert(key); t.mock.timers.tick(86400000);
+  al.emitEvent('backup_old', { key, title: 'win - Last backup: 6 days ago', severity: 'warning', node_id: 'win' });
+  assert.equal(sent.length, 1, 'same alert, same week - quiet');
+  al.remindOpen(); assert.equal(sent.length, 1, 'no reminder before a week');
+  t.mock.timers.tick(7 * 86400000);
+  al.remindOpen(); await new Promise(r => setImmediate(r));
+  assert.equal(sent.length, 2); assert.match(sent[1], /^Still open after \d+ days: win - Last backup/);
+  al.ackAlert(key, A); t.mock.timers.tick(8 * 86400000); al.remindOpen();
+  assert.equal(sent.length, 2, 'marked Seen - no more reminders');
+  al.resolveAlert(key); al.__setSender(null); store.remove('rules', 'rw', A, 'test'); store.remove('channels', 'chw', A, 'test');
+});
+
+test('reconcile: an old "no longer found" alert of a removed item closes, and so does "down" on a wildcard name', async () => {
+  const al = await import('../server/alerts.js');
+  const { reconcileAlerts } = await import('../server/reconcile.js');
+  const { setLive } = await import('../server/state.js');
+  al.emitEvent('item_missing', { key: 'item_missing:1700000000', title: 'jellypreviews is no longer found', severity: 'warning' });
+  store.create('nodes', { id: 'wild', name: '*.example.com', type_id: 'app', category_id: 'unsorted', endpoints: [{ id: 'e1', url: 'https://*.example.com', probe: true }] }, A, 'test');
+  al.emitEvent('node_down', { key: 'down:wild', title: '*.example.com is down', node_id: 'wild' });
+  setLive('wild', { status: 'unknown' });
+  reconcileAlerts();
+  assert.ok(!al.isActive('item_missing:1700000000'));
+  assert.ok(!al.isActive('down:wild'));
+  store.remove('nodes', 'wild', A, 'test');
+});
+
+test('workflows found by Atlas follow their source (also after confirm); an edited one keeps the edit and says so', async () => {
+  const { discoverFlows } = await import('../server/flows.js');
+  const { setLive } = await import('../server/state.js');
+  store.create('nodes', { id: 'pve', name: 'pve', type_id: 'proxmox', category_id: 'unsorted' }, A, 'test');
+  store.create('nodes', { id: 'win', name: 'win', vmid: 'VM 108', type_id: 'vm', category_id: 'unsorted', parent_id: 'pve' }, A, 'test');
+  store.create('nodes', { id: 'ct1', name: 'ct1', vmid: 'CT 101', type_id: 'lxc', category_id: 'unsorted', parent_id: 'pve' }, A, 'test');
+  store.create('nodes', { id: 'pb', name: 'pbk', type_id: 'storage', category_id: 'unsorted', parent_id: 'pve' }, A, 'test');
+  store.create('nodes', { id: 'job2', name: 'Backup job at 02:00 to pbk', type_id: 'job', category_id: 'unsorted', parent_id: 'pve', source_ref: 'backup/job2', fields: { guests: 'all', exclude: '', storage: 'pbk' } }, A, 'test');
+  discoverFlows();
+  const id = 'auto-job2';
+  const steps = () => store.get('flows', id).steps.map(s => s.node_id);
+  assert.deepEqual(steps(), ['job2', 'win', 'ct1', 'pb']);
+  store.update('flows', id, { confirmed: true, confirmed_by: 'user:test' }, A, 'test');
+  // windows moved to its own Sunday job: excluded from the 02:00 job
+  store.update('nodes', 'job2', { fields: { guests: 'all', exclude: '108', storage: 'pbk' } }, A, 'test');
+  discoverFlows();
+  assert.deepEqual(steps(), ['job2', 'ct1', 'pb'], 'a confirmed workflow still follows its source');
+  // a person edits it: their version stays, the change is offered
+  store.update('flows', id, { user_edited: true, name: 'My backup' }, A, 'test');
+  store.update('nodes', 'job2', { fields: { guests: 'all', exclude: '', storage: 'pbk' } }, A, 'test');
+  discoverFlows();
+  assert.equal(store.get('flows', id).name, 'My backup');
+  assert.deepEqual(store.get('flows', id).source_changed.steps.map(s => s.node_id), ['job2', 'win', 'ct1', 'pb']);
+  // the job is removed: a kept workflow is marked, a guess nobody kept is removed
+  store.create('nodes', { id: 'job3', name: 'Backup job at 03:00 to pbk', type_id: 'job', category_id: 'unsorted', parent_id: 'pve', source_ref: 'backup/job3', fields: { guests: '101', storage: 'pbk' } }, A, 'test');
+  discoverFlows(); assert.ok(store.get('flows', 'auto-job3'));
+  store.remove('nodes', 'job3', A, 'test'); store.remove('nodes', 'job2', A, 'test');
+  discoverFlows();
+  assert.ok(!store.get('flows', 'auto-job3'), 'an AI guess whose job is gone is removed');
+  assert.ok(store.get('flows', id).source_gone, 'a kept one is marked, not removed');
+  // standard system jobs on their own are not workflows; a messy cron line still gets a readable name
+  setLive('ct1', { agent: { schedules: [] } });
+  store.update('nodes', 'ct1', { agent_source: 'ag' }, A, 'test');
+  setLive('ct1', { agent: { schedules: [{ kind: 'timer', name: 'wtmpdb-rotate.timer', command: '/usr/bin/wtmpdb rotate', schedule: 'daily', on: 'yes' }, { kind: 'cron', name: 'crontab of root', command: '"$(command -v debian-sa1)" 1 1', schedule: '*/10 * * * *', on: 'yes' }, { kind: 'cron', name: 'crontab of root', command: 'bash -c "cd /opt && ./mhars-watcher.sh"', schedule: '*/5 * * * *', on: 'yes' }] } });
+  discoverFlows();
+  const jobs = store.filter('flows', f => f.job?.node_id === 'ct1').map(f => f.name);
+  assert.deepEqual(jobs, ['Mhars watcher']);
+  for (const f of store.all('flows')) store.remove('flows', f.id, A, 'test');
+  for (const n of ['win', 'ct1', 'pb', 'pve']) store.remove('nodes', n, A, 'test');
+});
+
+test('storage lines: NAS share → Proxmox storage → the CT, and the Docker app that uses a folder of it', async () => {
+  const { linkShares, parseRemote } = await import('../server/sharelinks.js');
+  const { setLive } = await import('../server/state.js');
+  const mk = (n) => store.create('nodes', { category_id: 'unsorted', ...n }, A, 'test');
+  mk({ id: 'tn', name: 'TrueNAS', type_id: 'vm', endpoints: [{ id: 'e', kind: 'local', host: '192.0.2.50' }] });
+  mk({ id: 'tn-photos', name: 'photos (NFS)', type_id: 'storage', parent_id: 'tn', fields: { kind: 'NFS share', path: '/mnt/tank/photos' } });
+  mk({ id: 'tn-media', name: 'media (NFS)', type_id: 'storage', parent_id: 'tn', fields: { kind: 'NFS share', path: '/mnt/tank/media' } });
+  mk({ id: 'pv', name: 'pv', type_id: 'proxmox' });
+  mk({ id: 'st-photos', name: 'immich_folder', type_id: 'storage', parent_id: 'pv', fields: { kind: 'nfs', server: '192.0.2.50', export: '/mnt/tank/photos' } });
+  mk({ id: 'arr', name: 'arr', type_id: 'lxc', parent_id: 'pv', fields: { mounts: 'immich_folder at /mnt/data' } });
+  mk({ id: 'sonarr2', name: 'sonarr', type_id: 'docker', parent_id: 'arr', fields: { binds: '/mnt/data/tv; /opt/sonarr/config' } });
+  mk({ id: 'vm1', name: 'vm1', type_id: 'vm', parent_id: 'pv' });
+  mk({ id: 'plex', name: 'plex', type_id: 'docker', parent_id: 'vm1', fields: { binds: '/srv/media/movies' } });
+  setLive('vm1', { agent: { netmounts: [{ src: '192.0.2.50:/mnt/tank/media', path: '/srv/media', type: 'nfs4' }] } });
+  const r = linkShares();
+  const has = (f, t) => !!store.find('links', l => l.from_id === f && l.to_id === t && l.kind === 'storage');
+  assert.ok(has('tn-photos', 'st-photos'), 'the share holds the Proxmox storage');
+  assert.ok(has('st-photos', 'sonarr2'), 'the app using a folder of it');
+  assert.ok(has('tn-media', 'vm1'), 'a VM that mounts the share itself');
+  assert.ok(has('tn-media', 'plex'), 'and its app');
+  assert.equal(r.total, 4);
+  assert.deepEqual(parseRemote('//nas/photos'), { host: 'nas', path: 'photos' });
+  // unmounted: the line goes
+  setLive('vm1', { agent: { netmounts: [] } });
+  linkShares();
+  assert.ok(!has('tn-media', 'vm1') && !has('tn-media', 'plex'));
+  for (const id of ['plex', 'vm1', 'sonarr2', 'arr', 'st-photos', 'pv', 'tn-media', 'tn-photos', 'tn']) store.remove('nodes', id, A, 'test');
+});
+
+test('agent report keeps job on/off and descriptions, container folders and NAS mounts', async () => {
+  const { ingestReport } = await import('../server/agent.js');
+  const { getLive } = await import('../server/state.js');
+  const out = ingestReport({ id: 'ag1', name: 'box' }, { agent_version: '1.6.0', platform: 'linux', hostname: 'box1', ips: ['192.0.2.77'],
+    schedules: [{ kind: 'cron', name: 'crontab of root', command: '/usr/local/bin/x.sh', schedule: '0 5 * * *', on: 'no', description: 'Copies the config' }],
+    containers: [{ name: 'sonarr', image: 'x/sonarr', state: 'running', status: 'Up', ports: '', binds: '/mnt/data/tv|/opt/s|' }],
+    netmounts: [{ src: '192.0.2.50:/mnt/tank/media', path: '/srv/media', type: 'nfs4' }] });
+  const a = getLive(out.item).agent;
+  assert.equal(a.schedules[0].on, 'no'); assert.equal(a.schedules[0].description, 'Copies the config');
+  assert.deepEqual(a.containers[0].binds, ['/mnt/data/tv', '/opt/s']);
+  assert.equal(a.netmounts[0].path, '/srv/media');
+  const c = store.find('nodes', n => n.name === 'sonarr' && n.parent_id === out.item);
+  assert.equal(c.fields.binds, '/mnt/data/tv; /opt/s');
+});
+
+test('storage lines: any NAS or file server (not only TrueNAS) - placeholders, SMB, sshfs, smbnetfs', async () => {
+  const { linkShares, parseRemote } = await import('../server/sharelinks.js');
+  const { setLive } = await import('../server/state.js');
+  const mk = (n) => store.create('nodes', { category_id: 'unsorted', ...n }, A, 'test');
+  assert.deepEqual(parseRemote('me@backup.example.com:/srv/b'), { host: 'backup.example.com', path: '/srv/b' });
+  assert.deepEqual(parseRemote('192.0.2.7,192.0.2.8:/'), { host: '192.0.2.7', path: '/' });
+  assert.deepEqual(parseRemote('https://dav.example.com/remote.php/dav'), { host: 'dav.example.com', path: '/remote.php/dav' });
+  mk({ id: 'px', name: 'px', type_id: 'proxmox' });
+  // a Synology that is not on the map, reached over SMB by Proxmox
+  mk({ id: 'st-syn', name: 'syno_media', type_id: 'storage', parent_id: 'px', fields: { kind: 'cifs', server: '192.0.2.60', export: 'media', protocol: 'SMB' } });
+  mk({ id: 'm1', name: 'm1', type_id: 'vm', parent_id: 'px' });
+  mk({ id: 'app1', name: 'app1', type_id: 'docker', parent_id: 'm1', fields: { binds: '/mnt/smbnet/OFFICEPC/scans/in' } });
+  setLive('m1', { agent: { netmounts: [{ src: 'smbnetfs', path: '/mnt/smbnet', type: 'fuse.smbnetfs' }, { src: 'me@192.0.2.61:/srv/b', path: '/mnt/b', type: 'fuse.sshfs' }] } });
+  linkShares();
+  const syn = store.find('nodes', n => n.source_ref === 'fileserver/192.0.2.60');
+  assert.ok(syn && syn.confirmed === false && syn.endpoints[0].port === 445, 'an unknown file server is added as an AI guess');
+  assert.ok(store.find('links', l => l.from_id === syn.id && l.to_id === 'st-syn' && /^SMB media/.test(l.label)));
+  const pc = store.find('nodes', n => n.source_ref === 'fileserver/OFFICEPC');
+  assert.ok(pc && store.find('links', l => l.from_id === pc.id && l.to_id === 'app1'), 'smbnetfs: the server comes from the folder the app uses');
+  const ssh = store.find('nodes', n => n.source_ref === 'fileserver/192.0.2.61');
+  assert.ok(ssh && store.find('links', l => l.from_id === ssh.id && l.to_id === 'm1' && /^SSHFS/.test(l.label)));
+  // the Synology is added to the map by its owner later: the line moves to it, the guess goes away
+  store.update('nodes', 'st-syn', { fields: { kind: 'cifs', server: '192.0.2.99', export: 'media', protocol: 'SMB' } }, A, 'test');
+  setLive('m1', { agent: { netmounts: [] } });
+  linkShares();
+  assert.ok(!store.get('nodes', syn.id) && !store.get('nodes', pc.id), 'file servers nothing mounts any more are removed (while still AI guesses)');
+  for (const n of store.filter('nodes', x => x.source_id === 'shares')) store.remove('nodes', n.id, A, 'test');
+  for (const id of ['app1', 'm1', 'st-syn', 'px']) store.remove('nodes', id, A, 'test');
+});

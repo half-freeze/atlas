@@ -2,6 +2,7 @@
 // their health every minute. The agent only reports - Atlas never sends it commands.
 import * as store from './store.js';
 import { getLive, setLive } from './state.js';
+import { linkShares } from './sharelinks.js';
 import { findMatch, mergeChecks, mergeResult } from './collectors/index.js';
 import { emitEvent, resolveAlert, isActive, addEvidence } from './alerts.js';
 import { recompute, hostEvidence } from './health.js';
@@ -49,12 +50,14 @@ function cleanReport(b) {
     ips: arr(b.ips, 8).map(String),
     disks: arr(b.disks, 20).map(d => ({ mount: String(d.mount || ''), total: Number(d.total) || 0, used: Number(d.used) || 0 })).filter(d => d.total > 0),
     failed_services: arr(b.failed_services, 30).map(String),
-    containers: arr(b.containers).map(c => ({ name: String(c.name || '').slice(0, 100), image: String(c.image || '').slice(0, 200), state: String(c.state || ''), status: String(c.status || '').slice(0, 100), ports: String(c.ports || '').slice(0, 500) })).filter(c => c.name),
+    containers: arr(b.containers).map(c => ({ name: String(c.name || '').slice(0, 100), image: String(c.image || '').slice(0, 200), state: String(c.state || ''), status: String(c.status || '').slice(0, 100), ports: String(c.ports || '').slice(0, 500), binds: String(c.binds || '').split('|').map(x => x.trim()).filter(x => x.startsWith('/')).slice(0, 30) })).filter(c => c.name),
+    // NFS / SMB shares mounted inside this machine (agent 1.6.0+): which NAS folder is where
+    netmounts: arr(b.netmounts, 30).map(m => ({ src: String(m.src || '').slice(0, 300), path: String(m.path || '').slice(0, 300), type: String(m.type || '').slice(0, 20) })).filter(m => m.src && m.path.startsWith('/')),
     users: arr(b.users, 30).map(u => ({ name: String(u.name || ''), tty: String(u.tty || ''), since: String(u.since || ''), from: String(u.from || '') })),
     ports: arr(b.ports).map(p => ({ proto: String(p.proto || 'tcp'), address: String(p.address || ''), port: Number(p.port) || 0, process: String(p.process || '') })).filter(p => p.port),
     kernel_errors: arr(b.kernel_errors, 40).map(x => ({ time: String(x.time || '').slice(0, 40).replace(/([+-]\d\d)(\d\d)$/, '$1:$2'), msg: String(x.msg || '').slice(0, 300) })).filter(x => x.msg),
     disk_ids: arr(b.disk_ids, 60).map(x => ({ id: String(x.id || '').slice(0, 120), dev: String(x.dev || '').slice(0, 30), since: Number(x.since) || 0 })).filter(x => x.id),
-    schedules: arr(b.schedules, 60).map(x => ({ kind: x.kind === 'timer' ? 'timer' : x.kind === 'task' ? 'task' : 'cron', name: String(x.name || '').slice(0, 120), schedule: String(x.schedule || '').slice(0, 120), user: String(x.user || '').slice(0, 60), command: String(x.command || '').slice(0, 300), next: String(x.next || '').slice(0, 60), last: String(x.last || '').slice(0, 60), result: String(x.result || '').slice(0, 40) })).filter(x => x.name || x.command),
+    schedules: arr(b.schedules, 60).map(x => ({ kind: x.kind === 'timer' ? 'timer' : x.kind === 'task' ? 'task' : 'cron', name: String(x.name || '').slice(0, 120), schedule: String(x.schedule || '').slice(0, 120), user: String(x.user || '').slice(0, 60), command: String(x.command || '').slice(0, 300), next: String(x.next || '').slice(0, 60), last: String(x.last || '').slice(0, 60), result: String(x.result || '').slice(0, 40), on: x.on === 'yes' || x.on === 'no' ? x.on : '', description: String(x.description || '').slice(0, 300) })).filter(x => x.name || x.command),
     updates: { count: Number(b.updates?.count) || 0, security: Number(b.updates?.security) || 0, reboot_required: !!b.updates?.reboot_required },
   };
 }
@@ -152,6 +155,7 @@ export function ingestReport(user, body, ip) {
   }
   let containers = null;
   try { containers = syncContainers(node, r, sourceId); } catch (e) { log.warn(`Could not put the containers of ${node.name} on the map: ${e.message}`); }
+  try { linkShares(); } catch (e) { log.warn(`Storage lines failed: ${e.message}`); }
   recompute(node.id);
   const out = { ok: true, item: node.id, name: node.name, new_ports: newPorts.length, ...(containers ? { containers } : {}) };
   // Let the agent update itself when the owner allowed it (Settings → Agents) and it is older.
@@ -227,7 +231,7 @@ function syncContainers(node, r, sourceId) {
     items.push({
       ref, type: 'docker', name: c.name, parent_id: node.id, status: containerStatus(c),
       description: `Docker container (${c.image}) on ${node.name}`,
-      fields: { image: c.image },
+      fields: { image: c.image, ...(c.binds.length ? { binds: c.binds.join('; ') } : {}) },
       ports: ports.map(p => `${p.host_port}→${p.container_port}`).join(', ') || undefined,
       endpoints: open.length && hostIp ? [{ kind: 'local', host: hostIp, port: open[0].host_port }] : [],
       checks,

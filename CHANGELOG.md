@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.9.4 - up-to-date alerts, tidy workflows, shares on the map
+
+- **An open alert keeps its words current.** "Last backup: 2 days ago" now becomes "5 days ago" as
+  the days pass, without sending anything.
+- **Slow problems are sent once a week at most.** An old backup, a failed service, an item no longer
+  found, a disk almost full or a certificate expiring is sent once. If it closes and opens again
+  (a service that fails every night), it is not sent again that week. If it is still open and not
+  marked Seen, a reminder every week: "Still open after 7 days: …". Click Seen to stop the reminders.
+  Atlas remembers what it sent across restarts and updates.
+- **Old "no longer found" alerts close** when the item was removed - also the ones saved by older
+  versions without the item's id.
+- **Workflows found by Atlas follow their source, also after they were confirmed.** A backup job
+  that now leaves a guest out (moved to its own Sunday job) drops it from the workflow; a new
+  schedule or name is taken over too. A workflow you edited keeps your version and shows "The source
+  changed" with a **Use the new version** button. A workflow whose job is gone is removed if nobody
+  kept it, or marked "No longer in its source" if you did. Backup jobs for "all guests" now honour
+  the excluded guests.
+- **Tidy workflows for big homelabs.** The Map has one **Watch a workflow** button with its own search
+  and groups (Made by you, Backups, Scheduled jobs, Everyday paths, Deploys, Container updates,
+  Learned) instead of a wall of buttons. The Workflows page uses the same groups; groups with more
+  than 8 start folded. Standard system jobs (wtmpdb, logrotate, apt-daily, sysstat…) are no longer
+  workflows unless their command reaches another item; cron lines made of quotes or variables get a
+  readable name instead of `"`.
+- **Map search finds workflows** by name or step: their items stay lit and the matches are offered
+  under the search box, one click to play.
+- **Network shares are connected on the map - from any NAS or file server**, not only TrueNAS:
+  Synology, QNAP, Unraid, OpenMediaVault, a Windows share, a Linux NFS server, Proxmox Backup
+  Server… A Proxmox storage (NFS, SMB, GlusterFS, CephFS, iSCSI, PBS) is linked to the share or
+  machine it comes from; a CT that bind-mounts it (`/mnt/pve/immich_folder,mp=…`) is linked to the
+  storage - before, only disks were; and a Docker app inside the CT or VM is linked to the share
+  whose folder it uses. Shares a machine mounts by itself are found too: NFS, SMB, sshfs, GlusterFS,
+  Ceph, WebDAV and smbnetfs. A file server that is not on the map yet is added as an AI guess
+  ("File server 192.0.2.60") so the line has somewhere to go - rename or confirm it. **atlas-agent
+  1.6.0** reports the folders each container uses and the shares mounted on the machine.
+- **Scheduled Jobs on / off and the system's descriptions now arrive.** Atlas 0.9.3 dropped those two
+  fields from the agent's report, so every job showed without them.
+- **"Down" on a wildcard name closes.** Atlas no longer checks names like `*.example.com`, so an old
+  "is down" alert about one is closed and its old result forgotten.
+
 ## 0.9.3 - alerts that close themselves
 
 - **Every open alert is checked again every minute** and closed when its problem is gone: a source

@@ -20,7 +20,7 @@ import { widgetData } from '../widgets.js';
 import { exportMarkdown, exportCsv, makeBackup, restoreBackup } from '../backup.js';
 import { listDevices, updateDevice, removeDevice, unknownCount } from '../devices.js';
 import { runCertChecks } from '../checks.js';
-import { recordFlowEvent, flowRuns, discoverFlows, scheduleList } from '../flows.js';
+import { recordFlowEvent, flowRuns, discoverFlows, scheduleList, followSource } from '../flows.js';
 import { recordActivity, activityJobs, forgetJob } from '../activity.js';
 import { securityView, forgetSecurity } from '../security.js';
 import { handleMcp } from '../mcp.js';
@@ -227,6 +227,11 @@ for (const col of ['categories', 'types', 'sites', 'flows', 'dashboards']) {
   route('PUT', `/api/${col}/:id`, 'write', (req) => {
     need(store.get(col, req.params.id), 'Not found', 404);
     const { id, created_at, created_by, updated_at, updated_by, ...patch } = req.body;
+    if (col === 'flows') {
+      // A person changed what it does: Atlas stops following the source for it (and says when the source changes).
+      const old = store.get('flows', req.params.id);
+      if (old.source_id === 'discovery' && ['name', 'trigger', 'steps'].some(k => k in patch && JSON.stringify(patch[k]) !== JSON.stringify(old[k]))) patch.user_edited = true;
+    }
     return store.update(col, req.params.id, patch, req.user.actor, 'edited');
   });
   route('DELETE', `/api/${col}/:id`, 'write', (req) => {
@@ -262,6 +267,12 @@ route('POST', '/api/flows/:id/reject', 'write', (req) => {
   if (f.source_id === 'discovery') store.create('ignored', { id: `discovery--${f.id}`, source_id: 'discovery', source_ref: f.id, name: f.name }, req.user.actor, 'workflow rejected');
   store.remove('flows', f.id, req.user.actor, 'rejected');
   return { ok: true };
+});
+route('POST', '/api/flows/:id/follow-source', 'write', (req) => {
+  need(store.get('flows', req.params.id), 'Not found', 404);
+  const f = followSource(req.params.id, req.user.actor);
+  need(f, 'The source has no newer version');
+  return f;
 });
 route('POST', '/api/flows/discover', 'write', () => ({ found: discoverFlows().map(f => f.name) }));
 

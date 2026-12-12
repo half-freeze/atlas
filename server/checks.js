@@ -6,7 +6,7 @@
 import tls from 'node:tls';
 import * as store from './store.js';
 import { getLive, setLive } from './state.js';
-import { emitEvent, resolveAlert, isActive, activeAlerts } from './alerts.js';
+import { emitEvent, resolveAlert, isActive, activeAlerts, updateAlert } from './alerts.js';
 import { logger } from './log.js';
 import { same } from './util.js';
 
@@ -95,7 +95,9 @@ export function evaluate(node) {
     for (const sev of ['warning', 'critical']) {
       const key = `${base}:${sev}`;
       if (!c.ok && c.severity === sev && c.event) { // a failing check without an event shows, but alerts nobody
-        if (!isActive(key)) emitEvent(c.event, { key, title: `${node.name} - ${c.label}: ${c.detail}`, message: c.help || '', severity: sev, node_id: node.id });
+        const title = `${node.name} - ${c.label}: ${c.detail}`;
+        if (!isActive(key)) emitEvent(c.event, { key, title, message: c.help || '', severity: sev, node_id: node.id });
+        else updateAlert(key, { title, message: c.help || '' }); // keep the words current ("5 days ago", not "2")
       } else resolveAlert(key);
     }
   }
